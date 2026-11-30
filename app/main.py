@@ -582,6 +582,7 @@ def ask_model(prompt: str, language: str = "English"):
 
 
 _SCAN_JOBS = {}
+_SCAN_JOB_OWNERS = {}
 _SCAN_JOBS_LOCK = threading.Lock()
 
 def _run_scan_job(job_id: str, data: bytes, filename: str, mime: str, source_language: str, target_language: str):
@@ -613,6 +614,7 @@ def _run_scan_job(job_id: str, data: bytes, filename: str, mime: str, source_lan
         def expire_job():
             with _SCAN_JOBS_LOCK:
                 _SCAN_JOBS.pop(job_id, None)
+            _SCAN_JOB_OWNERS.pop(job_id, None)
         timer = threading.Timer(1800, expire_job)
         timer.daemon = True
         timer.start()
@@ -780,7 +782,7 @@ def export_draft_pdf(request: DraftExportRequest):
 @app.post("/api/scan/translate")
 async def start_scan_translation(request: Request, file: UploadFile = File(...), source_language: str = Form("Auto-detect"), target_language: str = Form("Marathi")):
     """Accept upload quickly and process asynchronously to avoid mobile proxy timeouts."""
-    _require_privacy_consent(request, "ai_processing")
+    user = _require_privacy_consent(request, "ai_processing")
     if target_language not in {"English", "Hindi", "Marathi"}:
         raise HTTPException(400, "Choose English, Hindi or Marathi.")
     data = await file.read()
@@ -790,6 +792,7 @@ async def start_scan_translation(request: Request, file: UploadFile = File(...),
     job_id = uuid.uuid4().hex
     with _SCAN_JOBS_LOCK:
         _SCAN_JOBS[job_id] = {"status": "queued", "message": "Upload received. Translation is queued."}
+        _SCAN_JOB_OWNERS[job_id] = user["id"]
     threading.Thread(
         target=_run_scan_job,
         args=(job_id, data, file.filename or "document", file.content_type or "", source_language, target_language),
@@ -798,8 +801,12 @@ async def start_scan_translation(request: Request, file: UploadFile = File(...),
     return {"job_id": job_id, "status": "queued"}
 
 @app.get("/api/scan/jobs/{job_id}")
-def scan_translation_status(job_id: str):
+def scan_translation_status(job_id: str, request: Request):
+    user = _current_user(request)
     with _SCAN_JOBS_LOCK:
+        owner_id = _SCAN_JOB_OWNERS.get(job_id)
+        if owner_id and owner_id != user["id"]:
+            raise HTTPException(404, "Translation job expired or was not found. Please upload the document again.")
         job = _SCAN_JOBS.get(job_id)
         if not job:
             raise HTTPException(404, "Translation job expired or was not found. Please upload the document again.")
