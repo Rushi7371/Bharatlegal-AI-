@@ -15,6 +15,8 @@ from app.main import (
     export_scan_docx,
     export_scan_pdf,
     health,
+    storage_health,
+    _PERSISTENT_DATA_DIR,
     scan_translation_status,
     _detect_source_language,
     _process_scan_translation,
@@ -42,6 +44,35 @@ async def response_bytes(response):
     async for chunk in response.body_iterator:
         chunks.append(chunk if isinstance(chunk, bytes) else chunk.encode("utf-8"))
     return b"".join(chunks)
+
+
+class StorageHealthTests(unittest.TestCase):
+    def test_storage_health_marks_database_inside_persistent_mount(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch("app.main._PERSISTENT_DATA_DIR", root), patch(
+                "app.main._ACCOUNT_DB", root / "bharatlegal.sqlite3"
+            ), patch.dict("os.environ", {"BHARATLEGAL_DB_PATH": str(root / "bharatlegal.sqlite3")}):
+                result = storage_health()
+        self.assertTrue(result["database_on_persistent_volume"])
+        self.assertTrue(result["database_configured"])
+        self.assertFalse(result["database_file_exists"])
+
+    def test_storage_health_detects_database_outside_persistent_mount(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch("app.main._PERSISTENT_DATA_DIR", root / "volume"), patch(
+                "app.main._ACCOUNT_DB", root / "bharatlegal.sqlite3"
+            ), patch.dict("os.environ", {"BHARATLEGAL_DB_PATH": str(root / "bharatlegal.sqlite3")}):
+                result = storage_health()
+        self.assertFalse(result["database_on_persistent_volume"])
+        self.assertFalse(result["ok"])
 
 
 class CourtDataRateLimitTests(unittest.TestCase):
