@@ -185,6 +185,140 @@ def account_logout(request: Request, response: Response):
     response.delete_cookie(_SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
     return {"ok": True}
 
+
+# Privacy and data-rights foundation. This is an operational workflow, not a legal-compliance certification.
+_PRIVACY_NOTICE_VERSION = "2026-11-30-v1"
+_PRIVACY_PURPOSES = {
+    "account_service": {"label": "Account and security", "required": True, "description": "Sign-in, session security and account administration."},
+    "cloud_matter_storage": {"label": "Cloud matter storage", "required": False, "description": "Synchronise matters and saved cases to your account."},
+    "ai_processing": {"label": "AI-assisted processing", "required": False, "description": "Process prompts and documents with the configured AI provider to generate requested outputs."},
+    "third_party_court_data": {"label": "Third-party court-data lookup", "required": False, "description": "Send search parameters to the configured independent court-data provider when you request a lookup."},
+    "optional_translation": {"label": "Optional translation services", "required": False, "description": "Use configured translation services, including Bhashini if enabled, when you request translation."},
+}
+
+class PrivacyConsentUpdate(BaseModel):
+    purpose: str = Field(min_length=3, max_length=64)
+    granted: bool
+
+class PrivacyRequestCreate(BaseModel):
+    request_type: str = Field(min_length=5, max_length=24)
+    message: str = Field(default="", max_length=2000)
+
+def _privacy_tables(conn):
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS privacy_consents (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        purpose TEXT NOT NULL, notice_version TEXT NOT NULL,
+        granted INTEGER NOT NULL CHECK(granted IN (0,1)),
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(user_id, purpose)
+      );
+      CREATE TABLE IF NOT EXISTS privacy_requests (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        request_type TEXT NOT NULL, message TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'received',
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_privacy_requests_user ON privacy_requests(user_id, created_at);
+    """)
+
+@app.get("/api/privacy/notice")
+def privacy_notice():
+    return {
+        "version": _PRIVACY_NOTICE_VERSION,
+        "last_updated": "2026-11-30",
+        "controller": "BharatLegal AI service operator",
+        "contact": os.getenv("BHARATLEGAL_PRIVACY_CONTACT", ""),
+        "purposes": [
+            {"code": code, **details}
+            for code, details in _PRIVACY_PURPOSES.items()
+        ],
+        "data_categories": [
+            "Account identifiers and authentication/session records",
+            "Matter and saved-case content that you choose to store",
+            "Prompts, uploaded material and generated outputs when you use AI features",
+            "Technical and security information needed to operate and protect the service",
+        ],
+        "service_providers": [
+            {"name": "Railway", "purpose": "Application hosting and persistent database storage"},
+            {"name": "Configured AI provider", "purpose": "AI processing when a generation feature is used"},
+            {"name": "eCourtsIndia partner service", "purpose": "Independent third-party court-data lookups when requested"},
+            {"name": "Bhashini", "purpose": "Optional translation processing only when configured and used"},
+        ],
+        "rights_and_choices": [
+            "View your account privacy settings and recorded purpose preferences",
+            "Withdraw an optional purpose preference for future processing",
+            "Submit access, correction, erasure or grievance requests",
+        ],
+        "important_limits": [
+            "Do not upload personal or confidential client information unless you are authorised to do so.",
+            "Some records may need to be retained for security, legal, contractual or dispute-resolution reasons.",
+            "Submitting an erasure request does not immediately delete legal matter records or backups; requests are reviewed for applicable retention duties and legal holds.",
+            "The privacy notice is a product disclosure baseline and must be completed with the operator's legal identity, retention periods, vendor contracts and counsel review before public launch.",
+        ],
+    }
+
+@app.get("/api/privacy/dashboard")
+def privacy_dashboard(request: Request):
+    user = _current_user(request)
+    with _account_db() as conn:
+        _privacy_tables(conn)
+        rows = conn.execute("SELECT purpose,granted,notice_version,updated_at FROM privacy_consents WHERE user_id=?",
+                            (user["id"],)).fetchall()
+        counts = conn.execute("SELECT COUNT(*) AS matter_count, MAX(updated_at) AS last_matter_update FROM matters WHERE user_id=?",
+                              (user["id"],)).fetchone()
+        requests = conn.execute("SELECT id,request_type,status,created_at,updated_at FROM privacy_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 50",
+                                (user["id"],)).fetchall()
+    saved = {row["purpose"]: {"granted": bool(row["granted"]), "notice_version": row["notice_version"], "updated_at": row["updated_at"]} for row in rows}
+    return {
+        "user": {"email": user["email"]},
+        "notice_version": _PRIVACY_NOTICE_VERSION,
+        "purposes": [
+            {"code": code, **details, "preference": saved.get(code)}
+            for code, details in _PRIVACY_PURPOSES.items()
+        ],
+        "stored_matter_count": counts["matter_count"],
+        "last_matter_update": counts["last_matter_update"],
+        "requests": [dict(row) for row in requests],
+    }
+
+@app.put("/api/privacy/consents")
+def privacy_update_consent(body: PrivacyConsentUpdate, request: Request):
+    user = _current_user(request)
+    purpose = _PRIVACY_PURPOSES.get(body.purpose)
+    if not purpose:
+        raise HTTPException(422, "Unknown privacy purpose.")
+    if purpose["required"] and not body.granted:
+        raise HTTPException(422, "This purpose is necessary to provide account security and cannot be disabled here.")
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _privacy_tables(conn)
+        conn.execute("""INSERT INTO privacy_consents(user_id,purpose,notice_version,granted,updated_at)
+          VALUES(?,?,?,?,?) ON CONFLICT(user_id,purpose) DO UPDATE SET
+          notice_version=excluded.notice_version,granted=excluded.granted,updated_at=excluded.updated_at""",
+          (user["id"], body.purpose, _PRIVACY_NOTICE_VERSION, int(body.granted), now))
+    return {"ok": True, "purpose": body.purpose, "granted": body.granted, "notice_version": _PRIVACY_NOTICE_VERSION, "updated_at": now}
+
+@app.post("/api/privacy/requests")
+def privacy_create_request(body: PrivacyRequestCreate, request: Request):
+    user = _current_user(request)
+    allowed = {"access", "correction", "erasure", "grievance"}
+    request_type = body.request_type.strip().lower()
+    if request_type not in allowed:
+        raise HTTPException(422, "Request type must be access, correction, erasure or grievance.")
+    request_id = secrets.token_urlsafe(18)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _privacy_tables(conn)
+        conn.execute("""INSERT INTO privacy_requests(id,user_id,request_type,message,status,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,?)""",
+          (request_id, user["id"], request_type, body.message.strip(), "received", now, now))
+    return {"ok": True, "request_id": request_id, "status": "received", "message": "Your request has been recorded. The operator must review it and respond; this endpoint does not itself complete access, correction or erasure."}
+
+@app.get("/privacy")
+def privacy_page():
+    return FileResponse(BASE / "static" / "privacy.html")
+
 @app.get("/api/matters")
 def list_cloud_matters(request: Request):
     user = _current_user(request)
