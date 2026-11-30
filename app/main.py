@@ -8,6 +8,7 @@ import os, io, json, base64, tempfile, threading, urllib.request, urllib.error
 from app.maharashtra_sources import load_catalogue, check_source
 from app.newsroom import router as newsroom_router
 from app.bhashini import router as bhashini_router
+from app.matter_sharing import router as matter_sharing_router, ensure_schema as _matter_share_schema, access as _matter_access
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -840,7 +841,10 @@ def matter_document_audit(document_id: str, request: Request):
 def list_cloud_matters(request: Request):
     user = _current_user(request)
     with _account_db() as conn:
-        rows = conn.execute("SELECT payload FROM matters WHERE user_id=? ORDER BY updated_at DESC", (user["id"],)).fetchall()
+        _matter_share_schema(conn)
+        rows = conn.execute("""SELECT m.payload FROM matters m WHERE m.user_id=?
+          UNION SELECT m.payload FROM matters m JOIN matter_shares s ON s.matter_id=m.id AND s.owner_id=m.user_id
+          WHERE s.user_id=? AND s.status='active'""", (user["id"],user["id"])).fetchall()
     return {"matters": [json.loads(row["payload"]) for row in rows]}
 
 @app.put("/api/matters/{matter_id}")
@@ -853,9 +857,21 @@ def save_cloud_matter(matter_id: str, body: MatterPayload, request: Request):
     now = datetime.now(timezone.utc).isoformat()
     payload = json.dumps({"id": body.id, **body.data}, ensure_ascii=False)
     with _account_db() as conn:
-        conn.execute("""INSERT INTO matters(id,user_id,payload,created_at,updated_at) VALUES(?,?,?,?,?)
-          ON CONFLICT(user_id,id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at""",
-          (body.id, user["id"], payload, now, now))
+        _matter_share_schema(conn)
+        own = conn.execute("SELECT 1 FROM matters WHERE id=? AND user_id=?",(body.id,user["id"])).fetchone()
+        if own:
+            owner_id=user["id"]
+        else:
+            access=_matter_access(conn,user["id"],body.id)
+            if access["role"] not in ("owner","editor"):
+                raise HTTPException(403,"Viewer access is read-only.")
+            owner_id=access["owner_id"]
+        if owner_id==user["id"]:
+            conn.execute("""INSERT INTO matters(id,user_id,payload,created_at,updated_at) VALUES(?,?,?,?,?)
+              ON CONFLICT(user_id,id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at""",
+              (body.id, owner_id, payload, now, now))
+        else:
+            conn.execute("UPDATE matters SET payload=?,updated_at=? WHERE id=? AND user_id=?",(payload,now,body.id,owner_id))
     return {"ok": True, "id": body.id}
 
 @app.delete("/api/matters/{matter_id}")
@@ -2307,6 +2323,7 @@ def mobile_redirect():
 
 app.include_router(newsroom_router)
 app.include_router(bhashini_router)
+app.include_router(matter_sharing_router)
 
 @app.get("/news", include_in_schema=False)
 def newsroom_page():
