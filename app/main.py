@@ -319,6 +319,33 @@ def privacy_notice():
         ],
     }
 
+@app.get("/api/privacy/export")
+def privacy_export(request: Request):
+    """Provide an authenticated, account-scoped copy of stored account and matter data."""
+    user = _current_user(request)
+    with _account_db() as conn:
+        _privacy_tables(conn)
+        account = conn.execute("SELECT email,created_at FROM users WHERE id=?", (user["id"],)).fetchone()
+        matters = conn.execute("SELECT id,payload,created_at,updated_at FROM matters WHERE user_id=? ORDER BY updated_at DESC", (user["id"],)).fetchall()
+        consents = conn.execute("SELECT purpose,notice_version,granted,updated_at FROM privacy_consents WHERE user_id=? ORDER BY purpose", (user["id"],)).fetchall()
+        requests = conn.execute("SELECT id,request_type,message,status,created_at,updated_at FROM privacy_requests WHERE user_id=? ORDER BY created_at DESC", (user["id"],)).fetchall()
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "notice_version": _PRIVACY_NOTICE_VERSION,
+        "account": dict(account) if account else {"email": user["email"]},
+        "stored_matters": [
+            {"id": row["id"], "data": json.loads(row["payload"]), "created_at": row["created_at"], "updated_at": row["updated_at"]}
+            for row in matters
+        ],
+        "privacy_preferences": [
+            {"purpose": row["purpose"], "notice_version": row["notice_version"], "granted": bool(row["granted"]), "updated_at": row["updated_at"]}
+            for row in consents
+        ],
+        "privacy_requests": [dict(row) for row in requests],
+        "scope_note": "This export covers records currently stored in the BharatLegal AI account database. It does not include provider-side copies, transient server logs, backups or data held independently by third parties.",
+    }
+
+
 @app.get("/api/privacy/dashboard")
 def privacy_dashboard(request: Request):
     user = _current_user(request)
