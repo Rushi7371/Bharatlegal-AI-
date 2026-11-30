@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from app.main import (
     _ACCOUNT_DB, PrivacyConsentUpdate, PrivacyRequestCreate,
     privacy_notice, privacy_dashboard, privacy_update_consent,
-    privacy_create_request,
+    privacy_create_request, _require_privacy_consent,
 )
 
 
@@ -73,6 +73,30 @@ class PrivacyFoundationTests(unittest.TestCase):
         self.assertIn("does not itself complete", created["message"])
         self.assertEqual(result["requests"][0]["request_type"], "erasure")
         self.assertEqual(result["requests"][0]["status"], "received")
+
+    def test_ai_processing_fails_closed_without_recorded_consent(self):
+        with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
+            with self.assertRaises(HTTPException) as caught:
+                _require_privacy_consent(fake_request(), "ai_processing")
+        self.assertEqual(caught.exception.status_code, 403)
+        self.assertEqual(caught.exception.detail["code"], "PRIVACY_CONSENT_REQUIRED")
+
+    def test_ai_processing_is_allowed_after_current_notice_consent(self):
+        with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
+            privacy_update_consent(PrivacyConsentUpdate(purpose="ai_processing", granted=True), fake_request())
+            user = _require_privacy_consent(fake_request(), "ai_processing")
+        self.assertEqual(user["id"], self.user["id"])
+
+    def test_ai_processing_requires_reconsent_after_notice_version_changes(self):
+        with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
+            privacy_update_consent(PrivacyConsentUpdate(purpose="ai_processing", granted=True), fake_request())
+            from app.main import _account_db
+            with _account_db() as conn:
+                conn.execute("UPDATE privacy_consents SET notice_version='old-version' WHERE user_id=? AND purpose='ai_processing'", (self.user["id"],))
+            with self.assertRaises(HTTPException) as caught:
+                _require_privacy_consent(fake_request(), "ai_processing")
+        self.assertEqual(caught.exception.status_code, 403)
+        self.assertEqual(caught.exception.detail["code"], "PRIVACY_NOTICE_REVIEW_REQUIRED")
 
     def test_invalid_request_type_is_rejected(self):
         with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
