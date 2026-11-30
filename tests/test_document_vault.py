@@ -12,6 +12,8 @@ from fastapi import HTTPException
 from app.main import (
     upload_matter_document, list_matter_documents, download_matter_document,
     soft_delete_matter_document, matter_document_audit,
+    legal_hold_create, legal_hold_release, legal_hold_audit,
+    LegalHoldCreate, LegalHoldRelease,
 )
 
 def fake_request():
@@ -89,6 +91,39 @@ class EncryptedMatterDocumentTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as unsupported:
             self.upload("payload.exe",b"not allowed")
         self.assertEqual(unsupported.exception.status_code,415)
+
+
+    def test_active_legal_hold_blocks_document_deletion_until_admin_release(self):
+        result=self.upload()
+        document_id=result["document"]["id"]
+        with patch("app.main._privacy_admin_authorized",return_value="privacy-operator"):
+            hold=legal_hold_create(LegalHoldCreate(matter_id="matter-1",reason="Preserve all documents for pending litigation."),fake_request())
+            with self.assertRaises(HTTPException) as blocked:
+                soft_delete_matter_document(document_id,fake_request())
+            self.assertEqual(blocked.exception.status_code,423)
+            released=legal_hold_release(hold["hold_id"],LegalHoldRelease(release_note="Counsel confirmed the preservation duty has ended."),fake_request())
+            self.assertEqual(released["status"],"released")
+            deleted=soft_delete_matter_document(document_id,fake_request())
+            self.assertEqual(deleted["status"],"deleted")
+            events=legal_hold_audit(hold["hold_id"],fake_request())["events"]
+            self.assertEqual([e["action"] for e in events],["hold_created","hold_released"])
+
+    def test_legal_hold_admin_routes_fail_closed_without_authorization(self):
+        with patch("app.main._privacy_admin_authorized",side_effect=HTTPException(401,"admin auth required")):
+            with self.assertRaises(HTTPException) as denied:
+                legal_hold_create(LegalHoldCreate(matter_id="matter-1",reason="Preserve records for review."),fake_request())
+            self.assertEqual(denied.exception.status_code,401)
+
+    def test_legal_hold_audit_is_append_only(self):
+        result=self.upload()
+        with patch("app.main._privacy_admin_authorized",return_value="privacy-operator"):
+            hold=legal_hold_create(LegalHoldCreate(matter_id="matter-1",reason="Preserve records for pending litigation."),fake_request())
+        from app.main import _account_db
+        with _account_db() as conn:
+            with self.assertRaises(Exception):
+                conn.execute("UPDATE legal_hold_audit SET note='tampered' WHERE hold_id=?",(hold["hold_id"],))
+            with self.assertRaises(Exception):
+                conn.execute("DELETE FROM legal_hold_audit WHERE hold_id=?",(hold["hold_id"],))
 
 if __name__=="__main__":
     unittest.main()
