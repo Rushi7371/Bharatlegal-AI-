@@ -1010,17 +1010,44 @@ def _ecourtsindia_data_get(path: str, query: dict | None = None, method: str = "
             raise ValueError("Unexpected provider response")
         return payload
     except urllib.error.HTTPError as exc:
+        # Keep upstream diagnostics actionable without exposing the bearer token or raw provider response.
         if exc.code in (401, 403):
-            raise HTTPException(502, "Court-data provider rejected the configured token. Check its validity and permissions.")
+            raise HTTPException(502, f"Court-data provider authentication failed (upstream HTTP {exc.code}). Verify that the Railway partner token is active and has API access.")
         if exc.code == 404:
             raise HTTPException(404, "No matching court record was found by the data provider.")
         if exc.code == 429:
             raise HTTPException(503, "Court-data provider rate limit reached. Retry later.")
-        raise HTTPException(502, "Court-data provider returned an upstream error.")
+        if 500 <= exc.code <= 599:
+            raise HTTPException(503, f"Court-data provider is temporarily unavailable (upstream HTTP {exc.code}). Retry later.")
+        raise HTTPException(502, f"Court-data provider rejected this request (upstream HTTP {exc.code}). Check the selected court filters and provider API documentation.")
     except urllib.error.URLError:
         raise HTTPException(503, "Court-data provider is temporarily unavailable.")
     except (ValueError, json.JSONDecodeError):
         raise HTTPException(502, "Court-data provider returned invalid data.")
+
+
+@app.get("/api/courts/provider-health")
+def court_provider_health():
+    """Check partner-token connectivity using the provider's documented, free enums endpoint."""
+    try:
+        payload = _ecourtsindia_data_get("/api/partner/enums")
+        meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
+        return {
+            "ok": True,
+            "provider": "eCourtsIndia partner API (independent third-party provider)",
+            "check": "authenticated enums endpoint",
+            "request_id": meta.get("request_id") if isinstance(meta, dict) else None,
+        }
+    except HTTPException as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "ok": False,
+                "provider": "eCourtsIndia partner API (independent third-party provider)",
+                "check": "authenticated enums endpoint",
+                "detail": exc.detail,
+            },
+        )
 
 
 @app.get("/api/courts/data-status")
