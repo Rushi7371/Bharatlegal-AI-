@@ -403,6 +403,120 @@ def privacy_create_request(body: PrivacyRequestCreate, request: Request):
           (request_id, user["id"], request_type, body.message.strip(), "received", now, now))
     return {"ok": True, "request_id": request_id, "status": "received", "message": "Your request has been recorded. The operator must review it and respond; this endpoint does not itself complete access, correction or erasure."}
 
+
+# Operator-only privacy request review. The admin secret is configured in Railway, never in source.
+class PrivacyAdminUpdate(BaseModel):
+    status: str = Field(min_length=3, max_length=24)
+    resolution_note: str = Field(default="", max_length=4000)
+    due_at: str = Field(default="", max_length=40)
+
+def _privacy_admin_authorized(request: Request):
+    configured = os.getenv("BHARATLEGAL_PRIVACY_ADMIN_TOKEN", "")
+    supplied = request.headers.get("x-bharatlegal-admin-token", "")
+    if len(configured) < 32 or not supplied or not hmac.compare_digest(configured, supplied):
+        raise HTTPException(401, "Privacy administrator authentication required.")
+    return os.getenv("BHARATLEGAL_PRIVACY_ADMIN_ID", "configured-privacy-operator")
+
+def _privacy_admin_schema(conn):
+    _privacy_tables(conn)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(privacy_requests)").fetchall()}
+    if "reviewer" not in columns:
+        conn.execute("ALTER TABLE privacy_requests ADD COLUMN reviewer TEXT")
+    if "resolution_note" not in columns:
+        conn.execute("ALTER TABLE privacy_requests ADD COLUMN resolution_note TEXT NOT NULL DEFAULT ''")
+    if "due_at" not in columns:
+        conn.execute("ALTER TABLE privacy_requests ADD COLUMN due_at TEXT")
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS privacy_request_audit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        request_id TEXT NOT NULL,
+        actor TEXT NOT NULL,
+        action TEXT NOT NULL,
+        from_status TEXT,
+        to_status TEXT,
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_privacy_audit_request ON privacy_request_audit(request_id,id);
+      CREATE TRIGGER IF NOT EXISTS privacy_audit_no_update
+        BEFORE UPDATE ON privacy_request_audit BEGIN SELECT RAISE(ABORT,'privacy audit is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS privacy_audit_no_delete
+        BEFORE DELETE ON privacy_request_audit BEGIN SELECT RAISE(ABORT,'privacy audit is append-only'); END;
+    """)
+
+@app.get("/api/privacy/admin/requests")
+def privacy_admin_list(request: Request, status: str = "", limit: int = 50, offset: int = 0):
+    actor = _privacy_admin_authorized(request)
+    if limit < 1 or limit > 100 or offset < 0 or offset > 100000:
+        raise HTTPException(422, "Use limit 1–100 and offset 0–100000.")
+    with _account_db() as conn:
+        _privacy_admin_schema(conn)
+        query = """SELECT r.id,r.user_id,u.email,r.request_type,r.message,r.status,r.created_at,
+                          r.updated_at,r.reviewer,r.resolution_note,r.due_at
+                   FROM privacy_requests r JOIN users u ON u.id=r.user_id"""
+        params = []
+        if status:
+            if status not in {"received","verified","in_review","resolved","rejected"}:
+                raise HTTPException(422, "Unknown request status.")
+            query += " WHERE r.status=?"
+            params.append(status)
+        query += " ORDER BY r.created_at ASC LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+        rows = conn.execute(query, params).fetchall()
+        total = conn.execute("SELECT COUNT(*) FROM privacy_requests" + (" WHERE status=?" if status else ""), ([status] if status else [])).fetchone()[0]
+    return {"items":[dict(row) for row in rows],"total":total,"limit":limit,"offset":offset,"reviewer":actor}
+
+@app.get("/api/privacy/admin/requests/{request_id}/audit")
+def privacy_admin_audit(request_id: str, request: Request):
+    _privacy_admin_authorized(request)
+    with _account_db() as conn:
+        _privacy_admin_schema(conn)
+        exists = conn.execute("SELECT 1 FROM privacy_requests WHERE id=?", (request_id,)).fetchone()
+        if not exists:
+            raise HTTPException(404, "Privacy request not found.")
+        rows = conn.execute("SELECT actor,action,from_status,to_status,note,created_at FROM privacy_request_audit WHERE request_id=? ORDER BY id", (request_id,)).fetchall()
+    return {"request_id":request_id,"events":[dict(row) for row in rows]}
+
+@app.patch("/api/privacy/admin/requests/{request_id}")
+def privacy_admin_update(request_id: str, body: PrivacyAdminUpdate, request: Request):
+    actor = _privacy_admin_authorized(request)
+    allowed = {"received","verified","in_review","resolved","rejected"}
+    transitions = {
+        "received":{"verified","rejected"},
+        "verified":{"in_review","rejected"},
+        "in_review":{"resolved","rejected"},
+        "resolved":set(),
+        "rejected":set(),
+    }
+    target = body.status.strip().lower()
+    if target not in allowed:
+        raise HTTPException(422, "Unknown request status.")
+    if target in {"resolved","rejected"} and len(body.resolution_note.strip()) < 10:
+        raise HTTPException(422, "A resolution note of at least 10 characters is required.")
+    due_at = body.due_at.strip()
+    if due_at:
+        try:
+            datetime.fromisoformat(due_at.replace("Z","+00:00"))
+        except ValueError:
+            raise HTTPException(422, "due_at must be an ISO-8601 date/time.")
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _privacy_admin_schema(conn)
+        row = conn.execute("SELECT status FROM privacy_requests WHERE id=?", (request_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Privacy request not found.")
+        old = row["status"]
+        if target not in transitions.get(old,set()):
+            raise HTTPException(409, "Invalid status transition from " + old + " to " + target + ".")
+        note = body.resolution_note.strip()
+        conn.execute("""UPDATE privacy_requests SET status=?,updated_at=?,reviewer=?,
+                        resolution_note=?,due_at=COALESCE(NULLIF(?,''),due_at) WHERE id=?""",
+                     (target,now,actor,note,due_at,request_id))
+        conn.execute("""INSERT INTO privacy_request_audit(request_id,actor,action,from_status,to_status,note,created_at)
+                        VALUES(?,?,?,?,?,?,?)""",
+                     (request_id,actor,"status_changed",old,target,note,now))
+    return {"ok":True,"request_id":request_id,"from_status":old,"status":target,"reviewer":actor,"updated_at":now}
+
 @app.get("/privacy")
 def privacy_page():
     return FileResponse(BASE / "static" / "privacy.html")
