@@ -12,7 +12,13 @@ Last updated: 30 November 2026
 - No raw matter contents are included in the dashboard response.
 - Optional preference records and request records are scoped by user ID and protected by the existing account session.
 
-## Retention and incident operations (new)\n\n- The operator console exposes a retention inventory at `GET /api/privacy/admin/retention-inventory` and allows reviewed category policies to be recorded with `PUT /api/privacy/admin/retention-inventory/{category}`. Initial categories include account/session data, matters, privacy requests, audit events, incidents, application logs, provider copies and backups. Categories without a recorded policy remain explicitly `not_configured`.\n- A retention period entry is governance metadata only. It does not schedule or execute deletion. Legal holds, statutory/contractual retention, backup expiry, provider-side erasure, WAL/replica handling and deletion evidence require separately designed and tested controls. Do not enter a period until counsel/operator review has approved it.\n- The incident register supports `POST /api/privacy/admin/incidents`, `GET /api/privacy/admin/incidents`, `PATCH /api/privacy/admin/incidents/{incident_id}` and `GET /api/privacy/admin/incidents/{incident_id}/audit`. The status flow is `open → triaged → contained → assessed → closed`; each transition appends an immutable audit event. It records a notification decision but does not send regulatory or user notifications.\n\n## Important implementation limits
+## Retention and incident operations (new)
+
+- The operator console exposes a retention inventory at `GET /api/privacy/admin/retention-inventory` and allows reviewed category policies to be recorded with `PUT /api/privacy/admin/retention-inventory/{category}`. Initial categories include account/session data, matters, privacy requests, audit events, incidents, application logs, provider copies and backups. Categories without a recorded policy remain explicitly `not_configured`.
+- A retention period entry is governance metadata only. It does not schedule or execute deletion. Legal holds, statutory/contractual retention, backup expiry, provider-side erasure, WAL/replica handling and deletion evidence require separately designed and tested controls. Do not enter a period until counsel/operator review has approved it.
+- The incident register supports `POST /api/privacy/admin/incidents`, `GET /api/privacy/admin/incidents`, `PATCH /api/privacy/admin/incidents/{incident_id}` and `GET /api/privacy/admin/incidents/{incident_id}/audit`. The status flow is `open → triaged → contained → assessed → closed`; each transition appends an immutable audit event. It records a notification decision but does not send regulatory or user notifications.
+
+## Important implementation limits
 
 This is a product foundation, not a legal opinion, certification or complete DPDP compliance programme.
 
