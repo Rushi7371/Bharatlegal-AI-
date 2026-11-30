@@ -517,6 +517,120 @@ def privacy_admin_update(request_id: str, body: PrivacyAdminUpdate, request: Req
                      (request_id,actor,"status_changed",old,target,note,now))
     return {"ok":True,"request_id":request_id,"from_status":old,"status":target,"reviewer":actor,"updated_at":now}
 
+
+# Retention governance and security incident register; no automated purging is enabled.
+_PRIVACY_RETENTION_CATEGORIES = {
+ "account_sessions":{"label":"Account and session records","storage":"SQLite account database","scope":"Account identifiers, password hashes and session metadata."},
+ "matter_records":{"label":"Cloud matters and saved cases","storage":"SQLite matters table","scope":"User-created matter and saved-case payloads."},
+ "privacy_requests":{"label":"Data-rights requests","storage":"SQLite privacy request tables","scope":"Request messages, reviewer decisions and audit metadata."},
+ "security_audit":{"label":"Privacy/security audit events","storage":"SQLite append-only audit tables","scope":"Administrative event metadata; avoid client case facts."},
+ "incident_records":{"label":"Security incident register","storage":"SQLite incident tables","scope":"Incident summary, containment, assessment and notification decision."},
+ "application_logs":{"label":"Application and infrastructure logs","storage":"Hosting/platform logging systems","scope":"Retention is controlled separately by hosting and observability settings."},
+ "provider_copies":{"label":"Third-party provider copies","storage":"Independent AI, court-data and translation providers","scope":"Confirm retention separately in each provider contract and configuration."},
+ "backups":{"label":"Database and infrastructure backups","storage":"Hosting backup systems","scope":"Backup retention and secure expiry must be configured and verified with the host."},
+}
+class PrivacyRetentionPolicy(BaseModel):
+ retention_days: int = Field(ge=1,le=36500)
+ rationale: str = Field(min_length=10,max_length=2000)
+ reviewed_at: str = Field(min_length=10,max_length=40)
+class PrivacyIncidentCreate(BaseModel):
+ summary: str = Field(min_length=10,max_length=1000)
+ severity: str = Field(min_length=4,max_length=12)
+ detected_at: str = Field(min_length=10,max_length=40)
+ suspected_categories: list[str] = Field(default_factory=list,max_length=12)
+class PrivacyIncidentUpdate(BaseModel):
+ status: str = Field(min_length=4,max_length=20)
+ containment_note: str = Field(default="",max_length=3000)
+ assessment_note: str = Field(default="",max_length=3000)
+ notification_decision: str = Field(default="",max_length=1000)
+
+def _privacy_incident_schema(conn):
+ _privacy_admin_schema(conn)
+ conn.executescript("""
+ CREATE TABLE IF NOT EXISTS privacy_retention_policies(category TEXT PRIMARY KEY,retention_days INTEGER NOT NULL,rationale TEXT NOT NULL,reviewer TEXT NOT NULL,reviewed_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS privacy_incidents(id TEXT PRIMARY KEY,summary TEXT NOT NULL,severity TEXT NOT NULL,detected_at TEXT NOT NULL,suspected_categories TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',containment_note TEXT NOT NULL DEFAULT '',assessment_note TEXT NOT NULL DEFAULT '',notification_decision TEXT NOT NULL DEFAULT '',owner TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS privacy_incident_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,incident_id TEXT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,from_status TEXT,to_status TEXT,note TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS idx_privacy_incident_audit ON privacy_incident_audit(incident_id,id);
+ CREATE TRIGGER IF NOT EXISTS privacy_incident_audit_no_update BEFORE UPDATE ON privacy_incident_audit BEGIN SELECT RAISE(ABORT,'incident audit is append-only'); END;
+ CREATE TRIGGER IF NOT EXISTS privacy_incident_audit_no_delete BEFORE DELETE ON privacy_incident_audit BEGIN SELECT RAISE(ABORT,'incident audit is append-only'); END;
+ """)
+def _valid_privacy_datetime(value,field):
+ try: datetime.fromisoformat(value.replace("Z","+00:00"))
+ except (ValueError,AttributeError): raise HTTPException(422,field+" must be an ISO-8601 date/time.")
+
+@app.get("/api/privacy/admin/retention-inventory")
+def privacy_retention_inventory(request: Request):
+ actor=_privacy_admin_authorized(request)
+ with _account_db() as conn:
+  _privacy_incident_schema(conn)
+  rows=conn.execute("SELECT category,retention_days,rationale,reviewer,reviewed_at,updated_at FROM privacy_retention_policies").fetchall()
+ saved={r["category"]:dict(r) for r in rows}
+ return {"items":[{"code":k,**v,"policy":saved.get(k),"policy_status":"configured" if k in saved else "not_configured"} for k,v in _PRIVACY_RETENTION_CATEGORIES.items()],"reviewer":actor,"automatic_deletion_enabled":False,"note":"Inventory only. No data is deleted by this module; legal holds, backup expiry and processor erasure need separate controls."}
+
+@app.put("/api/privacy/admin/retention-inventory/{category}")
+def privacy_retention_update(category: str,body: PrivacyRetentionPolicy,request: Request):
+ actor=_privacy_admin_authorized(request)
+ if category not in _PRIVACY_RETENTION_CATEGORIES: raise HTTPException(404,"Unknown retention category.")
+ _valid_privacy_datetime(body.reviewed_at,"reviewed_at")
+ now=datetime.now(timezone.utc).isoformat()
+ with _account_db() as conn:
+  _privacy_incident_schema(conn)
+  conn.execute("""INSERT INTO privacy_retention_policies VALUES(?,?,?,?,?,?) ON CONFLICT(category) DO UPDATE SET retention_days=excluded.retention_days,rationale=excluded.rationale,reviewer=excluded.reviewer,reviewed_at=excluded.reviewed_at,updated_at=excluded.updated_at""",(category,body.retention_days,body.rationale.strip(),actor,body.reviewed_at,now))
+ return {"ok":True,"category":category,"retention_days":body.retention_days,"reviewer":actor,"automatic_deletion_enabled":False}
+
+@app.post("/api/privacy/admin/incidents")
+def privacy_incident_create(body: PrivacyIncidentCreate,request: Request):
+ actor=_privacy_admin_authorized(request)
+ if body.severity not in {"low","medium","high","critical"}: raise HTTPException(422,"Severity must be low, medium, high or critical.")
+ _valid_privacy_datetime(body.detected_at,"detected_at")
+ if any(k not in _PRIVACY_RETENTION_CATEGORIES for k in body.suspected_categories): raise HTTPException(422,"Unknown suspected data category.")
+ iid=secrets.token_urlsafe(18);now=datetime.now(timezone.utc).isoformat()
+ with _account_db() as conn:
+  _privacy_incident_schema(conn)
+  conn.execute("INSERT INTO privacy_incidents(id,summary,severity,detected_at,suspected_categories,status,owner,created_at,updated_at) VALUES(?,?,?,?,?,'open',?,?,?)",(iid,body.summary.strip(),body.severity,body.detected_at,json.dumps(body.suspected_categories),actor,now,now))
+  conn.execute("INSERT INTO privacy_incident_audit(incident_id,actor,action,to_status,note,created_at) VALUES(?,?,?,?,?,?)",(iid,actor,"incident_created","open",body.summary.strip(),now))
+ return {"ok":True,"incident_id":iid,"status":"open","owner":actor}
+
+@app.get("/api/privacy/admin/incidents")
+def privacy_incident_list(request: Request,status: str=""):
+ actor=_privacy_admin_authorized(request)
+ if status and status not in {"open","triaged","contained","assessed","closed"}: raise HTTPException(422,"Unknown incident status.")
+ with _account_db() as conn:
+  _privacy_incident_schema(conn)
+  rows=conn.execute("SELECT * FROM privacy_incidents"+(" WHERE status=?" if status else "")+" ORDER BY created_at DESC LIMIT 100",([status] if status else [])).fetchall()
+ items=[]
+ for row in rows:
+  item=dict(row);item["suspected_categories"]=json.loads(item["suspected_categories"]);items.append(item)
+ return {"items":items,"reviewer":actor}
+
+@app.patch("/api/privacy/admin/incidents/{incident_id}")
+def privacy_incident_update(incident_id: str,body: PrivacyIncidentUpdate,request: Request):
+ actor=_privacy_admin_authorized(request)
+ transitions={"open":{"triaged"},"triaged":{"contained"},"contained":{"assessed"},"assessed":{"closed"},"closed":set()}
+ if body.status not in transitions: raise HTTPException(422,"Unknown incident status.")
+ if body.status=="contained" and len(body.containment_note.strip())<10: raise HTTPException(422,"Record containment actions before marking contained.")
+ if body.status=="assessed" and len(body.assessment_note.strip())<10: raise HTTPException(422,"Record the impact assessment before marking assessed.")
+ if body.status=="closed" and len(body.notification_decision.strip())<10: raise HTTPException(422,"Record the notification decision and rationale before closing.")
+ now=datetime.now(timezone.utc).isoformat()
+ note=" | ".join(v for v in [body.containment_note.strip(),body.assessment_note.strip(),body.notification_decision.strip()] if v)
+ with _account_db() as conn:
+  _privacy_incident_schema(conn);row=conn.execute("SELECT status FROM privacy_incidents WHERE id=?",(incident_id,)).fetchone()
+  if not row: raise HTTPException(404,"Incident not found.")
+  old=row["status"]
+  if body.status not in transitions[old]: raise HTTPException(409,"Invalid incident transition from "+old+" to "+body.status+".")
+  conn.execute("""UPDATE privacy_incidents SET status=?,containment_note=CASE WHEN ?='' THEN containment_note ELSE ? END,assessment_note=CASE WHEN ?='' THEN assessment_note ELSE ? END,notification_decision=CASE WHEN ?='' THEN notification_decision ELSE ? END,updated_at=? WHERE id=?""",(body.status,body.containment_note.strip(),body.containment_note.strip(),body.assessment_note.strip(),body.assessment_note.strip(),body.notification_decision.strip(),body.notification_decision.strip(),now,incident_id))
+  conn.execute("INSERT INTO privacy_incident_audit(incident_id,actor,action,from_status,to_status,note,created_at) VALUES(?,?,?,?,?,?,?)",(incident_id,actor,"status_changed",old,body.status,note,now))
+ return {"ok":True,"incident_id":incident_id,"from_status":old,"status":body.status,"reviewer":actor}
+
+@app.get("/api/privacy/admin/incidents/{incident_id}/audit")
+def privacy_incident_audit(incident_id: str,request: Request):
+ _privacy_admin_authorized(request)
+ with _account_db() as conn:
+  _privacy_incident_schema(conn)
+  if not conn.execute("SELECT 1 FROM privacy_incidents WHERE id=?",(incident_id,)).fetchone(): raise HTTPException(404,"Incident not found.")
+  rows=conn.execute("SELECT actor,action,from_status,to_status,note,created_at FROM privacy_incident_audit WHERE incident_id=? ORDER BY id",(incident_id,)).fetchall()
+ return {"incident_id":incident_id,"events":[dict(r) for r in rows]}
+
 @app.get("/privacy-admin")
 def privacy_admin_page():
     return FileResponse(BASE / "static" / "privacy-admin.html")
