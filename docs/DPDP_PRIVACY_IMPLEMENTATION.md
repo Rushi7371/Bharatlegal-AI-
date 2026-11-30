@@ -1,0 +1,55 @@
+# BharatLegal AI — Privacy Centre Implementation
+
+Last updated: 30 November 2026
+
+## Implemented in this release
+
+- Public privacy notice at `GET /api/privacy/notice` and a responsive `/privacy` page.
+- Account-authenticated privacy dashboard at `GET /api/privacy/dashboard`.
+- Versioned purpose-preference records at `PUT /api/privacy/consents`.
+- Authenticated request intake at `POST /api/privacy/requests` for access, correction, erasure and grievance.
+- Request history visible to the account that submitted it.
+- No raw matter contents are included in the dashboard response.
+- Optional preference records and request records are scoped by user ID and protected by the existing account session.
+
+## Important implementation limits
+
+This is a product foundation, not a legal opinion, certification or complete DPDP compliance programme.
+
+1. Purpose preferences are recorded but are not yet enforced as a universal processing gate at all AI, translation, court-data, logging and other provider boundaries.
+2. A submitted access request is not yet an automatic data export. A correction request is not an automatic edit. An erasure request is not an automatic deletion. The operator must verify the requester, assess scope and retention grounds, act, and record completion.
+3. The current notice uses a generic operator label and optional environment-configured privacy contact. The operator's full legal identity, working privacy contact and grievance route must be populated before launch.
+4. Retention periods are not yet configured. Matter data, prompts, logs, provider records, backups and security records need separate retention analysis.
+5. Vendor/processor contracts, security assessments, transfer restrictions and subprocessor details must be verified for Railway and each AI, court-data, translation and email provider actually used.
+6. No breach-notification workflow or incident register is implemented by this module.
+7. Consent is not necessarily the correct legal basis for every processing activity. Counsel must map each purpose to the applicable legal basis and notice requirements.
+
+## Operational handling procedure still required
+
+- Verify identity through a secure authenticated account process before disclosing or changing personal data.
+- Track each request with an owner, due date, status, action taken, exceptions and response evidence.
+- For erasure, check active matters, legal holds, statutory/contractual retention, backups and third-party copies before acting.
+- Apply approved corrections at the authoritative source and propagate them to downstream processors where required.
+- Document when a request is refused or limited and communicate the reason and applicable review route.
+- Maintain a breach triage, containment, evidence preservation, assessment and notification playbook.
+- Review role-based access, audit access to sensitive records, encryption, backup restore and vendor access.
+
+## Verification
+
+Run:
+
+```bash
+python -m unittest tests.test_privacy -v
+python -m unittest discover -s tests -v
+```
+
+Manual checks:
+- Open `/privacy` while signed out: public notice should render; user-specific settings and request intake should ask for sign-in.
+- Sign in and save/withdraw an optional purpose preference.
+- Confirm one account cannot view another account's preferences or requests.
+- Submit a test request and confirm it appears only in that account's request history.
+- Confirm the production database is on the persistent volume and backups are restorable.
+
+## Release policy
+
+Keep public account registration disabled until email verification, password recovery, privacy request operations, security review, retention controls and production monitoring are completed. Never claim DPDP compliance solely because the privacy page and APIs exist.
