@@ -22,6 +22,12 @@ India-focused legal workflow workspace for advocates and law firms. This indepen
 
 AI and provider-backed features depend on configured credentials, quotas, network access and current provider availability. A configured key alone does not prove that a provider request succeeds.
 
+## Account registration status
+
+Public account registration is **temporarily disabled by default** until email verification and account recovery are implemented and tested. Existing account sign-in remains available. Do not enable `BHARATLEGAL_ALLOW_UNVERIFIED_SIGNUPS=true` for public production use.
+
+Account sessions use HTTP-only secure cookies, hashed passwords and database-backed request throttling. These controls do not replace email ownership verification, recovery workflows, operational backups or a full security review.
+
 ## Local development
 
 Python 3.11+ is recommended.
@@ -47,13 +53,17 @@ Set secrets in the deployment platform's secret-variable store. Never commit cre
 | `ECOURTSINDIA_API_BASE_URL` | Optional partner API base URL override. |
 | `BHARATLEGAL_SESSION_SECRET` | Required for account/session functionality; use a high-entropy value of at least 32 characters. |
 | `BHARATLEGAL_DB_PATH` | SQLite database path. On Railway, use `/app/data/bharatlegal.sqlite3` on the persistent volume. |
-| `BHASHINI_API_KEY`, `BHASHINI_INFERENCE_KEY` | Optional Bhashini translation integration. |
+| `BHARATLEGAL_ALLOW_UNVERIFIED_SIGNUPS` | Keep unset/false in production; true is only for a controlled private pilot. |
+| `BHASHINI_USER_ID`, `BHASHINI_API_KEY`, `BHASHINI_PIPELINE_ID` | Bhashini user, API key and pipeline configuration. |
+| `BHASHINI_INFERENCE_KEY` | Optional inference credential where required by the configured Bhashini workflow. |
 
 ### Railway persistence and account readiness
 
 Mount a Railway volume at `/app/data` and set `BHARATLEGAL_DB_PATH=/app/data/bharatlegal.sqlite3`. The SQLite database stores user accounts, sessions and matter records; storing it on the ephemeral application filesystem risks data loss during replacement or redeployment. Back up the volume regularly. Do not run multiple independent SQLite writers across replicas.
 
-Before public account registration is enabled, implement and verify email ownership/verification, account recovery and abuse controls. The current registration response warns that email verification is not yet implemented.
+Use `GET /api/system/storage-health` to check whether the configured database is inside the persistent mount and whether its directory is writable. A successful health response must be inspected; an attached volume alone does not prove that the application database is using it.
+
+Before public account registration is enabled, implement and verify email ownership/verification, password recovery and abuse controls. The production registration gate currently remains closed by default.
 
 ## Verification
 
@@ -74,6 +84,7 @@ The smoke test checks route availability and response markers. It does not valid
 For the partner connection:
 - `GET /api/courts/data-status` reports whether the partner key is configured.
 - `GET /api/courts/provider-health` performs an authenticated provider check and returns a safe diagnostic.
+- `GET /api/bhashini/status` reports Bhashini configuration status.
 
 A healthy app endpoint does not guarantee that a third-party provider is healthy.
 
