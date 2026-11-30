@@ -21,6 +21,29 @@ from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field
 
 _ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqlite3")))
+
+_PERSISTENT_DATA_DIR = Path("/app/data")
+
+@app.get("/api/system/storage-health")
+def storage_health():
+    """Report whether account storage is on Railway's persistent mount without exposing paths or data."""
+    db_path = _ACCOUNT_DB.resolve()
+    persistent_root = _PERSISTENT_DATA_DIR.resolve()
+    try:
+        db_path.relative_to(persistent_root)
+        on_persistent_volume = True
+    except ValueError:
+        on_persistent_volume = False
+    parent = db_path.parent
+    return {
+        "ok": bool(on_persistent_volume and parent.exists() and os.access(parent, os.W_OK)),
+        "database_configured": bool(os.getenv("BHARATLEGAL_DB_PATH", "").strip()),
+        "database_on_persistent_volume": on_persistent_volume,
+        "database_file_exists": db_path.is_file(),
+        "database_directory_exists": parent.is_dir(),
+        "database_directory_writable": bool(parent.is_dir() and os.access(parent, os.W_OK)),
+        "persistent_mount": "/app/data",
+    }
 _SESSION_COOKIE = "bharatlegal_session"
 _SESSION_TTL = 60 * 60 * 24 * 14
 _PASSWORD_ITERATIONS = 310_000
