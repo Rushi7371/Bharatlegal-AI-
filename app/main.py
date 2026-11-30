@@ -256,6 +256,33 @@ def _require_privacy_consent(request: Request, purpose: str = "ai_processing"):
     return user
 
 
+@app.middleware("http")
+async def privacy_provider_consent_gate(request: Request, call_next):
+    """Enforce purpose preferences at cloud-storage and third-party service boundaries."""
+    path = request.url.path
+    method = request.method.upper()
+    required_purposes = []
+    if path == "/api/matters" or path.startswith("/api/matters/") or path == "/api/saved-cases" or path.startswith("/api/saved-cases/"):
+        if method in {"GET", "PUT", "POST", "DELETE"}:
+            required_purposes.append("cloud_matter_storage")
+    if path.startswith("/api/bhashini/") and path not in {"/api/bhashini/status"} and method == "POST":
+        required_purposes.append("optional_translation")
+    court_status_routes = {
+        "/api/courts/structure/status", "/api/courts/provider-health",
+        "/api/courts/data-status", "/api/courts/search-capabilities",
+    }
+    if path.startswith("/api/courts/") and path not in court_status_routes:
+        required_purposes.append("third_party_court_data")
+    if path.startswith("/api/courts/") and "/order-ai/" in path:
+        required_purposes.append("ai_processing")
+    for purpose in required_purposes:
+        try:
+            _require_privacy_consent(request, purpose)
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    return await call_next(request)
+
+
 @app.get("/api/privacy/notice")
 def privacy_notice():
     return {
