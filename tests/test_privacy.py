@@ -9,6 +9,7 @@ from app.main import (
     _ACCOUNT_DB, PrivacyConsentUpdate, PrivacyRequestCreate,
     privacy_notice, privacy_dashboard, privacy_update_consent,
     privacy_create_request, _require_privacy_consent, privacy_provider_consent_gate,
+    scan_translation_status,
 )
 
 
@@ -127,6 +128,24 @@ class PrivacyFoundationTests(unittest.TestCase):
             response = asyncio.run(privacy_provider_consent_gate(request, next_call))
         self.assertEqual(response.status_code, 200)
         guard.assert_not_called()
+
+    def test_scan_job_results_are_private_to_the_uploading_account(self):
+        from unittest.mock import patch
+        with patch("app.main._current_user", return_value={"id": "another-user"}), patch(
+            "app.main._SCAN_JOB_OWNERS", {"job-123": "owner-user"}
+        ), patch("app.main._SCAN_JOBS", {"job-123": {"status": "complete", "result": {"extracted_text": "private"}}}):
+            with self.assertRaises(HTTPException) as caught:
+                scan_translation_status("job-123", fake_request())
+        self.assertEqual(caught.exception.status_code, 404)
+
+    def test_scan_job_owner_can_read_own_result(self):
+        from unittest.mock import patch
+        job = {"status": "complete", "message": "done", "result": {"extracted_text": "owned"}}
+        with patch("app.main._current_user", return_value={"id": "owner-user"}), patch(
+            "app.main._SCAN_JOB_OWNERS", {"job-123": "owner-user"}
+        ), patch("app.main._SCAN_JOBS", {"job-123": job}):
+            result = scan_translation_status("job-123", fake_request())
+        self.assertEqual(result["result"]["extracted_text"], "owned")
 
     def test_invalid_request_type_is_rejected(self):
         with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
