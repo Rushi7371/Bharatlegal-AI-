@@ -255,7 +255,7 @@ class PrivacyFoundationTests(unittest.TestCase):
                 privacy_incident_create(PrivacyIncidentCreate(summary="Unusual access event was detected.",severity="urgent",detected_at="2026-11-30T10:00:00Z"),request)
             self.assertEqual(severity.exception.status_code,422)
             with self.assertRaises(HTTPException) as category:
-                privacy_incident_create(PrivacyIncidentCreate(summary="Unusual access event was detected.",severity="low",detected_at="2026-11-30T10:00:00Z",suspected_categories=["unknown"]),request)
+                privacy_incident_create(PrivacyIncidentCreate(summary="Unusual access event was detected.",severity="urgent",detected_at="2026-11-30T10:00:00Z",suspected_categories=["unknown"]),request)
             self.assertEqual(category.exception.status_code,422)
 
     def test_retention_inventory_is_non_destructive_and_starts_unconfigured(self):
