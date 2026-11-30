@@ -134,8 +134,14 @@ def _account_attempt_key(request: Request, email: str) -> str:
     ip = request.client.host if request.client else "unknown"
     return hashlib.sha256((ip + "|" + email.strip().lower()).encode()).hexdigest()
 
+def _public_registration_enabled() -> bool:
+    """Keep unverified public sign-ups closed until email verification is implemented."""
+    return os.getenv("BHARATLEGAL_ALLOW_UNVERIFIED_SIGNUPS", "false").strip().lower() == "true"
+
 @app.post("/api/account/register")
 def account_register(body: AccountCredentials, request: Request, response: Response):
+    if not _public_registration_enabled():
+        raise HTTPException(503, "New account registration is temporarily closed until email verification is available. Existing accounts can still sign in.")
     email = body.email.strip().lower()
     _account_rate_limit(_account_attempt_key(request, email), limit=5)
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
