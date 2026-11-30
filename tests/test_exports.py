@@ -36,6 +36,7 @@ from app.main import (
     court_order_ai,
     _court_rate_limit_check,
     _COURT_RATE_LIMIT_EVENTS,
+    _public_registration_enabled,
 )
 
 
@@ -44,6 +45,23 @@ async def response_bytes(response):
     async for chunk in response.body_iterator:
         chunks.append(chunk if isinstance(chunk, bytes) else chunk.encode("utf-8"))
     return b"".join(chunks)
+
+
+class PublicRegistrationGateTests(unittest.TestCase):
+    def test_public_registration_is_closed_by_default(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertFalse(_public_registration_enabled())
+
+    def test_private_pilot_can_explicitly_enable_registration(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"BHARATLEGAL_ALLOW_UNVERIFIED_SIGNUPS": "true"}, clear=True):
+            self.assertTrue(_public_registration_enabled())
+
+    def test_registration_gate_is_case_and_whitespace_tolerant(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"BHARATLEGAL_ALLOW_UNVERIFIED_SIGNUPS": " TRUE "}, clear=True):
+            self.assertTrue(_public_registration_enabled())
 
 
 class StorageHealthTests(unittest.TestCase):
