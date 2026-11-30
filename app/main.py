@@ -223,6 +223,40 @@ def _privacy_tables(conn):
     """)
 
 @app.get("/api/privacy/notice")
+def _require_privacy_consent(request: Request, purpose: str = "ai_processing"):
+    """Fail closed before sending user content to an external processing purpose."""
+    user = _current_user(request)
+    if purpose not in _PRIVACY_PURPOSES:
+        raise HTTPException(500, "Privacy purpose is not configured.")
+    with _account_db() as conn:
+        _privacy_tables(conn)
+        row = conn.execute(
+            "SELECT granted, notice_version FROM privacy_consents WHERE user_id=? AND purpose=?",
+            (user["id"], purpose),
+        ).fetchone()
+    if not row or not bool(row["granted"]):
+        raise HTTPException(
+            403,
+            {
+                "code": "PRIVACY_CONSENT_REQUIRED",
+                "purpose": purpose,
+                "message": "Please sign in and enable this processing purpose in Privacy & Data Rights before using this feature.",
+                "privacy_url": "/privacy",
+            },
+        )
+    if row["notice_version"] != _PRIVACY_NOTICE_VERSION:
+        raise HTTPException(
+            403,
+            {
+                "code": "PRIVACY_NOTICE_REVIEW_REQUIRED",
+                "purpose": purpose,
+                "message": "The privacy notice has changed. Review it and save your preference again before using this feature.",
+                "privacy_url": "/privacy",
+            },
+        )
+    return user
+
+
 def privacy_notice():
     return {
         "version": _PRIVACY_NOTICE_VERSION,
@@ -717,8 +751,9 @@ def export_draft_pdf(request: DraftExportRequest):
 
 
 @app.post("/api/scan/translate")
-async def start_scan_translation(file: UploadFile = File(...), source_language: str = Form("Auto-detect"), target_language: str = Form("Marathi")):
+async def start_scan_translation(request: Request, file: UploadFile = File(...), source_language: str = Form("Auto-detect"), target_language: str = Form("Marathi")):
     """Accept upload quickly and process asynchronously to avoid mobile proxy timeouts."""
+    _require_privacy_consent(request, "ai_processing")
     if target_language not in {"English", "Hindi", "Marathi"}:
         raise HTTPException(400, "Choose English, Hindi or Marathi.")
     data = await file.read()
@@ -1567,14 +1602,16 @@ def maharashtra_sources_health():
     return {"jurisdiction": catalogue["jurisdiction"], "checks": [check_source(source) for source in catalogue["sources"]]}
 
 @app.post("/api/chat")
-def chat(body: ChatRequest):
+def chat(body: ChatRequest, request: Request):
+    _require_privacy_consent(request, "ai_processing")
     if not body.message.strip():
         raise HTTPException(400, "Enter a question.")
     prompt = f"Practice area: {body.practice_area}\\nUser question: {body.message}\\n\\nFor criminal-law issues, explain that the date of alleged conduct determines whether IPC or BNS applies; ask for the date if missing. For conduct on/after 1 July 2024, analyze under BNS where applicable; for earlier conduct, consider IPC and repeal-and-savings rules. When comparing IPC 420 and IPC 406, distinguish cheating from criminal breach of trust. Map IPC 420 to BNS section 318(4) only where its ingredients are met; explicitly state that BNS section 319 is cheating by personation and is NOT the equivalent of IPC 420. Map IPC 406 to the applicable provision in BNS section 316, identifying the precise subsection only after checking the conduct and statutory text. Never list BNS 318 and 319 together as IPC 420 equivalents. Answer with: (1) concise response, (2) comparison table if useful, (3) applicable-date caveat and legal framework, (4) practical next steps, (5) uncertainties and official sources to consult. Do not fabricate citations."
     return {"answer": ask_model(prompt, body.language)}
 
 @app.post("/api/analyze")
-async def analyze(file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English")):
+async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English")):
+    _require_privacy_consent(request, "ai_processing")
     name = (file.filename or "document").lower()
     data = await file.read()
     if len(data) > 12 * 1024 * 1024:
@@ -1604,7 +1641,8 @@ async def analyze(file: UploadFile = File(...), question: str = Form("Summarise 
     return {"filename": file.filename, "characters_reviewed": len(text), "analysis": ask_model(prompt, language)}
 
 @app.post("/api/draft")
-def draft(body: DraftRequest):
+def draft(body: DraftRequest, request: Request):
+    _require_privacy_consent(request, "ai_processing")
     facts = (body.facts or "").strip()
     jurisdiction = (body.jurisdiction or "").strip()
     if not facts:
@@ -1659,7 +1697,8 @@ Prepare a jurisdiction-aware working draft with clear headings and bracketed pla
     return {"draft": ask_model(prompt, body.language)}
 
 @app.post("/api/exams/lesson")
-def generate_exam_lesson(body: ExamLessonRequest):
+def generate_exam_lesson(body: ExamLessonRequest, request: Request):
+    _require_privacy_consent(request, "ai_processing")
     allowed = {"JMFC / Civil Judge", "AIBE", "Assistant Public Prosecutor", "Government / PSU / Bank Law Officer", "UGC NET Law", "Common Legal Studies Library"}
     if body.exam not in allowed:
         raise HTTPException(400, "Unknown examination")
@@ -1683,7 +1722,8 @@ Use current Indian law. Where relevant, explain the transition between IPC/BNS, 
     
 
 @app.post("/api/exams/questions")
-def generate_exam_questions(body: ExamQuestionsRequest):
+def generate_exam_questions(body: ExamQuestionsRequest, request: Request):
+    _require_privacy_consent(request, "ai_processing")
     allowed = {"JMFC / Civil Judge", "AIBE", "Assistant Public Prosecutor", "Government / PSU / Bank Law Officer", "UGC NET Law"}
     if body.exam not in allowed:
         raise HTTPException(400, "Unknown examination")
@@ -1736,8 +1776,10 @@ Translate every question (q), all four options (o), and explanation (e). Do not 
         raise HTTPException(502, "Could not prepare a valid 10-question batch. Please retry.")
 
 @app.post("/api/exams/translate")
-def translate_exam_content(body: ExamTranslateRequest):
+def translate_exam_content(body: ExamTranslateRequest, request: Request):
     language = body.language if body.language in ("Hindi", "Marathi") else "English"
+    if language != "English":
+        _require_privacy_consent(request, "ai_processing")
     if language == "English":
         return {"translation": body.payload}
     prompt = f"""Translate the complete legal exam learning content below into {language}.
