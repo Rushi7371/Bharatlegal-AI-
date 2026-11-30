@@ -16,13 +16,22 @@ Last updated: 30 November 2026
 
 This is a product foundation, not a legal opinion, certification or complete DPDP compliance programme.
 
-1. Purpose preferences are recorded but are not yet enforced as a universal processing gate at all AI, translation, court-data, logging and other provider boundaries.
+1. Purpose preferences are enforced at the application boundary for AI chat/drafting/document analysis/exam generation/scan translation, cloud matter and saved-case operations, eCourtsIndia court-data routes, and BHASHINI translation/speech routes. Other paths such as analytics, application logs, backups and provider-side retention still require separate controls.
 2. A submitted access request is not yet an automatic data export. A correction request is not an automatic edit. An erasure request is not an automatic deletion. The operator must verify the requester, assess scope and retention grounds, act, and record completion.
 3. The current notice uses a generic operator label and optional environment-configured privacy contact. The operator's full legal identity, working privacy contact and grievance route must be populated before launch.
 4. Retention periods are not yet configured. Matter data, prompts, logs, provider records, backups and security records need separate retention analysis.
 5. Vendor/processor contracts, security assessments, transfer restrictions and subprocessor details must be verified for Railway and each AI, court-data, translation and email provider actually used.
 6. No breach-notification workflow or incident register is implemented by this module.
 7. Consent is not necessarily the correct legal basis for every processing activity. Counsel must map each purpose to the applicable legal basis and notice requirements.
+
+## Processing gates now enforced
+
+- AI-powered endpoints require an authenticated account and a current-version affirmative `ai_processing` preference before the request reaches the model provider.
+- Cloud matter and saved-case reads/writes require `cloud_matter_storage`.
+- eCourtsIndia third-party court-data routes require `third_party_court_data`.
+- BHASHINI translate, text-to-speech and speech-to-text routes require `optional_translation`.
+- A missing preference or a preference saved against an older notice version fails closed with HTTP 403. Provider status endpoints remain public because they do not send user content for processing.
+- Withdrawal affects future application requests. It cannot recall content already transmitted, erase provider-side copies or control provider retention policies.
 
 ## Operational handling procedure still required
 
