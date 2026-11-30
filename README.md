@@ -1,1 +1,90 @@
-# Bharatlegal-AI-
+# BharatLegal AI
+
+India-focused legal workflow workspace for advocates and law firms. This independent software service is not a government portal and does not replace review by a qualified advocate.
+
+## Live application
+
+- Production: https://bharatlegal-ai-web-production.up.railway.app/
+- Court services: https://bharatlegal-ai-web-production.up.railway.app/court-services
+- Workspace: https://bharatlegal-ai-web-production.up.railway.app/classic
+- Mobile web app: https://bharatlegal-ai-web-production.up.railway.app/mobile
+- Health: https://bharatlegal-ai-web-production.up.railway.app/api/health
+
+## Current capabilities
+
+- Legal drafting with structured particulars and placeholders for missing facts.
+- Matter workspace, account sessions, saved cases and matter records.
+- Court case, judgment, cause-list, available-date and statutory-acts integrations through the configured independent eCourtsIndia partner service.
+- State, district, court-complex and court selectors.
+- Document scanning, OCR/translation workflow and DOCX/PDF exports.
+- English, Hindi and Marathi workflows, with optional Bhashini integration.
+- Legal news, exam-learning and mobile-friendly progressive web app.
+
+AI and provider-backed features depend on configured credentials, quotas, network access and current provider availability. A configured key alone does not prove that a provider request succeeds.
+
+## Local development
+
+Python 3.11+ is recommended.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+The app listens on port 8000 locally. Configure an AI provider key before testing generation features.
+
+## Environment configuration
+
+Set secrets in the deployment platform's secret-variable store. Never commit credentials.
+
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` or `OPENAI_API_KEY` | Enables AI generation. |
+| `GEMINI_MODEL` / `OPENAI_MODEL` | Optional model selection. |
+| `ECOURTSINDIA_PARTNER_API_KEY` | Optional independent third-party court-data integration. |
+| `ECOURTSINDIA_API_BASE_URL` | Optional partner API base URL override. |
+| `BHARATLEGAL_SESSION_SECRET` | Required for account/session functionality; use a high-entropy value of at least 32 characters. |
+| `BHARATLEGAL_DB_PATH` | SQLite database path. On Railway, use `/app/data/bharatlegal.sqlite3` on the persistent volume. |
+| `BHASHINI_API_KEY`, `BHASHINI_INFERENCE_KEY` | Optional Bhashini translation integration. |
+
+### Railway persistence and account readiness
+
+Mount a Railway volume at `/app/data` and set `BHARATLEGAL_DB_PATH=/app/data/bharatlegal.sqlite3`. The SQLite database stores user accounts, sessions and matter records; storing it on the ephemeral application filesystem risks data loss during replacement or redeployment. Back up the volume regularly. Do not run multiple independent SQLite writers across replicas.
+
+Before public account registration is enabled, implement and verify email ownership/verification, account recovery and abuse controls. The current registration response warns that email verification is not yet implemented.
+
+## Verification
+
+Run regression tests:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Run read-only production route checks:
+
+```bash
+python scripts/smoke_test.py
+```
+
+The smoke test checks route availability and response markers. It does not validate provider credentials, court-data correctness, legal citation accuracy or generated legal-work quality.
+
+For the partner connection:
+- `GET /api/courts/data-status` reports whether the partner key is configured.
+- `GET /api/courts/provider-health` performs an authenticated provider check and returns a safe diagnostic.
+
+A healthy app endpoint does not guarantee that a third-party provider is healthy.
+
+## Legal and data-use safeguards
+
+- Verify statutes, amendments, rules, case status, orders and filing requirements against the relevant official court or government source before relying on them.
+- Treat AI analysis and drafts as working material for professional review, not as legal advice or filing-ready documents.
+- Do not upload confidential client material unless you have authority and have assessed the deployment's privacy, access, retention and security controls.
+- Partner-supplied court directory data is independent third-party data, not a Government of India API.
+- Preserve source attribution and uncertainty. Never invent case citations, facts, orders or statutory provisions.
+
+## Product direction
+
+The initial focus is advocates and small/mid-sized law firms. Priorities are source-grounded research, dependable matter-document workflows, confidentiality, citation correctness and validation with practicing advocates. See [docs/PRODUCT_PLAN.md](docs/PRODUCT_PLAN.md) and [docs/GTM_ROADMAP.md](docs/GTM_ROADMAP.md).
