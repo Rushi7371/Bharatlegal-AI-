@@ -614,7 +614,7 @@ def _run_scan_job(job_id: str, data: bytes, filename: str, mime: str, source_lan
         def expire_job():
             with _SCAN_JOBS_LOCK:
                 _SCAN_JOBS.pop(job_id, None)
-            _SCAN_JOB_OWNERS.pop(job_id, None)
+                _SCAN_JOB_OWNERS.pop(job_id, None)
         timer = threading.Timer(1800, expire_job)
         timer.daemon = True
         timer.start()
@@ -805,7 +805,7 @@ def scan_translation_status(job_id: str, request: Request):
     user = _current_user(request)
     with _SCAN_JOBS_LOCK:
         owner_id = _SCAN_JOB_OWNERS.get(job_id)
-        if owner_id and owner_id != user["id"]:
+        if not owner_id or owner_id != user["id"]:
             raise HTTPException(404, "Translation job expired or was not found. Please upload the document again.")
         job = _SCAN_JOBS.get(job_id)
         if not job:
