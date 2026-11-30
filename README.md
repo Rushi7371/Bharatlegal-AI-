@@ -118,3 +118,12 @@ A healthy app endpoint does not guarantee that a third-party provider is healthy
 ## Product direction
 
 The initial focus is advocates and small/mid-sized law firms. Priorities are source-grounded research, dependable matter-document workflows, confidentiality, citation correctness and validation with practicing advocates. See [docs/PRODUCT_PLAN.md](docs/PRODUCT_PLAN.md) and [docs/GTM_ROADMAP.md](docs/GTM_ROADMAP.md).
+
+
+## Encrypted matter document vault (operator-configured)
+- Authenticated users with current cloud matter-storage consent can upload PDF, DOCX, TXT, PNG and JPEG files to a matter, list them, download them, and request soft deletion.
+- Files are encrypted before being stored as database blobs using Fernet authenticated encryption. Each upload records a SHA-256 integrity digest; downloads verify it before returning bytes.
+- Configure `BHARATLEGAL_DOCUMENT_ENCRYPTION_KEY` in the hosting secret store using a securely generated Fernet key. The vault fails closed with HTTP 503 when the key is missing or invalid. Never commit or paste the key into chat.
+- Keep the key backed up securely and stable. Rotating or losing it without a migration plan makes existing encrypted files unreadable. Key rotation is not automated.
+- Soft deletion immediately blocks normal listing and download, but encrypted bytes remain in the database. Physical purge, legal holds, backup expiry and retention automation are not yet implemented.
+- This is an engineering control, not a DPDP compliance certification or a substitute for independent security review.
