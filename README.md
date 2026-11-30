@@ -96,6 +96,17 @@ A healthy app endpoint does not guarantee that a third-party provider is healthy
 - Partner-supplied court directory data is independent third-party data, not a Government of India API.
 - Preserve source attribution and uncertainty. Never invent case citations, facts, orders or statutory provisions.
 
+
+## Privacy centre and DPDP implementation status
+
+- Open `/privacy` in the application to read the current privacy notice, view and record purpose preferences, and submit access, correction, erasure or grievance requests.
+- The privacy APIs are account-authenticated for user-specific settings and requests. The public notice is available at `GET /api/privacy/notice`.
+- User preferences and request submissions are stored in the same SQLite account database as account/matter records. Confirm persistent-volume health and backups before production use.
+- Request submission records a request for operator review; it does not automatically export, correct or erase data. Erasure must be assessed against applicable retention duties, legal holds, security needs and backup handling.
+- Purpose preferences are currently recorded for the privacy dashboard. They are not yet a universal enforcement gate at every AI, translation, analytics or third-party provider boundary.
+- Before public launch, the operator must complete its legal identity and privacy contact, purpose-specific lawful-basis assessment, clear notices, retention schedule, processor contracts, transfer assessment, operational request-handling process, breach-response process and independent legal/security review.
+- Do not describe the service as DPDP-compliant or certified on the basis of this initial module.
+
 ## Product direction
 
 The initial focus is advocates and small/mid-sized law firms. Priorities are source-grounded research, dependable matter-document workflows, confidentiality, citation correctness and validation with practicing advocates. See [docs/PRODUCT_PLAN.md](docs/PRODUCT_PLAN.md) and [docs/GTM_ROADMAP.md](docs/GTM_ROADMAP.md).
