@@ -208,6 +208,56 @@ class PrivacyFoundationTests(unittest.TestCase):
                 privacy_admin_update(created["request_id"],PrivacyAdminUpdate(status="in_review"),admin)
             self.assertEqual(caught.exception.status_code,409)
 
+    def test_retention_inventory_is_explicitly_non_destructive(self):
+        from app.main import privacy_retention_inventory
+        request=Request({"type":"http","method":"GET","path":"/api/privacy/admin/retention-inventory","headers":[(b"x-bharatlegal-admin-token",b"r"*40)],"query_string":b"","server":("test",80),"client":("127.0.0.1",1234),"scheme":"http"})
+        with patch("app.main._ACCOUNT_DB",self.db),patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"r"*40}):
+            result=privacy_retention_inventory(request)
+        self.assertFalse(result["automatic_deletion_enabled"])
+        self.assertTrue(all(item["policy_status"]=="not_configured" for item in result["items"]))
+
+    def test_retention_policy_requires_admin_and_stores_reviewed_rationale(self):
+        from app.main import privacy_retention_update,privacy_retention_inventory,PrivacyRetentionPolicy
+        request=Request({"type":"http","method":"PUT","path":"/api/privacy/admin/retention-inventory/matter_records","headers":[(b"x-bharatlegal-admin-token",b"r"*40)],"query_string":b"","server":("test",80),"client":("127.0.0.1",1234),"scheme":"http"})
+        body=PrivacyRetentionPolicy(retention_days=365,rationale="Proposed period pending counsel and contractual review.",reviewed_at="2026-11-30T00:00:00Z")
+        with patch("app.main._ACCOUNT_DB",self.db),patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"r"*40}):
+            saved=privacy_retention_update("matter_records",body,request)
+            inventory=privacy_retention_inventory(request)
+        self.assertEqual(saved["retention_days"],365)
+        item=next(x for x in inventory["items"] if x["code"]=="matter_records")
+        self.assertEqual(item["policy"]["reviewer"],"configured-privacy-operator")
+        self.assertFalse(item["automatic_deletion_enabled"])
+
+    def test_incident_register_requires_ordered_review_and_audit(self):
+        from app.main import privacy_incident_create,privacy_incident_update,privacy_incident_list,privacy_incident_audit,PrivacyIncidentCreate,PrivacyIncidentUpdate
+        request=Request({"type":"http","method":"POST","path":"/api/privacy/admin/incidents","headers":[(b"x-bharatlegal-admin-token",b"i"*40)],"query_string":b"","server":("test",80),"client":("127.0.0.1",1234),"scheme":"http"})
+        with patch("app.main._ACCOUNT_DB",self.db),patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"i"*40}):
+            created=privacy_incident_create(PrivacyIncidentCreate(summary="Unusual access to a matter workspace detected.",severity="high",detected_at="2026-11-30T10:00:00Z",suspected_categories=["matter_records"]),request)
+            iid=created["incident_id"]
+            with self.assertRaises(HTTPException) as skipped:
+                privacy_incident_update(iid,PrivacyIncidentUpdate(status="contained",containment_note="Contained the event."),request)
+            self.assertEqual(skipped.exception.status_code,409)
+            privacy_incident_update(iid,PrivacyIncidentUpdate(status="triaged"),request)
+            privacy_incident_update(iid,PrivacyIncidentUpdate(status="contained",containment_note="Revoked affected sessions and isolated access."),request)
+            privacy_incident_update(iid,PrivacyIncidentUpdate(status="assessed",assessment_note="Reviewed affected accounts and data categories."),request)
+            closed=privacy_incident_update(iid,PrivacyIncidentUpdate(status="closed",notification_decision="Notification decision documented after legal assessment."),request)
+            self.assertEqual(closed["status"],"closed")
+            listing=privacy_incident_list(request)
+            self.assertEqual(listing["items"][0]["status"],"closed")
+            audit=privacy_incident_audit(iid,request)
+            self.assertEqual([e["to_status"] for e in audit["events"]],["open","triaged","contained","assessed","closed"])
+
+    def test_incident_register_rejects_invalid_severity_and_category(self):
+        from app.main import privacy_incident_create,PrivacyIncidentCreate
+        request=Request({"type":"http","method":"POST","path":"/api/privacy/admin/incidents","headers":[(b"x-bharatlegal-admin-token",b"i"*40)],"query_string":b"","server":("test",80),"client":("127.0.0.1",1234),"scheme":"http"})
+        with patch("app.main._ACCOUNT_DB",self.db),patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"i"*40}):
+            with self.assertRaises(HTTPException) as severity:
+                privacy_incident_create(PrivacyIncidentCreate(summary="Unusual access event was detected.",severity="urgent",detected_at="2026-11-30T10:00:00Z"),request)
+            self.assertEqual(severity.exception.status_code,422)
+            with self.assertRaises(HTTPException) as category:
+                privacy_incident_create(PrivacyIncidentCreate(summary="Unusual access event was detected.",severity="low",detected_at="2026-11-30T10:00:00Z",suspected_categories=["unknown"]),request)
+            self.assertEqual(category.exception.status_code,422)
+
     def test_invalid_request_type_is_rejected(self):
         with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
             with self.assertRaises(HTTPException) as caught:
