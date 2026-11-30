@@ -639,6 +639,125 @@ def privacy_admin_page():
 def privacy_page():
     return FileResponse(BASE / "static" / "privacy.html")
 
+
+# Encrypted, account-scoped matter document vault. Disabled until an operator configures a Fernet key.
+def _document_cipher():
+    key = os.getenv("BHARATLEGAL_DOCUMENT_ENCRYPTION_KEY", "").strip()
+    if not key:
+        raise HTTPException(503, "Secure document storage is not enabled. The operator must configure the document encryption key in the hosting secret store.")
+    try:
+        from cryptography.fernet import Fernet, InvalidToken
+        return Fernet(key.encode("ascii")), InvalidToken
+    except Exception:
+        raise HTTPException(503, "Document encryption is not configured with a valid Fernet key.")
+
+def _document_schema(conn):
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS matter_documents(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        matter_id TEXT NOT NULL, filename TEXT NOT NULL, content_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL, sha256 TEXT NOT NULL, encrypted_content BLOB NOT NULL,
+        key_version TEXT NOT NULL DEFAULT 'fernet-v1', status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL, deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_matter_documents_owner ON matter_documents(user_id,matter_id,status,created_at);
+      CREATE TABLE IF NOT EXISTS document_audit(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, document_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        action TEXT NOT NULL, metadata TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_document_audit_doc ON document_audit(document_id,id);
+      CREATE TRIGGER IF NOT EXISTS document_audit_no_update BEFORE UPDATE ON document_audit BEGIN SELECT RAISE(ABORT,'document audit is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS document_audit_no_delete BEFORE DELETE ON document_audit BEGIN SELECT RAISE(ABORT,'document audit is append-only'); END;
+    """)
+
+def _owned_matter(conn, user_id, matter_id):
+    if not conn.execute("SELECT 1 FROM matters WHERE user_id=? AND id=?", (user_id,matter_id)).fetchone():
+        raise HTTPException(404, "Matter not found.")
+
+@app.post("/api/matters/{matter_id}/documents")
+async def upload_matter_document(matter_id: str, request: Request, file: UploadFile = File(...)):
+    user = _require_privacy_consent(request, "cloud_matter_storage")
+    cipher, _ = _document_cipher()
+    filename = Path(file.filename or "document").name.replace("\\\\", "_").replace("/", "_")[:180]
+    suffix = Path(filename).suffix.lower()
+    allowed = {".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".txt": "text/plain", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+    if suffix not in allowed:
+        raise HTTPException(415, "Supported document types: PDF, DOCX, TXT, PNG and JPEG.")
+    data = await file.read(12 * 1024 * 1024 + 1)
+    if not data:
+        raise HTTPException(422, "The uploaded document is empty.")
+    if len(data) > 12 * 1024 * 1024:
+        raise HTTPException(413, "Maximum document size is 12 MB.")
+    content_type = allowed[suffix]
+    encrypted = cipher.encrypt(data)
+    digest = hashlib.sha256(data).hexdigest()
+    document_id = secrets.token_urlsafe(18)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _document_schema(conn)
+        _owned_matter(conn, user["id"], matter_id)
+        conn.execute("""INSERT INTO matter_documents(id,user_id,matter_id,filename,content_type,size_bytes,sha256,encrypted_content,created_at)
+                        VALUES(?,?,?,?,?,?,?,?,?)""",
+                     (document_id,user["id"],matter_id,filename,content_type,len(data),digest,encrypted,now))
+        conn.execute("INSERT INTO document_audit(document_id,user_id,action,metadata,created_at) VALUES(?,?,?,?,?)",
+                     (document_id,user["id"],"uploaded",json.dumps({"size_bytes":len(data),"content_type":content_type}),now))
+    return {"ok":True,"document":{"id":document_id,"matter_id":matter_id,"filename":filename,"content_type":content_type,"size_bytes":len(data),"sha256":digest,"created_at":now}}
+
+@app.get("/api/matters/{matter_id}/documents")
+def list_matter_documents(matter_id: str, request: Request):
+    user = _require_privacy_consent(request, "cloud_matter_storage")
+    with _account_db() as conn:
+        _document_schema(conn)
+        _owned_matter(conn,user["id"],matter_id)
+        rows = conn.execute("SELECT id,filename,content_type,size_bytes,sha256,created_at FROM matter_documents WHERE user_id=? AND matter_id=? AND status='active' ORDER BY created_at DESC",(user["id"],matter_id)).fetchall()
+    return {"documents":[dict(r) for r in rows]}
+
+@app.get("/api/documents/{document_id}/download")
+def download_matter_document(document_id: str, request: Request):
+    user = _require_privacy_consent(request, "cloud_matter_storage")
+    cipher, invalid_token = _document_cipher()
+    with _account_db() as conn:
+        _document_schema(conn)
+        row = conn.execute("SELECT * FROM matter_documents WHERE id=? AND user_id=? AND status='active'",(document_id,user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404,"Document not found.")
+        try:
+            data = cipher.decrypt(bytes(row["encrypted_content"]))
+        except invalid_token:
+            raise HTTPException(503,"Document could not be decrypted. The encryption key may have changed; contact the operator.")
+        if not hmac.compare_digest(hashlib.sha256(data).hexdigest(),row["sha256"]):
+            raise HTTPException(500,"Document integrity check failed.")
+        now = datetime.now(timezone.utc).isoformat()
+        conn.execute("INSERT INTO document_audit(document_id,user_id,action,metadata,created_at) VALUES(?,?,?,?,?)",
+                     (document_id,user["id"],"downloaded","{}",now))
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", row["filename"])[:180] or "document"
+    return Response(content=data,media_type=row["content_type"],headers={"Content-Disposition":f'attachment; filename="{safe_name}"',"Cache-Control":"no-store"})
+
+@app.delete("/api/documents/{document_id}")
+def soft_delete_matter_document(document_id: str, request: Request):
+    user = _require_privacy_consent(request, "cloud_matter_storage")
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _document_schema(conn)
+        row = conn.execute("SELECT id FROM matter_documents WHERE id=? AND user_id=? AND status='active'",(document_id,user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404,"Document not found.")
+        conn.execute("UPDATE matter_documents SET status='deleted',deleted_at=? WHERE id=? AND user_id=?",(now,document_id,user["id"]))
+        conn.execute("INSERT INTO document_audit(document_id,user_id,action,metadata,created_at) VALUES(?,?,?,?,?)",
+                     (document_id,user["id"],"soft_deleted",json.dumps({"note":"Encrypted bytes retained pending reviewed retention and legal-hold controls."}),now))
+    return {"ok":True,"status":"deleted","message":"Document access is disabled. Encrypted bytes remain in storage until a reviewed retention/deletion process is implemented."}
+
+@app.get("/api/documents/{document_id}/audit")
+def matter_document_audit(document_id: str, request: Request):
+    user = _require_privacy_consent(request, "cloud_matter_storage")
+    with _account_db() as conn:
+        _document_schema(conn)
+        row = conn.execute("SELECT 1 FROM matter_documents WHERE id=? AND user_id=?",(document_id,user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404,"Document not found.")
+        events = conn.execute("SELECT action,metadata,created_at FROM document_audit WHERE document_id=? AND user_id=? ORDER BY id",(document_id,user["id"])).fetchall()
+    return {"document_id":document_id,"events":[{"action":e["action"],"metadata":json.loads(e["metadata"]),"created_at":e["created_at"]} for e in events]}
+
 @app.get("/api/matters")
 def list_cloud_matters(request: Request):
     user = _current_user(request)
