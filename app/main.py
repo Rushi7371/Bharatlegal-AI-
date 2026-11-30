@@ -222,7 +222,6 @@ def _privacy_tables(conn):
       CREATE INDEX IF NOT EXISTS idx_privacy_requests_user ON privacy_requests(user_id, created_at);
     """)
 
-@app.get("/api/privacy/notice")
 def _require_privacy_consent(request: Request, purpose: str = "ai_processing"):
     """Fail closed before sending user content to an external processing purpose."""
     user = _current_user(request)
@@ -257,6 +256,7 @@ def _require_privacy_consent(request: Request, purpose: str = "ai_processing"):
     return user
 
 
+@app.get("/api/privacy/notice")
 def privacy_notice():
     return {
         "version": _PRIVACY_NOTICE_VERSION,
