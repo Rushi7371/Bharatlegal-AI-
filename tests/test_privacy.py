@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from app.main import (
     _ACCOUNT_DB, PrivacyConsentUpdate, PrivacyRequestCreate,
-    privacy_notice, privacy_dashboard, privacy_update_consent,
+    privacy_notice, privacy_dashboard, privacy_update_consent, privacy_export,
     privacy_create_request, _require_privacy_consent, privacy_provider_consent_gate,
     scan_translation_status,
 )
@@ -38,6 +38,22 @@ class PrivacyFoundationTests(unittest.TestCase):
         self.assertEqual(notice["version"], "2026-11-30-v1")
         self.assertIn("ai_processing", [p["code"] for p in notice["purposes"]])
         self.assertTrue(any("does not immediately delete" in item for item in notice["important_limits"]))
+
+    def test_personal_data_export_contains_only_the_signed_in_users_records(self):
+        from app.main import _account_db
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with _account_db() as conn:
+                conn.execute("INSERT INTO users(id,email,password_hash,password_salt,created_at) VALUES(?,?,?,?,?)",
+                             ("other-user", "other@example.com", "hash", "salt", "2026-01-01T00:00:00+00:00"))
+                conn.execute("INSERT INTO matters(id,user_id,payload,created_at,updated_at) VALUES(?,?,?,?,?)",
+                             ("matter-own", self.user["id"], '{"title":"My matter"}', "2026-01-02", "2026-01-03"))
+                conn.execute("INSERT INTO matters(id,user_id,payload,created_at,updated_at) VALUES(?,?,?,?,?)",
+                             ("matter-other", "other-user", '{"title":"Other matter"}', "2026-01-02", "2026-01-03"))
+            with patch("app.main._current_user", return_value=self.user):
+                result = privacy_export(fake_request())
+        self.assertEqual(len(result["stored_matters"]), 1)
+        self.assertEqual(result["stored_matters"][0]["id"], "matter-own")
+        self.assertIn("does not include provider-side copies", result["scope_note"])
 
     def test_dashboard_is_account_scoped_and_initially_has_no_optional_grants(self):
         with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
