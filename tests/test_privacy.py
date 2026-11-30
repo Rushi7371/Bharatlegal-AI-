@@ -163,6 +163,51 @@ class PrivacyFoundationTests(unittest.TestCase):
             result = scan_translation_status("job-123", fake_request())
         self.assertEqual(result["result"]["extracted_text"], "owned")
 
+    def test_privacy_admin_routes_fail_closed_without_configured_token(self):
+        from app.main import privacy_admin_list
+        request = Request({"type":"http","method":"GET","path":"/api/privacy/admin/requests","headers":[],"query_string":b"","server":("test",80),"client":("127.0.0.1",1234),"scheme":"http"})
+        with patch.dict("os.environ", {"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":""}), self.assertRaises(HTTPException) as caught:
+            privacy_admin_list(request)
+        self.assertEqual(caught.exception.status_code, 401)
+
+    def test_privacy_admin_rejects_wrong_token(self):
+        from app.main import privacy_admin_list
+        request = Request({"type":"http","method":"GET","path":"/api/privacy/admin/requests","headers":[(b"x-bharatlegal-admin-token",b"wrong-token")],"query_string":b"","server":("test",80),"client":("127.0.0.1",1234),"scheme":"http"})
+        with patch.dict("os.environ", {"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"a"*40}), self.assertRaises(HTTPException) as caught:
+            privacy_admin_list(request)
+        self.assertEqual(caught.exception.status_code, 401)
+
+    def test_privacy_admin_status_workflow_and_audit_are_append_only(self):
+        from app.main import privacy_admin_list, privacy_admin_update, privacy_admin_audit, PrivacyAdminUpdate, _account_db
+        with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
+            created = privacy_create_request(PrivacyRequestCreate(request_type="erasure",message="Please erase my account data."),fake_request())
+        admin = Request({"type":"http","method":"PATCH","path":"/api/privacy/admin/requests/"+created["request_id"],"headers":[(b"x-bharatlegal-admin-token",b"a"*40)],"query_string":b"","server":("test",80),"client":("127.0.0.1",1234),"scheme":"http"})
+        with patch("app.main._ACCOUNT_DB",self.db), patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"a"*40,"BHARATLEGAL_PRIVACY_ADMIN_ID":"privacy-reviewer"}):
+            listed=privacy_admin_list(admin)
+            self.assertEqual(listed["total"],1)
+            for status in ["verified","in_review"]:
+                privacy_admin_update(created["request_id"],PrivacyAdminUpdate(status=status),admin)
+            with self.assertRaises(HTTPException) as missing_note:
+                privacy_admin_update(created["request_id"],PrivacyAdminUpdate(status="resolved"),admin)
+            self.assertEqual(missing_note.exception.status_code,422)
+            resolved=privacy_admin_update(created["request_id"],PrivacyAdminUpdate(status="resolved",resolution_note="Reviewed and completed after retention checks."),admin)
+            self.assertEqual(resolved["reviewer"],"privacy-reviewer")
+            audit=privacy_admin_audit(created["request_id"],admin)
+            self.assertEqual([e["to_status"] for e in audit["events"]],["verified","in_review","resolved"])
+            with _account_db() as conn:
+                with self.assertRaises(Exception):
+                    conn.execute("UPDATE privacy_request_audit SET note='tampered' WHERE request_id=?",(created["request_id"],))
+
+    def test_privacy_admin_cannot_skip_verification_or_reopen_closed_request(self):
+        from app.main import privacy_admin_update, PrivacyAdminUpdate
+        with patch("app.main._ACCOUNT_DB",self.db), patch("app.main._current_user",return_value=self.user):
+            created=privacy_create_request(PrivacyRequestCreate(request_type="access"),fake_request())
+        admin=Request({"type":"http","method":"PATCH","path":"/api/privacy/admin/requests/"+created["request_id"],"headers":[(b"x-bharatlegal-admin-token",b"b"*40)],"query_string":b"","server":("test",80),"client":("127.0.0.1",1234),"scheme":"http"})
+        with patch("app.main._ACCOUNT_DB",self.db), patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"b"*40}):
+            with self.assertRaises(HTTPException) as caught:
+                privacy_admin_update(created["request_id"],PrivacyAdminUpdate(status="in_review"),admin)
+            self.assertEqual(caught.exception.status_code,409)
+
     def test_invalid_request_type_is_rejected(self):
         with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
             with self.assertRaises(HTTPException) as caught:
