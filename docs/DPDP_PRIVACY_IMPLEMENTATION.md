@@ -12,7 +12,7 @@ Last updated: 30 November 2026
 - No raw matter contents are included in the dashboard response.
 - Optional preference records and request records are scoped by user ID and protected by the existing account session.
 
-## Important implementation limits
+## Retention and incident operations (new)\n\n- The operator console exposes a retention inventory at `GET /api/privacy/admin/retention-inventory` and allows reviewed category policies to be recorded with `PUT /api/privacy/admin/retention-inventory/{category}`. Initial categories include account/session data, matters, privacy requests, audit events, incidents, application logs, provider copies and backups. Categories without a recorded policy remain explicitly `not_configured`.\n- A retention period entry is governance metadata only. It does not schedule or execute deletion. Legal holds, statutory/contractual retention, backup expiry, provider-side erasure, WAL/replica handling and deletion evidence require separately designed and tested controls. Do not enter a period until counsel/operator review has approved it.\n- The incident register supports `POST /api/privacy/admin/incidents`, `GET /api/privacy/admin/incidents`, `PATCH /api/privacy/admin/incidents/{incident_id}` and `GET /api/privacy/admin/incidents/{incident_id}/audit`. The status flow is `open → triaged → contained → assessed → closed`; each transition appends an immutable audit event. It records a notification decision but does not send regulatory or user notifications.\n\n## Important implementation limits
 
 This is a product foundation, not a legal opinion, certification or complete DPDP compliance programme.
 
@@ -21,7 +21,7 @@ This is a product foundation, not a legal opinion, certification or complete DPD
 3. The current notice uses a generic operator label and optional environment-configured privacy contact. The operator's full legal identity, working privacy contact and grievance route must be populated before launch.
 4. Retention periods are not yet configured. Matter data, prompts, logs, provider records, backups and security records need separate retention analysis.
 5. Vendor/processor contracts, security assessments, transfer restrictions and subprocessor details must be verified for Railway and each AI, court-data, translation and email provider actually used.
-6. No breach-notification workflow or incident register is implemented by this module.
+6. The incident register is an internal tracking workflow only; it does not determine legal reportability, calculate statutory deadlines or submit notifications. A qualified incident lead and counsel must assess the applicable legal requirements and current commencement rules.
 7. Consent is not necessarily the correct legal basis for every processing activity. Counsel must map each purpose to the applicable legal basis and notice requirements.
 
 ## Processing gates now enforced
@@ -34,7 +34,10 @@ This is a product foundation, not a legal opinion, certification or complete DPD
 - Scan translation job IDs are bound to the authenticated uploading account; another account receives a not-found response instead of the OCR/translation result.
 - Withdrawal affects future application requests. It cannot recall content already transmitted, erase provider-side copies or control provider retention policies.
 
-- An authenticated `GET /api/privacy/export` endpoint and Privacy Centre download button provide an account-scoped JSON export of account metadata, matter records, preferences and privacy requests. Provider-held copies, transient logs and backups are outside the export scope and require separate procedures.\n- Operator review endpoints: `GET /api/privacy/admin/requests`, `PATCH /api/privacy/admin/requests/{request_id}`, and `GET /api/privacy/admin/requests/{request_id}/audit`. They require a constant-time-checked `X-BharatLegal-Admin-Token` matching `BHARATLEGAL_PRIVACY_ADMIN_TOKEN` (minimum 32 characters); absent/mismatched configuration returns HTTP 401. Reviewer label comes from `BHARATLEGAL_PRIVACY_ADMIN_ID`, not from request input.\n- Request status transitions are constrained: `received → verified → in_review → resolved/rejected`; closed requests are terminal. Resolution/rejection requires a substantive note. The database stores reviewer, due date and resolution note. Each transition appends an audit event, and SQLite triggers reject update/delete attempts against the audit table.\n- The administrator workflow is a record-keeping and review control only. It does not itself verify identity, complete data access, change data, erase matter records, purge backups or contact processors. Those actions need an operator procedure and evidence.
+- An authenticated `GET /api/privacy/export` endpoint and Privacy Centre download button provide an account-scoped JSON export of account metadata, matter records, preferences and privacy requests. Provider-held copies, transient logs and backups are outside the export scope and require separate procedures.
+- Operator review endpoints: `GET /api/privacy/admin/requests`, `PATCH /api/privacy/admin/requests/{request_id}`, and `GET /api/privacy/admin/requests/{request_id}/audit`. They require a constant-time-checked `X-BharatLegal-Admin-Token` matching `BHARATLEGAL_PRIVACY_ADMIN_TOKEN` (minimum 32 characters); absent/mismatched configuration returns HTTP 401. Reviewer label comes from `BHARATLEGAL_PRIVACY_ADMIN_ID`, not from request input.
+- Request status transitions are constrained: `received → verified → in_review → resolved/rejected`; closed requests are terminal. Resolution/rejection requires a substantive note. The database stores reviewer, due date and resolution note. Each transition appends an audit event, and SQLite triggers reject update/delete attempts against the audit table.
+- The administrator workflow is a record-keeping and review control only. It does not itself verify identity, complete data access, change data, erase matter records, purge backups or contact processors. Those actions need an operator procedure and evidence.
 
 ## Operational handling procedure still required
 
@@ -59,7 +62,8 @@ Manual checks:
 - Open `/privacy` while signed out: public notice should render; user-specific settings and request intake should ask for sign-in.
 - Sign in and save/withdraw an optional purpose preference.
 - Confirm one account cannot view another account's preferences or requests.
-- Submit a test request and confirm it appears only in that account's request history.\n- With `BHARATLEGAL_PRIVACY_ADMIN_TOKEN` unset, verify admin routes return HTTP 401; with an incorrect token, verify the same. With a correct token, test the allowed state transitions and verify audit records cannot be updated or deleted.
+- Submit a test request and confirm it appears only in that account's request history.
+- With `BHARATLEGAL_PRIVACY_ADMIN_TOKEN` unset, verify admin routes return HTTP 401; with an incorrect token, verify the same. With a correct token, test the allowed state transitions and verify audit records cannot be updated or deleted.
 - Confirm the production database is on the persistent volume and backups are restorable.
 
 ## Release policy
