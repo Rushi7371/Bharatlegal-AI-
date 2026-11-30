@@ -129,8 +129,10 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(health()["status"], "ok")
 
     def test_missing_scan_job_is_clear_404(self):
-        with self.assertRaises(HTTPException) as caught:
-            scan_translation_status("missing-regression-test-job")
+        from unittest.mock import patch
+        with patch("app.main._current_user", return_value={"id": "scan-test-user"}):
+            with self.assertRaises(HTTPException) as caught:
+                scan_translation_status("missing-regression-test-job", None)
         self.assertEqual(caught.exception.status_code, 404)
 
 
