@@ -500,6 +500,11 @@ class NativeCourtWorkspaceApiTests(unittest.TestCase):
         self.assertEqual(params["offset"], 0)
         self.assertEqual(params["limit"], 200)
         self.assertEqual(params["date"], "2026-11-19")
+        with patch("app.main._ecourtsindia_data_get", return_value={"data": {"results": []}}) as provider:
+            court_cause_list(date="2026-11-19", offset=150000, limit=0)
+        params = provider.call_args.args[1]
+        self.assertEqual(params["offset"], 100000)
+        self.assertEqual(params["limit"], 1)
 
     def test_available_dates_requires_a_location_filter(self):
         from unittest.mock import patch
