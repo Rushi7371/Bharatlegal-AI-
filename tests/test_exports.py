@@ -21,7 +21,7 @@ from app.main import (
     _detect_source_language,
     _process_scan_translation,
     DraftRequest,
-    draft,
+    draft as _draft,
     draft_requirements,
     court_directory_status,
     court_directory_districts,
@@ -38,6 +38,14 @@ from app.main import (
     _COURT_RATE_LIMIT_EVENTS,
     _public_registration_enabled,
 )
+
+
+def draft(body):
+    # Draft workflow unit tests exercise drafting rules separately from the
+    # dedicated consent-enforcement tests in test_privacy.py.
+    from unittest.mock import patch
+    with patch("app.main._require_privacy_consent", return_value={"id": "unit-test-user"}):
+        return _draft(body, None)
 
 
 async def response_bytes(response):
