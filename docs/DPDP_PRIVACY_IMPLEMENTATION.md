@@ -34,12 +34,12 @@ This is a product foundation, not a legal opinion, certification or complete DPD
 - Scan translation job IDs are bound to the authenticated uploading account; another account receives a not-found response instead of the OCR/translation result.
 - Withdrawal affects future application requests. It cannot recall content already transmitted, erase provider-side copies or control provider retention policies.
 
-- An authenticated `GET /api/privacy/export` endpoint and Privacy Centre download button provide an account-scoped JSON export of account metadata, matter records, preferences and privacy requests. Provider-held copies, transient logs and backups are outside the export scope and require separate procedures.
+- An authenticated `GET /api/privacy/export` endpoint and Privacy Centre download button provide an account-scoped JSON export of account metadata, matter records, preferences and privacy requests. Provider-held copies, transient logs and backups are outside the export scope and require separate procedures.\n- Operator review endpoints: `GET /api/privacy/admin/requests`, `PATCH /api/privacy/admin/requests/{request_id}`, and `GET /api/privacy/admin/requests/{request_id}/audit`. They require a constant-time-checked `X-BharatLegal-Admin-Token` matching `BHARATLEGAL_PRIVACY_ADMIN_TOKEN` (minimum 32 characters); absent/mismatched configuration returns HTTP 401. Reviewer label comes from `BHARATLEGAL_PRIVACY_ADMIN_ID`, not from request input.\n- Request status transitions are constrained: `received → verified → in_review → resolved/rejected`; closed requests are terminal. Resolution/rejection requires a substantive note. The database stores reviewer, due date and resolution note. Each transition appends an audit event, and SQLite triggers reject update/delete attempts against the audit table.\n- The administrator workflow is a record-keeping and review control only. It does not itself verify identity, complete data access, change data, erase matter records, purge backups or contact processors. Those actions need an operator procedure and evidence.
 
 ## Operational handling procedure still required
 
 - Verify identity through a secure authenticated account process before disclosing or changing personal data.
-- Track each request with an owner, due date, status, action taken, exceptions and response evidence.
+- Track each request with a reviewer, due date, status, action taken, exceptions and response evidence. Configure the admin token only in the hosting secret manager; restrict access to authorised operators and rotate it if exposed.
 - For erasure, check active matters, legal holds, statutory/contractual retention, backups and third-party copies before acting.
 - Apply approved corrections at the authoritative source and propagate them to downstream processors where required.
 - Document when a request is refused or limited and communicate the reason and applicable review route.
@@ -59,7 +59,7 @@ Manual checks:
 - Open `/privacy` while signed out: public notice should render; user-specific settings and request intake should ask for sign-in.
 - Sign in and save/withdraw an optional purpose preference.
 - Confirm one account cannot view another account's preferences or requests.
-- Submit a test request and confirm it appears only in that account's request history.
+- Submit a test request and confirm it appears only in that account's request history.\n- With `BHARATLEGAL_PRIVACY_ADMIN_TOKEN` unset, verify admin routes return HTTP 401; with an incorrect token, verify the same. With a correct token, test the allowed state transitions and verify audit records cannot be updated or deleted.
 - Confirm the production database is on the persistent volume and backups are restorable.
 
 ## Release policy
