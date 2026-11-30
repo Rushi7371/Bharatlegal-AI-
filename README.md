@@ -127,3 +127,8 @@ The initial focus is advocates and small/mid-sized law firms. Priorities are sou
 - Keep the key backed up securely and stable. Rotating or losing it without a migration plan makes existing encrypted files unreadable. Key rotation is not automated.
 - Soft deletion immediately blocks normal listing and download, but encrypted bytes remain in the database. Physical purge, legal holds, backup expiry and retention automation are not yet implemented.
 - This is an engineering control, not a DPDP compliance certification or a substitute for independent security review.
+
+
+### Legal-hold preservation
+- Privacy administrators can place/release a matter-level legal hold through `/api/privacy/admin/legal-holds`. An active hold blocks document soft deletion (HTTP 423); create/release events are append-only audited.
+- This control currently protects document soft-delete only, not matter deletion, third-party copies or backups. It is not a complete legal-hold/e-discovery system.
