@@ -75,3 +75,13 @@ Manual checks:
 ## Release policy
 
 Keep public account registration disabled until email verification, password recovery, privacy request operations, security review, retention controls and production monitoring are completed. Never claim DPDP compliance solely because the privacy page and APIs exist.
+
+
+## Legal-hold preservation controls
+
+- An authenticated privacy administrator can create a legal hold against an existing matter using `POST /api/privacy/admin/legal-holds` with `matter_id`, a reason and an optional reference.
+- `GET /api/privacy/admin/legal-holds` lists active holds by default; pass `status=released` or `status=all` to review other records.
+- A hold blocks the matter owner's normal document soft-delete endpoint with HTTP 423 and code `LEGAL_HOLD_ACTIVE`.
+- An authorised administrator can release an active hold using `POST /api/privacy/admin/legal-holds/{hold_id}/release` with a substantive release note. Every create/release action is recorded in an append-only audit table.
+- Holds are matter-scoped and apply to documents already uploaded to that matter. They do not stop a matter record being deleted by the separate matter-delete API yet; do not use that API as a records-disposal process.
+- This is a preservation control, not legal advice or a full e-discovery/legal-hold system. It does not automatically notify custodians, suspend provider-side deletion, or preserve external copies/backups. An operator must verify scope, authority, release conditions and downstream preservation.
