@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from app.main import (
     _ACCOUNT_DB, PrivacyConsentUpdate, PrivacyRequestCreate,
     privacy_notice, privacy_dashboard, privacy_update_consent,
-    privacy_create_request, _require_privacy_consent,
+    privacy_create_request, _require_privacy_consent, privacy_provider_consent_gate,
 )
 
 
@@ -97,6 +97,36 @@ class PrivacyFoundationTests(unittest.TestCase):
                 _require_privacy_consent(fake_request(), "ai_processing")
         self.assertEqual(caught.exception.status_code, 403)
         self.assertEqual(caught.exception.detail["code"], "PRIVACY_NOTICE_REVIEW_REQUIRED")
+
+    def test_provider_and_cloud_storage_routes_require_their_specific_purposes(self):
+        import asyncio
+        from starlette.responses import Response
+        from unittest.mock import patch
+        cases = [
+            ("/api/matters", "GET", "cloud_matter_storage"),
+            ("/api/courts/search", "GET", "third_party_court_data"),
+            ("/api/bhashini/translate", "POST", "optional_translation"),
+        ]
+        for path, method, purpose in cases:
+            request = Request({"type": "http", "method": method, "path": path, "headers": [], "query_string": b"", "server": ("test", 80), "client": ("127.0.0.1", 1234), "scheme": "http"})
+            async def next_call(_request):
+                return Response("ok")
+            with patch("app.main._require_privacy_consent", side_effect=HTTPException(403, "consent required")) as guard:
+                response = asyncio.run(privacy_provider_consent_gate(request, next_call))
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(guard.call_args.args[1], purpose)
+
+    def test_provider_status_routes_do_not_require_processing_consent(self):
+        import asyncio
+        from starlette.responses import Response
+        from unittest.mock import patch
+        request = Request({"type": "http", "method": "GET", "path": "/api/bhashini/status", "headers": [], "query_string": b"", "server": ("test", 80), "client": ("127.0.0.1", 1234), "scheme": "http"})
+        async def next_call(_request):
+            return Response("ok")
+        with patch("app.main._require_privacy_consent") as guard:
+            response = asyncio.run(privacy_provider_consent_gate(request, next_call))
+        self.assertEqual(response.status_code, 200)
+        guard.assert_not_called()
 
     def test_invalid_request_type_is_rejected(self):
         with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
