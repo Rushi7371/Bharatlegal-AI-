@@ -733,15 +733,93 @@ def download_matter_document(document_id: str, request: Request):
     safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", row["filename"])[:180] or "document"
     return Response(content=data,media_type=row["content_type"],headers={"Content-Disposition":f'attachment; filename="{safe_name}"',"Cache-Control":"no-store"})
 
+
+# Legal holds preserve matter documents from user-initiated deletion.
+class LegalHoldCreate(BaseModel):
+    matter_id: str = Field(min_length=1,max_length=100)
+    reason: str = Field(min_length=10,max_length=2000)
+    reference: str = Field(default="",max_length=160)
+
+class LegalHoldRelease(BaseModel):
+    release_note: str = Field(min_length=10,max_length=2000)
+
+def _legal_hold_schema(conn):
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS legal_holds(
+        id TEXT PRIMARY KEY, matter_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        reason TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active', created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL, released_by TEXT, released_at TEXT, release_note TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_legal_holds_matter ON legal_holds(matter_id,user_id,status);
+      CREATE TABLE IF NOT EXISTS legal_hold_audit(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, hold_id TEXT NOT NULL, actor TEXT NOT NULL,
+        action TEXT NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_legal_hold_audit ON legal_hold_audit(hold_id,id);
+      CREATE TRIGGER IF NOT EXISTS legal_hold_audit_no_update BEFORE UPDATE ON legal_hold_audit BEGIN SELECT RAISE(ABORT,'legal hold audit is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS legal_hold_audit_no_delete BEFORE DELETE ON legal_hold_audit BEGIN SELECT RAISE(ABORT,'legal hold audit is append-only'); END;
+    """)
+
+@app.post("/api/privacy/admin/legal-holds")
+def legal_hold_create(body: LegalHoldCreate, request: Request):
+    actor=_privacy_admin_authorized(request)
+    hold_id=secrets.token_urlsafe(18); now=datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _legal_hold_schema(conn)
+        matter=conn.execute("SELECT user_id FROM matters WHERE id=?",(body.matter_id,)).fetchone()
+        if not matter: raise HTTPException(404,"Matter not found.")
+        conn.execute("INSERT INTO legal_holds(id,matter_id,user_id,reason,reference,status,created_by,created_at) VALUES(?,?,?,?,?,'active',?,?)",
+                     (hold_id,body.matter_id,matter["user_id"],body.reason.strip(),body.reference.strip(),actor,now))
+        conn.execute("INSERT INTO legal_hold_audit(hold_id,actor,action,note,created_at) VALUES(?,?,?,?,?)",
+                     (hold_id,actor,"hold_created",body.reason.strip(),now))
+    return {"ok":True,"hold_id":hold_id,"matter_id":body.matter_id,"status":"active","created_by":actor}
+
+@app.get("/api/privacy/admin/legal-holds")
+def legal_hold_list(request: Request, status: str="active"):
+    _privacy_admin_authorized(request)
+    if status not in {"active","released","all"}: raise HTTPException(422,"Status must be active, released or all.")
+    with _account_db() as conn:
+        _legal_hold_schema(conn)
+        rows=conn.execute("SELECT id,matter_id,user_id,reason,reference,status,created_by,created_at,released_by,released_at,release_note FROM legal_holds"+(" WHERE status=?" if status!="all" else "")+" ORDER BY created_at DESC LIMIT 500",([status] if status!="all" else [])).fetchall()
+    return {"items":[dict(r) for r in rows]}
+
+@app.post("/api/privacy/admin/legal-holds/{hold_id}/release")
+def legal_hold_release(hold_id: str, body: LegalHoldRelease, request: Request):
+    actor=_privacy_admin_authorized(request); now=datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _legal_hold_schema(conn)
+        row=conn.execute("SELECT status FROM legal_holds WHERE id=?",(hold_id,)).fetchone()
+        if not row: raise HTTPException(404,"Legal hold not found.")
+        if row["status"]!="active": raise HTTPException(409,"Only an active legal hold can be released.")
+        conn.execute("UPDATE legal_holds SET status='released',released_by=?,released_at=?,release_note=? WHERE id=?",
+                     (actor,now,body.release_note.strip(),hold_id))
+        conn.execute("INSERT INTO legal_hold_audit(hold_id,actor,action,note,created_at) VALUES(?,?,?,?,?)",
+                     (hold_id,actor,"hold_released",body.release_note.strip(),now))
+    return {"ok":True,"hold_id":hold_id,"status":"released","released_by":actor}
+
+@app.get("/api/privacy/admin/legal-holds/{hold_id}/audit")
+def legal_hold_audit(hold_id: str, request: Request):
+    _privacy_admin_authorized(request)
+    with _account_db() as conn:
+        _legal_hold_schema(conn)
+        if not conn.execute("SELECT 1 FROM legal_holds WHERE id=?",(hold_id,)).fetchone(): raise HTTPException(404,"Legal hold not found.")
+        rows=conn.execute("SELECT actor,action,note,created_at FROM legal_hold_audit WHERE hold_id=? ORDER BY id",(hold_id,)).fetchall()
+    return {"hold_id":hold_id,"events":[dict(r) for r in rows]}
+
 @app.delete("/api/documents/{document_id}")
 def soft_delete_matter_document(document_id: str, request: Request):
     user = _require_privacy_consent(request, "cloud_matter_storage")
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _document_schema(conn)
-        row = conn.execute("SELECT id FROM matter_documents WHERE id=? AND user_id=? AND status='active'",(document_id,user["id"])).fetchone()
+        row = conn.execute("SELECT id,matter_id FROM matter_documents WHERE id=? AND user_id=? AND status='active'",(document_id,user["id"])).fetchone()
         if not row:
             raise HTTPException(404,"Document not found.")
+        _legal_hold_schema(conn)
+        hold = conn.execute("SELECT id FROM legal_holds WHERE matter_id=? AND user_id=? AND status='active' LIMIT 1",(row["matter_id"],user["id"])).fetchone()
+        if hold:
+            raise HTTPException(423,{"code":"LEGAL_HOLD_ACTIVE","message":"This matter is under an active legal hold. Document deletion is blocked until an authorised administrator releases the hold."})
         conn.execute("UPDATE matter_documents SET status='deleted',deleted_at=? WHERE id=? AND user_id=?",(now,document_id,user["id"]))
         conn.execute("INSERT INTO document_audit(document_id,user_id,action,metadata,created_at) VALUES(?,?,?,?,?)",
                      (document_id,user["id"],"soft_deleted",json.dumps({"note":"Encrypted bytes retained pending reviewed retention and legal-hold controls."}),now))
