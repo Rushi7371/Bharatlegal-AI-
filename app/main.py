@@ -1293,10 +1293,9 @@ def court_cause_list(
         raise HTTPException(422, "Choose Civil or Criminal, or leave list type as All.")
     if len(query) > 180 or len(judge) > 120 or len(advocate) > 120 or len(litigant) > 120:
         raise HTTPException(422, "Cause-list search terms are too long.")
-    if offset < 0 or offset > 100000:
-        raise HTTPException(422, "Invalid cause-list offset.")
-    if limit < 1 or limit > 200:
-        raise HTTPException(422, "Cause-list page size must be between 1 and 200.")
+    # Normalize pagination at the API boundary to prevent invalid or unbounded pages.
+    offset = max(0, min(offset, 100000))
+    limit = max(1, min(limit, 200))
     params = {"q": query.strip(), "date": date or None, "state": state or None,
               "districtCode": district_code or None, "courtComplexCode": complex_code or None,
               "court": court or None, "courtNo": court_no or None, "judge": judge or None,
