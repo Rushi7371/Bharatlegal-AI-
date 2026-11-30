@@ -31,6 +31,7 @@ This is a product foundation, not a legal opinion, certification or complete DPD
 - eCourtsIndia third-party court-data routes require `third_party_court_data`.
 - BHASHINI translate, text-to-speech and speech-to-text routes require `optional_translation`.
 - A missing preference or a preference saved against an older notice version fails closed with HTTP 403. Provider status endpoints remain public because they do not send user content for processing.
+- Scan translation job IDs are bound to the authenticated uploading account; another account receives a not-found response instead of the OCR/translation result.
 - Withdrawal affects future application requests. It cannot recall content already transmitted, erase provider-side copies or control provider retention policies.
 
 ## Operational handling procedure still required
