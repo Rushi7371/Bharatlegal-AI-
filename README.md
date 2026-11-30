@@ -106,7 +106,8 @@ A healthy app endpoint does not guarantee that a third-party provider is healthy
 - AI chat, drafting, uploaded-document analysis, exam content generation and scan translation now require a signed-in account and an affirmative, current-version `ai_processing` preference before model calls. Missing or outdated consent fails closed with HTTP 403.
 - Cloud matter/saved-case reads and writes require the `cloud_matter_storage` preference. Court-data routes require `third_party_court_data`; BHASHINI translation/speech routes require `optional_translation`. Provider status endpoints remain available without processing consent.
 - These gates control future requests at the application boundary; they cannot recall data already sent to a provider or control provider-side retention. Public routes that call AI now require account sign-in; public registration remains disabled.
-- Purpose preferences are currently recorded for the privacy dashboard. They are not yet a universal enforcement gate at every AI, translation, analytics or third-party provider boundary.
+- Purpose preferences are enforced for the AI, cloud matter, court-data and BHASHINI routes listed above. Analytics, application logs, backups and provider-side retention still require separate controls.
+- Signed-in users can download an account-scoped JSON export of account details, stored matters, privacy preferences and privacy request history from the Privacy Centre. The export excludes third-party copies, transient logs and backups.
 - Before public launch, the operator must complete its legal identity and privacy contact, purpose-specific lawful-basis assessment, clear notices, retention schedule, processor contracts, transfer assessment, operational request-handling process, breach-response process and independent legal/security review.
 - Do not describe the service as DPDP-compliant or certified on the basis of this initial module.
 
