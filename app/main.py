@@ -565,7 +565,7 @@ def privacy_retention_inventory(request: Request):
   _privacy_incident_schema(conn)
   rows=conn.execute("SELECT category,retention_days,rationale,reviewer,reviewed_at,updated_at FROM privacy_retention_policies").fetchall()
  saved={r["category"]:dict(r) for r in rows}
- return {"items":[{"code":k,**v,"policy":saved.get(k),"policy_status":"configured" if k in saved else "not_configured"} for k,v in _PRIVACY_RETENTION_CATEGORIES.items()],"reviewer":actor,"automatic_deletion_enabled":False,"note":"Inventory only. No data is deleted by this module; legal holds, backup expiry and processor erasure need separate controls."}
+ return {"items":[{"code":k,**v,"policy":saved.get(k),"policy_status":"configured" if k in saved else "not_configured","automatic_deletion_enabled":False} for k,v in _PRIVACY_RETENTION_CATEGORIES.items()],"reviewer":actor,"automatic_deletion_enabled":False,"note":"Inventory only. No data is deleted by this module; legal holds, backup expiry and processor erasure need separate controls."}
 
 @app.put("/api/privacy/admin/retention-inventory/{category}")
 def privacy_retention_update(category: str,body: PrivacyRetentionPolicy,request: Request):
