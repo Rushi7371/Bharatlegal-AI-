@@ -517,6 +517,10 @@ def privacy_admin_update(request_id: str, body: PrivacyAdminUpdate, request: Req
                      (request_id,actor,"status_changed",old,target,note,now))
     return {"ok":True,"request_id":request_id,"from_status":old,"status":target,"reviewer":actor,"updated_at":now}
 
+@app.get("/privacy-admin")
+def privacy_admin_page():
+    return FileResponse(BASE / "static" / "privacy-admin.html")
+
 @app.get("/privacy")
 def privacy_page():
     return FileResponse(BASE / "static" / "privacy.html")
