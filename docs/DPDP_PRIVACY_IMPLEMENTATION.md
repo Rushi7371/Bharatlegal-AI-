@@ -34,6 +34,8 @@ This is a product foundation, not a legal opinion, certification or complete DPD
 - Scan translation job IDs are bound to the authenticated uploading account; another account receives a not-found response instead of the OCR/translation result.
 - Withdrawal affects future application requests. It cannot recall content already transmitted, erase provider-side copies or control provider retention policies.
 
+- An authenticated `GET /api/privacy/export` endpoint and Privacy Centre download button provide an account-scoped JSON export of account metadata, matter records, preferences and privacy requests. Provider-held copies, transient logs and backups are outside the export scope and require separate procedures.
+
 ## Operational handling procedure still required
 
 - Verify identity through a secure authenticated account process before disclosing or changing personal data.
