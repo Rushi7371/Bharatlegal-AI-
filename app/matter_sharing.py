@@ -40,7 +40,9 @@ def access(conn, user_id, matter_id):
     ensure_schema(conn)
     owner=conn.execute("SELECT user_id FROM matters WHERE id=? AND user_id=?",(matter_id,user_id)).fetchone()
     if owner: return {"owner_id":user_id,"role":"owner"}
-    row=conn.execute("SELECT owner_id,role FROM matter_shares WHERE matter_id=? AND user_id=? AND status='active'",(matter_id,user_id)).fetchone()
+    row=conn.execute("""SELECT s.owner_id,s.role FROM matter_shares s
+      JOIN matters m ON m.id=s.matter_id AND m.user_id=s.owner_id
+      WHERE s.matter_id=? AND s.user_id=? AND s.status='active'""",(matter_id,user_id)).fetchone()
     if not row: raise HTTPException(404,"Matter not found.")
     return {"owner_id":row["owner_id"],"role":row["role"]}
 
@@ -58,9 +60,11 @@ def grant_share(matter_id: str, body: MatterShareCreate, request: Request):
         share_id=secrets.token_urlsafe(18)
         conn.execute("""INSERT INTO matter_shares(id,matter_id,owner_id,user_id,role,status,created_at,updated_at)
           VALUES(?,?,?,?,?,'active',?,?) ON CONFLICT(matter_id,user_id) DO UPDATE SET
-          role=excluded.role,status='active',updated_at=excluded.updated_at""",
+          role=excluded.role,status='active',updated_at=excluded.updated_at
+          WHERE matter_shares.owner_id=excluded.owner_id""",
           (share_id,matter_id,user["id"],recipient["id"],body.role,now,now))
-        row=conn.execute("SELECT id,role,status FROM matter_shares WHERE matter_id=? AND user_id=?",(matter_id,recipient["id"])).fetchone()
+        row=conn.execute("SELECT id,role,status FROM matter_shares WHERE matter_id=? AND user_id=? AND owner_id=?",(matter_id,recipient["id"],user["id"])).fetchone()
+        if not row: raise HTTPException(409,"A matter identifier collision prevents sharing. Contact support; no access was granted.")
         conn.execute("INSERT INTO matter_share_audit(share_id,actor_id,action,metadata,created_at) VALUES(?,?,?,?,?)",
           (row["id"],user["id"],"share_granted",json.dumps({"recipient_email":email,"role":body.role}),now))
     return {"ok":True,"share":{"id":row["id"],"role":row["role"],"status":row["status"]}}
@@ -74,6 +78,7 @@ def get_shares(matter_id: str, request: Request):
             raise HTTPException(404,"Matter not found.")
         rows=conn.execute("""SELECT s.id,u.email,s.role,s.status,s.created_at,s.updated_at
           FROM matter_shares s JOIN users u ON u.id=s.user_id
+          JOIN matters m ON m.id=s.matter_id AND m.user_id=s.owner_id
           WHERE s.matter_id=? AND s.owner_id=? ORDER BY s.created_at""",(matter_id,user["id"])).fetchall()
     return {"shares":[dict(r) for r in rows]}
 
