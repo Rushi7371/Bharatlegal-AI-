@@ -42,11 +42,11 @@ def search_latur_police_stations(query: str = "") -> dict:
             "district": "Latur",
             "organisation": "Latur Police",
             "source_url": ORG_SOURCE,
-            "phone_source_url": next((url for url in CONTACT_SOURCES if phone and name.casefold() in {
-                "ahmadpur": "ahemdpur", "aurad shahajani": "aurad sahajani",
-                "kingaon": "kingaon", "kasar shirsi": "kasar sirshi",
-                "gategaon": "gategaon", "midc": "midc"
-            }.get(name.casefold(), name).casefold()), CONTACT_SOURCES[0]) if phone else None,
+            "phone_source_url": (
+                CONTACT_SOURCES[1]
+                if name in {"Killari", "Kingaon", "Latur Rural", "M.I.D.C.", "Murud", "Nilanga", "Renapur", "Shivaji Nagar", "Shirur Anantpal"}
+                else CONTACT_SOURCES[0]
+            ) if phone else None,
             "contact_status": "published_by_district_administration" if phone else "phone_not_listed_in_district_directory",
         }
         for name, phone in STATIONS
