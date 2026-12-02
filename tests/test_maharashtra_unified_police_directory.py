@@ -7,7 +7,7 @@ class MaharashtraUnifiedPoliceDirectoryTests(unittest.TestCase):
     def test_returns_unified_district_directory(self):
         result = police_fir_maharashtra_directory()
         self.assertEqual(result["jurisdiction"], "Maharashtra")
-        self.assertEqual(result["datasets_searched"], 28)
+        self.assertEqual(result["datasets_searched"], 29)
         self.assertGreater(result["count"], 0)
         self.assertTrue(result["source_urls"])
         self.assertTrue(result["dataset_notices"])
@@ -19,7 +19,7 @@ class MaharashtraUnifiedPoliceDirectoryTests(unittest.TestCase):
                          {"Nelgunda", "Kawande", "Pengunda"})
 
     def test_ratnagiri_sindhudurg_palghar_are_searchable(self):
-        for district, expected in (("Ratnagiri", 18), ("Sindhudurg", 13), ("Palghar", 17)):
+        for district, expected in (("Ratnagiri", 18), ("Sindhudurg", 13), ("Palghar", 17), ("Mumbai Suburban", 57)):
             result = police_fir_maharashtra_directory(district=district)
             self.assertEqual(result["count"], expected)
 
