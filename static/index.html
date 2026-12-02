@@ -106,13 +106,9 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  btn.addEventListener('click',async()=>{
   const file=document.getElementById('firFile').files[0];
   if(!file){out.classList.remove('hidden');out.textContent='Choose an FIR document first.';return}
-  const consent=window.BharatLegalPrivacyConsent;
-  if(typeof consent!=='function'){out.classList.remove('hidden');out.textContent='Please enable AI processing consent in Privacy & Security before analysing a document.';return}
-  const allowed=await consent('ai_processing');
-  if(!allowed){out.classList.remove('hidden');out.textContent='Analysis cancelled because AI processing consent was not granted.';return}
   const data=new FormData();data.append('file',file);data.append('question',document.getElementById('firPrompt').value);data.append('language',document.getElementById('languageSelect')?.value==='mr'?'Marathi':document.getElementById('languageSelect')?.value==='hi'?'Hindi':'English');
   btn.disabled=true;btn.textContent='Analysing securely…';out.classList.remove('hidden');out.textContent='Reading document and preparing structured review…';
-  try{const response=await fetch('/api/analyze',{method:'POST',body:data});const payload=await response.json();if(!response.ok)throw new Error(payload.detail||'Analysis failed');out.textContent=payload.analysis||'No analysis was returned.';}
+  try{const payload=await post('/api/analyze',data,true);out.textContent=payload.analysis||'No analysis was returned.';}
   catch(error){out.textContent=error.message||'Could not analyse this document. Please retry.';}
   finally{btn.disabled=false;btn.textContent='Analyse FIR with Bharat AI →';}
  });
