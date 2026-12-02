@@ -83,6 +83,15 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Sources: Dhule District Government and Jalgaon District Government. Confirm details before operational use.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Ahilyanagar police stations</h2><div class="muted">Search the 10 station entries currently published by Ahilyanagar District Administration.</div></div><span class="tag">GOVERNMENT DIRECTORY</span></div>
+  <form id="ahilyanagarPoliceForm" class="row">
+   <input id="ahilyanagarPoliceQuery" type="search" placeholder="Search station, address or phone">
+   <button class="btn" type="submit">Search Ahilyanagar</button>
+  </form>
+  <div id="ahilyanagarPoliceResults" class="result" aria-live="polite">Loading Ahilyanagar police stations…</div>
+  <small class="muted">Source: Ahilyanagar District Administration. This is the published page's current 10-entry list, not a claim of complete district coverage.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -279,6 +288,20 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  djForm?.addEventListener('submit',e=>{e.preventDefault();loadDhuleJalgaonStations();});
  loadDhuleJalgaonStations();
+ const ahilyaForm=document.getElementById('ahilyanagarPoliceForm');
+ const ahilyaQuery=document.getElementById('ahilyanagarPoliceQuery');
+ const ahilyaOut=document.getElementById('ahilyanagarPoliceResults');
+ async function loadAhilyanagarStations(){
+  if(!ahilyaOut)return;
+  try{
+   const params=new URLSearchParams();if(ahilyaQuery?.value.trim())params.set('q',ahilyaQuery.value.trim());
+   const response=await fetch('/api/police-fir/ahilyanagar-stations?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Ahilyanagar police directory.');
+   ahilyaOut.innerHTML='<strong>'+data.count+' matching · '+data.published_entries+' published entries</strong><div class="stack" style="margin-top:10px">'+data.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><p>'+escapeHtml(x.address)+'</p><p>☎ '+escapeHtml(x.phone)+' · PIN '+escapeHtml(x.pincode)+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){ahilyaOut.textContent=error.message||'Could not load Ahilyanagar police directory.';}
+ }
+ ahilyaForm?.addEventListener('submit',e=>{e.preventDefault();loadAhilyanagarStations();});
+ loadAhilyanagarStations();
  const unitForm=document.getElementById('mahaPoliceUnitSearch');
  const unitInput=document.getElementById('mahaPoliceUnitQuery');
  const unitOut=document.getElementById('mahaPoliceUnitResults');
