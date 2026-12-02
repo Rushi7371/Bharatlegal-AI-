@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from urllib.parse import urlparse
 from typing import Any, Callable
 
 from .provenance import assert_ingestion_allowed
@@ -132,17 +133,28 @@ class PostgresCourtDataRepository:
             raise PermissionError("Source approval dates must use YYYY-MM-DD.") from exc
         if approved_at > date.today() or expires_at < date.today():
             raise PermissionError("Source approval evidence is not currently valid.")
+        evidence_url = urlparse(approval["evidence_url"])
+        if evidence_url.scheme != "https" or not evidence_url.netloc:
+            raise PermissionError("Source approval evidence URL must use HTTPS.")
 
     @staticmethod
     def _upsert_source(cur: Any, source: dict[str, Any]) -> None:
         cur.execute(
             """INSERT INTO court_sources
-            (source_id, name, jurisdiction, source_url, access_method, reuse_permission, enabled)
-            VALUES (%s,%s,%s,%s,%s,%s,TRUE)
+            (source_id, name, jurisdiction, source_url, access_method, reuse_permission,
+             approval_reviewer, approval_approved_at, approval_evidence_url, approval_expires_at, enabled)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE)
             ON CONFLICT (source_id) DO UPDATE SET
             name=EXCLUDED.name, jurisdiction=EXCLUDED.jurisdiction,
             source_url=EXCLUDED.source_url, access_method=EXCLUDED.access_method,
-            reuse_permission=EXCLUDED.reuse_permission, enabled=TRUE, updated_at=NOW()""",
+            reuse_permission=EXCLUDED.reuse_permission,
+            approval_reviewer=EXCLUDED.approval_reviewer,
+            approval_approved_at=EXCLUDED.approval_approved_at,
+            approval_evidence_url=EXCLUDED.approval_evidence_url,
+            approval_expires_at=EXCLUDED.approval_expires_at,
+            enabled=TRUE, updated_at=NOW()""",
             (source["source_id"], source["name"], source["jurisdiction"],
-             source["source_url"], source["access_method"], source["reuse_permission"]),
+             source["source_url"], source["access_method"], source["reuse_permission"],
+             source["approval"]["reviewer"], source["approval"]["approved_at"],
+             source["approval"]["evidence_url"], source["approval"]["expires_at"]),
         )
