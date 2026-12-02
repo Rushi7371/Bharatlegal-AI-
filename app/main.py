@@ -10,6 +10,7 @@ from app.newsroom import router as newsroom_router
 from app.bhashini import router as bhashini_router
 from app.matter_sharing import router as matter_sharing_router, ensure_schema as _matter_share_schema, access as _matter_access
 from app.police_data import public_police_catalogue
+from app.maharashtra_police_units import list_maharashtra_police_units
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -31,6 +32,14 @@ _PERSISTENT_DATA_DIR = Path("/app/data")
 def police_fir_sources():
     """List official public police portals; no FIR records are scraped or ingested."""
     return public_police_catalogue()
+
+
+@app.get("/api/police-fir/units")
+def police_fir_units(q: str = ""):
+    """Search the published Maharashtra police unit website directory in-app."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return list_maharashtra_police_units(q)
 
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
