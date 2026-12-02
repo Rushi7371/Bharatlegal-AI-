@@ -14,9 +14,9 @@ class MaharashtraUnifiedPoliceDirectoryTests(unittest.TestCase):
 
     def test_gadchiroli_named_locations_are_searchable(self):
         result = police_fir_maharashtra_directory(district="Gadchiroli")
-        self.assertEqual(result["count"], 3)
+        self.assertEqual(result["count"], 5)
         self.assertEqual({row["name"] for row in result["records"]},
-                         {"Nelgunda", "Kawande", "Pengunda"})
+                         {"Nelgunda", "Kawande", "Tumarkothi", "Pengunda", "Fulnar Camp (Gunturwahi)"})
 
     def test_ratnagiri_sindhudurg_palghar_are_searchable(self):
         for district, expected in (("Ratnagiri", 18), ("Sindhudurg", 13), ("Palghar", 17), ("Mumbai Suburban", 57)):
