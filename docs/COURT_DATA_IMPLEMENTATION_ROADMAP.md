@@ -10,7 +10,7 @@ Approve access and reuse conditions for Bombay High Court, eCourts Services, eCo
 Implement a fixture-tested Bombay High Court connector only after access approval. Validate a small permitted sample, versions, OCR and provenance.
 
 ## Milestone 3 — Search MVP
-CNR/case number search only where approved source fields exist; judgment full-text search, source links, retrieval dates and stale-data indicators.
+CNR/case number search only where approved source fields exist; judgment full-text search, source links, retrieval dates and stale-data indicators. Successful case/document ingestion must update last_verified_at; freshness windows must be configured per source and shown as retrieval age, not represented as live court status.
 
 ## Milestone 4 — Maharashtra expansion
 Add Pune and Chhatrapati Sambhajinagar district sources only where authorised. Add freshness and coverage dashboards.
