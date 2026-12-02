@@ -31,7 +31,7 @@ SELECT s.source_id, s.name, s.jurisdiction,
           AND d.reuse_permission = 'permitted'
           AND d.restriction_status NOT IN ('sealed', 'restricted', 'protected')) AS document_count,
        GREATEST(MAX(c.last_verified_at), MAX(d.last_verified_at)) AS last_verified_at,
-       COUNT(j.job_id) FILTER (WHERE j.status = 'failed') AS failed_job_count
+       COUNT(DISTINCT j.job_id) FILTER (WHERE j.status = 'failed') AS failed_job_count
 FROM court_sources AS s
 LEFT JOIN court_cases AS c ON c.source_id = s.source_id
 LEFT JOIN court_documents AS d ON d.source_id = s.source_id
