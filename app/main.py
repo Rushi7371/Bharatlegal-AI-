@@ -42,6 +42,7 @@ from app.gadchiroli_police_directory import search_gadchiroli_police_directory
 from app.ratnagiri_police_stations import search_ratnagiri_police_stations
 from app.sindhudurg_police_stations import search_sindhudurg_police_stations
 from app.palghar_police_stations import search_palghar_police_stations
+from app.mumbai_suburban_police_stations import search_mumbai_suburban_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -95,6 +96,7 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Ratnagiri", lambda: search_ratnagiri_police_stations(query)),
         ("Sindhudurg", lambda: search_sindhudurg_police_stations(query)),
         ("Palghar", lambda: search_palghar_police_stations(query)),
+        ("Mumbai Suburban", lambda: search_mumbai_suburban_police_stations(query)),
     ]
     records = []
     source_urls = set()
