@@ -1019,7 +1019,7 @@ def ask_model(prompt: str, language: str = "English", fast: bool = False):
             configured = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
             # Use currently supported stable fallback models. Gemini 2.5 Flash-Lite
             # was retired on 20 Oct 2026 and must not be used as a fallback.
-            models = list(dict.fromkeys([configured, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]))
+            models = list(dict.fromkeys(["gemini-3.5-flash-lite", configured, "gemini-3.1-flash-lite"]))
             generation_config = {"system_instruction": SYSTEM}
             if fast:
                 generation_config.update({"response_mime_type": "application/json", "max_output_tokens": 4096})
