@@ -32,6 +32,113 @@ def police_fir_sources():
     """List official public police portals; no FIR records are scraped or ingested."""
     return public_police_catalogue()
 
+class PoliceFIRRecordCreate(BaseModel):
+    jurisdiction: str = Field(min_length=2, max_length=80)
+    district: str = Field(min_length=2, max_length=100)
+    police_station: str = Field(default="", max_length=120)
+    fir_number: str = Field(min_length=1, max_length=80)
+    year: int = Field(ge=1900, le=2100)
+    incident_date: str = Field(default="", max_length=30)
+    acts_sections: str = Field(default="", max_length=1200)
+    allegation_summary: str = Field(default="", max_length=5000)
+    source_name: str = Field(min_length=2, max_length=200)
+    source_reference: str = Field(default="", max_length=500)
+    access_basis: str = Field(min_length=8, max_length=500)
+
+
+def _police_fir_tables(conn):
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS police_fir_records (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        jurisdiction TEXT NOT NULL, district TEXT NOT NULL, police_station TEXT NOT NULL DEFAULT '',
+        fir_number TEXT NOT NULL, year INTEGER NOT NULL, incident_date TEXT NOT NULL DEFAULT '',
+        acts_sections TEXT NOT NULL DEFAULT '', allegation_summary TEXT NOT NULL DEFAULT '',
+        source_name TEXT NOT NULL, source_reference TEXT NOT NULL DEFAULT '', access_basis TEXT NOT NULL,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        UNIQUE(user_id, jurisdiction, district, fir_number, year)
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_lookup
+        ON police_fir_records(user_id, jurisdiction, district, year, fir_number);
+      CREATE TABLE IF NOT EXISTS police_fir_audit (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL, record_id TEXT NOT NULL,
+        action TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+    """)
+
+
+def _police_fir_audit(conn, user_id: str, record_id: str, action: str):
+    conn.execute("INSERT INTO police_fir_audit(id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)",
+                 (secrets.token_urlsafe(16), user_id, record_id, action, datetime.now(timezone.utc).isoformat()))
+
+
+@app.post("/api/police-fir/records")
+def police_fir_record_create(body: PoliceFIRRecordCreate, request: Request):
+    user = _require_privacy_consent(request, "police_fir_storage")
+    values = body.model_dump()
+    record_id = secrets.token_urlsafe(18)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        try:
+            conn.execute("""INSERT INTO police_fir_records
+              (id,user_id,jurisdiction,district,police_station,fir_number,year,incident_date,
+               acts_sections,allegation_summary,source_name,source_reference,access_basis,created_at,updated_at)
+              VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+              (record_id,user["id"],values["jurisdiction"].strip(),values["district"].strip(),
+               values["police_station"].strip(),values["fir_number"].strip(),values["year"],
+               values["incident_date"].strip(),values["acts_sections"].strip(),
+               values["allegation_summary"].strip(),values["source_name"].strip(),
+               values["source_reference"].strip(),values["access_basis"].strip(),now,now))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "This FIR reference is already saved in your account.")
+        _police_fir_audit(conn,user["id"],record_id,"created")
+    return {"ok":True,"record_id":record_id,"message":"Saved to your private FIR workspace."}
+
+
+@app.get("/api/police-fir/records")
+def police_fir_record_search(request: Request, q: str = "", jurisdiction: str = "",
+                              district: str = "", year: int | None = None, limit: int = 50):
+    user = _require_privacy_consent(request, "police_fir_storage")
+    if len(q)>120 or len(jurisdiction)>80 or len(district)>100:
+        raise HTTPException(422,"Search filter is too long.")
+    limit=max(1,min(limit,100))
+    clauses=["user_id=?"]; args=[user["id"]]
+    if jurisdiction: clauses.append("jurisdiction LIKE ?"); args.append("%"+jurisdiction.strip()+"%")
+    if district: clauses.append("district LIKE ?"); args.append("%"+district.strip()+"%")
+    if year is not None: clauses.append("year=?"); args.append(year)
+    if q.strip():
+        clauses.append("(fir_number LIKE ? OR police_station LIKE ? OR acts_sections LIKE ? OR allegation_summary LIKE ? OR source_name LIKE ?)")
+        args.extend(["%"+q.strip()+"%"]*5)
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        rows=conn.execute("SELECT id,jurisdiction,district,police_station,fir_number,year,incident_date,acts_sections,allegation_summary,source_name,source_reference,created_at,updated_at FROM police_fir_records WHERE "+" AND ".join(clauses)+" ORDER BY year DESC,updated_at DESC LIMIT ?",(*args,limit)).fetchall()
+        for row in rows: _police_fir_audit(conn,user["id"],row["id"],"viewed")
+    return {"count":len(rows),"records":[dict(row) for row in rows],
+            "notice":"Account-private records only. FIR contents are allegations, not proof of guilt."}
+
+
+@app.delete("/api/police-fir/records/{record_id}")
+def police_fir_record_delete(record_id: str, request: Request):
+    user=_require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        row=conn.execute("SELECT id FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"])).fetchone()
+        if not row: raise HTTPException(404,"FIR record not found in your account.")
+        conn.execute("DELETE FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"]))
+        _police_fir_audit(conn,user["id"],record_id,"deleted")
+    return {"ok":True,"message":"Record deleted from your private workspace."}
+
+
+@app.get("/api/police-fir/records/{record_id}/audit")
+def police_fir_record_audit(record_id: str, request: Request):
+    user=_require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        exists=conn.execute("SELECT 1 FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"])).fetchone()
+        if not exists: raise HTTPException(404,"FIR record not found in your account.")
+        rows=conn.execute("SELECT action,created_at FROM police_fir_audit WHERE record_id=? AND user_id=? ORDER BY created_at DESC",(record_id,user["id"])).fetchall()
+    return {"record_id":record_id,"events":[dict(row) for row in rows]}
+
 @app.get("/api/system/storage-health")
 def storage_health():
     """Report whether account storage is on Railway's persistent mount without exposing paths or data."""
@@ -200,6 +307,7 @@ _PRIVACY_PURPOSES = {
     "account_service": {"label": "Account and security", "required": True, "description": "Sign-in, session security and account administration."},
     "cloud_matter_storage": {"label": "Cloud matter storage", "required": False, "description": "Synchronise matters and saved cases to your account."},
     "ai_processing": {"label": "AI-assisted processing", "required": False, "description": "Process prompts and documents with the configured AI provider to generate requested outputs."},
+    "police_fir_storage": {"label": "Private FIR workspace storage", "required": False, "description": "Store and search FIR references and limited case particulars in your private account workspace. Do not store protected identities or records you are not authorised to handle."},
     "third_party_court_data": {"label": "Third-party court-data lookup", "required": False, "description": "Send search parameters to the configured independent court-data provider when you request a lookup."},
     "optional_translation": {"label": "Optional translation services", "required": False, "description": "Use configured translation services, including Bhashini if enabled, when you request translation."},
 }
@@ -273,6 +381,8 @@ async def privacy_provider_consent_gate(request: Request, call_next):
     if path == "/api/matters" or path.startswith("/api/matters/") or path == "/api/saved-cases" or path.startswith("/api/saved-cases/"):
         if method in {"GET", "PUT", "POST", "DELETE"}:
             required_purposes.append("cloud_matter_storage")
+    if path.startswith("/api/police-fir/records") and method in {"GET", "POST", "DELETE"}:
+        required_purposes.append("police_fir_storage")
     if path.startswith("/api/bhashini/") and path not in {"/api/bhashini/status"} and method == "POST":
         required_purposes.append("optional_translation")
     court_status_routes = {
