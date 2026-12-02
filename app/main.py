@@ -33,6 +33,7 @@ from app.nanded_police_stations import search_nanded_police_stations
 from app.jalna_police_stations import search_jalna_police_stations
 from app.nandurbar_police_stations import search_nandurbar_police_stations
 from app.gondia_police_stations import search_gondia_police_stations
+from app.chandrapur_police_stations import search_chandrapur_police_stations
 from app.bhandara_police_stations import search_bhandara_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
@@ -79,6 +80,7 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Nandurbar", lambda: search_nandurbar_police_stations(query)),
         ("Bhandara", lambda: search_bhandara_police_stations(query)),
         ("Gondia", lambda: search_gondia_police_stations(query)),
+        ("Chandrapur", lambda: search_chandrapur_police_stations(query)),
     ]
     records = []
     source_urls = set()
@@ -211,6 +213,14 @@ def police_fir_bhandara_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_bhandara_police_stations(q)
+
+
+@app.get("/api/police-fir/chandrapur-stations")
+def police_fir_chandrapur_stations(q: str = ""):
+    """Search Chandrapur Police station directory."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_chandrapur_police_stations(q)
 
 
 @app.get("/api/police-fir/gondia-stations")
