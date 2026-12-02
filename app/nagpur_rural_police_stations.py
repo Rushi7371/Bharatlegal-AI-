@@ -5,7 +5,7 @@ HOME_SOURCE_URL = "https://nagpurgraminpolice.gov.in/"
 
 # Station names are transcribed from the current official organisational chart.
 # The official homepage's headline metric says 21 stations, while the chart
-# visibly names 22 station entries. This source discrepancy is preserved.
+# visibly names 23 station entries. This source discrepancy is preserved.
 STATIONS = [
     ("Ramtek", "Ramtek"),
     ("Deolapar", "Ramtek"),
