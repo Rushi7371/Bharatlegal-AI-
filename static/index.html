@@ -92,6 +92,15 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Source: Ahilyanagar District Administration. Includes police stations only; SDPO offices are excluded. Not a claim of live station status.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Beed police stations</h2><div class="muted">Search 29 entries published across two Beed District Government directory pages.</div></div><span class="tag">GOVERNMENT DIRECTORY</span></div>
+  <form id="beedPoliceForm" class="row">
+   <input id="beedPoliceQuery" type="search" placeholder="Search station, phone, email or PIN">
+   <button class="btn" type="submit">Search Beed</button>
+  </form>
+  <div id="beedPoliceResults" class="result" aria-live="polite">Loading Beed police stations…</div>
+  <small class="muted">The district-government directory lists 29 entries; the Beed Police locator separately reports 28 stations. We show the source discrepancy instead of silently reconciling it.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -302,6 +311,20 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  ahilyaForm?.addEventListener('submit',e=>{e.preventDefault();loadAhilyanagarStations();});
  loadAhilyanagarStations();
+ const beedForm=document.getElementById('beedPoliceForm');
+ const beedQuery=document.getElementById('beedPoliceQuery');
+ const beedOut=document.getElementById('beedPoliceResults');
+ async function loadBeedPoliceStations(){
+  if(!beedOut)return;
+  try{
+   const params=new URLSearchParams();if(beedQuery?.value.trim())params.set('q',beedQuery.value.trim());
+   const response=await fetch('/api/police-fir/beed-stations?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Beed police directory.');
+   beedOut.innerHTML='<strong>'+data.count+' matching · '+data.published_entries+' published entries</strong><div class="stack" style="margin-top:10px">'+data.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><p>☎ '+escapeHtml(x.phone)+' · PIN '+escapeHtml(x.pincode)+'</p><p>✉ '+escapeHtml(x.email)+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){beedOut.textContent=error.message||'Could not load Beed police directory.';}
+ }
+ beedForm?.addEventListener('submit',e=>{e.preventDefault();loadBeedPoliceStations();});
+ loadBeedPoliceStations();
  const unitForm=document.getElementById('mahaPoliceUnitSearch');
  const unitInput=document.getElementById('mahaPoliceUnitQuery');
  const unitOut=document.getElementById('mahaPoliceUnitResults');
