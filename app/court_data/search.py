@@ -81,3 +81,24 @@ def search_cases(connection_factory: Callable[[], Any], query: str, limit: int =
             return _rows_as_dicts(cur, rows)
     finally:
         conn.close()
+
+def search_documents(connection_factory: Callable[[], Any], query: str, limit: int = 20) -> list[dict[str, Any]]:
+    """Search only reusable documents from currently approved sources."""
+    if not callable(connection_factory):
+        raise TypeError("connection_factory must be callable")
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("Enter search terms.")
+    bounded_limit = validate_limit(limit)
+    clean = " ".join(query.split())
+    conn = connection_factory()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SET TRANSACTION READ ONLY")
+            cur.execute(DOCUMENT_SEARCH_SQL, {
+                "query": clean,
+                "limit": bounded_limit,
+            })
+            rows = cur.fetchall()
+            return _rows_as_dicts(cur, rows)
+    finally:
+        conn.close()
