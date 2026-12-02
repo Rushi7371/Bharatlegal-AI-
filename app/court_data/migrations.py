@@ -35,8 +35,13 @@ def apply_schema(connection: Any, schema_path: str | Path) -> str:
                 )
             connection.commit()
             return "already_applied"
+        # Execute statements individually for compatibility with DB-API drivers
+        # that reject multi-statement execute() calls. This schema contains no
+        # procedural blocks or semicolons inside quoted literals.
+        statements = [statement.strip() for statement in schema_sql.split(";") if statement.strip()]
+        for statement in statements:
+            cursor.execute(statement)
         # One transaction: any DDL error rolls back the schema and migration marker.
-        cursor.execute(schema_sql)
         cursor.execute(
             "INSERT INTO court_schema_migrations (migration_name, checksum) VALUES (%s, %s)",
             (path.name, checksum),
