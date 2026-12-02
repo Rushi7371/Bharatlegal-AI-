@@ -51,13 +51,13 @@ class GovernanceTests(unittest.TestCase):
     def test_suspension_does_not_claim_rights_withdrawal(self):
         suspend_source(self.factory,"bombay-hc",actor="admin",reason="Review requested")
         self.assertIn("review_required",self.conn.calls[0][1])
-        self.assertIn("source_suspended",self.conn.calls[1][0])
+        self.assertEqual(self.conn.calls[1][1][1], "source_suspended")
         self.assertTrue(self.conn.committed)
 
     def test_revocation_records_prohibited_permission(self):
         revoke_source(self.factory,"bombay-hc",actor="admin",reason="Permission withdrawn")
         self.assertIn("prohibited",self.conn.calls[0][1])
-        self.assertIn("source_revoked",self.conn.calls[1][0])
+        self.assertEqual(self.conn.calls[1][1][1], "source_revoked")
 
     def test_failed_audit_rolls_back_governance_change(self):
         class BrokenCursor(Cursor):
