@@ -44,6 +44,7 @@ from app.sindhudurg_police_stations import search_sindhudurg_police_stations
 from app.palghar_police_stations import search_palghar_police_stations
 from app.mumbai_suburban_police_stations import search_mumbai_suburban_police_stations
 from app.sangli_police_stations import search_sangli_police_stations
+from app.kolhapur_range_summary import get_kolhapur_range_summary
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -59,6 +60,14 @@ from pydantic import BaseModel, Field
 _ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqlite3")))
 
 _PERSISTENT_DATA_DIR = Path("/app/data")
+
+
+@app.get("/api/police-fir/kolhapur-range-summary")
+def kolhapur_range_summary(district: str = ""):
+    """Official district station counts and SP office contacts for Kolhapur Range."""
+    if len(district) > 100:
+        raise HTTPException(422, "District filter is too long.")
+    return get_kolhapur_range_summary(district)
 
 
 @app.get("/api/police-fir/maharashtra-directory")
