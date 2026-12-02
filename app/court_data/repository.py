@@ -6,6 +6,7 @@ remain optional until the deployment environment is deliberately configured.
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any, Callable
 
 from .provenance import assert_ingestion_allowed
@@ -123,6 +124,13 @@ class PostgresCourtDataRepository:
             for key in required
         ):
             raise PermissionError("Source approval evidence is incomplete.")
+        try:
+            approved_at = date.fromisoformat(approval["approved_at"])
+            expires_at = date.fromisoformat(approval["expires_at"])
+        except ValueError as exc:
+            raise PermissionError("Source approval dates must use YYYY-MM-DD.") from exc
+        if approved_at > date.today() or expires_at < date.today():
+            raise PermissionError("Source approval evidence is not currently valid.")
 
     @staticmethod
     def _upsert_source(cur: Any, source: dict[str, Any]) -> None:
