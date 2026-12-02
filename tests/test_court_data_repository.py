@@ -38,6 +38,10 @@ class RepositoryTests(unittest.TestCase):
             "source_id": "bombay-hc", "name": "Bombay High Court",
             "jurisdiction": "Maharashtra", "source_url": "https://bombayhighcourt.gov.in/",
             "access_method": "approved_api", "reuse_permission": "permitted", "enabled": True,
+            "approval": {
+                "reviewer": "Legal reviewer", "approved_at": "2026-01-01",
+                "evidence_url": "https://example.gov.in/terms", "expires_at": "2099-12-31",
+            },
         }
         self.case = {
             "canonical_id": "case_abc", "jurisdiction": "Maharashtra",
@@ -66,6 +70,18 @@ class RepositoryTests(unittest.TestCase):
     def test_disabled_source_catalog_is_rejected(self):
         with self.assertRaises(PermissionError):
             self.repo.save_case(self.case, source_catalog={**self.catalog, "enabled": False})
+        self.assertEqual(self.connection.calls, [])
+
+    def test_missing_approval_evidence_is_rejected(self):
+        catalog = {key: value for key, value in self.catalog.items() if key != "approval"}
+        with self.assertRaises(PermissionError):
+            self.repo.save_case(self.case, source_catalog=catalog)
+        self.assertEqual(self.connection.calls, [])
+
+    def test_expired_approval_evidence_is_rejected(self):
+        approval = {**self.catalog["approval"], "expires_at": "2000-01-01"}
+        with self.assertRaises(PermissionError):
+            self.repo.save_case(self.case, source_catalog={**self.catalog, "approval": approval})
         self.assertEqual(self.connection.calls, [])
 
     def test_source_catalog_must_match_provenance(self):
