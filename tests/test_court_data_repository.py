@@ -11,11 +11,12 @@ class FakeCursor:
     def execute(self, sql, params=None):
         self.connection.calls.append((sql, params))
     def fetchone(self):
-        return (True, "permitted", "2099-12-31")
+        return self.connection.source_state
 
 class FakeConnection:
     def __init__(self):
         self.calls = []
+        self.source_state = (True, "permitted", "2099-12-31")
         self.committed = False
         self.rolled_back = False
         self.closed = False
@@ -60,6 +61,21 @@ class RepositoryTests(unittest.TestCase):
         self.assertFalse(self.connection.rolled_back)
         self.assertTrue(self.connection.closed)
         self.assertEqual(len(self.connection.calls), 2)
+
+    def test_database_suspension_blocks_stale_approved_registry(self):
+        self.connection.source_state = (False, "review_required", "2099-12-31")
+        with self.assertRaises(PermissionError):
+            self.repo.save_case(self.case, source_catalog=self.catalog)
+        self.assertTrue(self.connection.rolled_back)
+        self.assertFalse(self.connection.committed)
+        self.assertFalse(any("INSERT INTO court_cases" in sql for sql, _ in self.connection.calls))
+
+    def test_database_expiry_blocks_ingestion(self):
+        self.connection.source_state = (True, "permitted", "2000-01-01")
+        with self.assertRaises(PermissionError):
+            self.repo.save_case(self.case, source_catalog=self.catalog)
+        self.assertTrue(self.connection.rolled_back)
+        self.assertFalse(any("INSERT INTO court_cases" in sql for sql, _ in self.connection.calls))
 
     def test_unapproved_provenance_never_opens_database(self):
         opened = []
