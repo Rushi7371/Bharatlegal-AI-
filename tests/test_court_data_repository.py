@@ -84,6 +84,20 @@ class RepositoryTests(unittest.TestCase):
             self.repo.save_case(self.case, source_catalog={**self.catalog, "approval": approval})
         self.assertEqual(self.connection.calls, [])
 
+    def test_approval_evidence_is_persisted_with_source(self):
+        self.repo.save_case(self.case, source_catalog=self.catalog)
+        sql, params = self.connection.calls[0]
+        self.assertIn("approval_reviewer", sql)
+        self.assertIn("approval_evidence_url", sql)
+        self.assertIn("Legal reviewer", params)
+        self.assertIn("https://example.gov.in/terms", params)
+
+    def test_non_https_approval_evidence_is_rejected(self):
+        approval = {**self.catalog["approval"], "evidence_url": "http://example.gov.in/terms"}
+        with self.assertRaises(PermissionError):
+            self.repo.save_case(self.case, source_catalog={**self.catalog, "approval": approval})
+        self.assertEqual(self.connection.calls, [])
+
     def test_source_catalog_must_match_provenance(self):
         with self.assertRaises(ValueError):
             self.repo.save_case(self.case, source_catalog={**self.catalog, "source_id": "other"})
