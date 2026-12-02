@@ -1,6 +1,7 @@
 name: Court data foundation checks
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/independent-court-data-engine
