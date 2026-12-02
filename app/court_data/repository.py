@@ -30,13 +30,14 @@ class PostgresCourtDataRepository:
                 self._upsert_source(cur, source_catalog)
                 cur.execute(
                     """INSERT INTO court_cases
-                    (canonical_id, jurisdiction, court_name, case_number, case_year, cnr,
+                    (canonical_id, jurisdiction, court_name, case_number, case_number_normalised, case_year, cnr,
                      case_type, status, filing_date, source_id, source_record_id, source_url,
                      retrieved_at, record_sha256, parties, advocates)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)
                     ON CONFLICT (source_id, source_record_id) DO UPDATE SET
                     jurisdiction=EXCLUDED.jurisdiction, court_name=EXCLUDED.court_name,
-                    case_number=EXCLUDED.case_number, case_year=EXCLUDED.case_year,
+                    case_number=EXCLUDED.case_number, case_number_normalised=EXCLUDED.case_number_normalised,
+                    case_year=EXCLUDED.case_year,
                     cnr=EXCLUDED.cnr, case_type=EXCLUDED.case_type, status=EXCLUDED.status,
                     filing_date=EXCLUDED.filing_date, source_url=EXCLUDED.source_url,
                     retrieved_at=EXCLUDED.retrieved_at, record_sha256=EXCLUDED.record_sha256,
@@ -44,7 +45,7 @@ class PostgresCourtDataRepository:
                     updated_at=NOW()""",
                     (
                         case["canonical_id"], case["jurisdiction"], case["court_name"],
-                        case.get("case_number"), case.get("case_year"), case.get("cnr"),
+                        case.get("case_number"), case.get("case_number_normalised"), case.get("case_year"), case.get("cnr"),
                         case.get("case_type"), case.get("status"), case.get("filing_date"),
                         source["source_id"], source["source_record_id"], source["source_url"],
                         source["retrieved_at"], case["record_sha256"],
