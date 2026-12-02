@@ -22,6 +22,7 @@ from app.beed_police_stations import search_beed_police_stations
 from app.latur_police_stations import search_latur_police_stations
 from app.dharashiv_police_stations import search_dharashiv_police_stations
 from app.parbhani_police_stations import search_parbhani_police_stations
+from app.amravati_rural_police_stations import search_amravati_rural_police_stations
 from app.akola_police_stations import search_akola_police_stations
 from app.washim_police_stations import search_washim_police_stations
 from app.nanded_police_stations import search_nanded_police_stations
@@ -145,6 +146,13 @@ def police_fir_akola_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_akola_police_stations(q)
+
+
+@app.get("/api/police-fir/amravati-rural-stations")
+def police_fir_amravati_rural_stations(q: str = ""):
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_amravati_rural_police_stations(q)
 
 
 @app.get("/api/police-fir/parbhani-stations")
