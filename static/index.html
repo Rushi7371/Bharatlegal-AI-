@@ -40,6 +40,15 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Source: Thane District, Government of Maharashtra — Police. Verify jurisdiction and current contact details with the authority.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Pune Rural Police station directory</h2><div class="muted">Search the 34 station entries published by Pune Rural Police, including published contact numbers. Pune City and Pimpri-Chinchwad are separate jurisdictions.</div></div><span class="tag">OFFICIAL DISTRICT SOURCE</span></div>
+  <form id="puneRuralStationSearch" class="row">
+   <input id="puneRuralStationQuery" class="field" style="flex:1;min-width:180px" placeholder="Search Pune Rural station (e.g. Baramati, Haveli, Paud)">
+   <button class="btn" type="submit">Search Pune Rural</button>
+  </form>
+  <div id="puneRuralStationResults" class="result" aria-live="polite">Loading Pune Rural station directory…</div>
+  <small class="muted">Source: Pune Rural Police — Police Stations & Jurisdiction. Contact numbers are reproduced from the official directory; confirm before use.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -166,6 +175,22 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  stationForm?.addEventListener('submit',e=>{e.preventDefault();loadThaneStations(stationQuery?.value||'',stationOrg?.value||'');});
  loadThaneStations();
+ const ruralForm=document.getElementById('puneRuralStationSearch');
+ const ruralQuery=document.getElementById('puneRuralStationQuery');
+ const ruralOut=document.getElementById('puneRuralStationResults');
+ async function loadPuneRuralStations(q=''){
+  if(!ruralOut)return;
+  ruralOut.textContent='Searching Pune Rural station directory…';
+  try{
+   const params=new URLSearchParams();if(q.trim())params.set('q',q.trim());
+   const response=await fetch('/api/police-fir/pune-rural-stations?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Pune Rural station directory.');
+   if(!data.stations?.length){ruralOut.textContent='No matching station names in this source.';return;}
+   ruralOut.innerHTML='<strong>'+data.count+' listed Pune Rural station(s)</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.station)+'</strong><p>'+escapeHtml(x.police_organisation)+' · '+escapeHtml(x.district)+' District</p><p>Contact: '+escapeHtml(x.phone)+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){ruralOut.textContent=error.message||'Could not load Pune Rural station directory.';}
+ }
+ ruralForm?.addEventListener('submit',e=>{e.preventDefault();loadPuneRuralStations(ruralQuery?.value||'');});
+ loadPuneRuralStations();
  const unitForm=document.getElementById('mahaPoliceUnitSearch');
  const unitInput=document.getElementById('mahaPoliceUnitQuery');
  const unitOut=document.getElementById('mahaPoliceUnitResults');
