@@ -47,6 +47,74 @@ _ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqli
 _PERSISTENT_DATA_DIR = Path("/app/data")
 
 
+@app.get("/api/police-fir/maharashtra-directory")
+def police_fir_maharashtra_directory(q: str = "", district: str = ""):
+    """Unified in-app search across district police directories already transcribed."""
+    if len(q) > 100 or len(district) > 100:
+        raise HTTPException(422, "Search filter is too long.")
+    query = q.strip()
+    district_filter = district.strip().casefold()
+    datasets = [
+        ("Thane", lambda: search_thane_police_stations(query, "")),
+        ("Pune Rural", lambda: search_pune_rural_stations(query)),
+        ("Nashik", lambda: search_nashik_police_stations(query, "")),
+        ("Dhule and Jalgaon", lambda: search_dhule_jalgaon_police_stations(query, "")),
+        ("Ahilyanagar", lambda: search_ahilyanagar_police_stations(query)),
+        ("Beed", lambda: search_beed_police_stations(query)),
+        ("Jalna", lambda: search_jalna_police_stations(query)),
+        ("Nanded", lambda: search_nanded_police_stations(query)),
+        ("Washim", lambda: search_washim_police_stations(query)),
+        ("Akola", lambda: search_akola_police_stations(query)),
+        ("Amravati Rural", lambda: search_amravati_rural_police_stations(query)),
+        ("Amravati City", lambda: search_amravati_city_police_stations(query)),
+        ("Buldhana", lambda: search_buldhana_police_stations(query)),
+        ("Yavatmal", lambda: search_yavatmal_police_stations(query)),
+        ("Parbhani", lambda: search_parbhani_police_stations(query)),
+        ("Dharashiv", lambda: search_dharashiv_police_stations(query)),
+        ("Latur", lambda: search_latur_police_stations(query)),
+    ]
+    records = []
+    source_urls = set()
+    notices = []
+    for dataset_name, search_fn in datasets:
+        result = search_fn()
+        for url in result.get("source_urls", []):
+            source_urls.add(url)
+        for key in ("source_url", "source", "org_source_url", "phone_source_url"):
+            value = result.get(key)
+            if isinstance(value, str) and value.startswith("https://"):
+                source_urls.add(value)
+        if result.get("notice"):
+            notices.append({"dataset": dataset_name, "notice": result["notice"]})
+        for record in result.get("records", []):
+            row = dict(record)
+            row.setdefault("dataset", dataset_name)
+            row.setdefault("record_type", "public_police_directory_entry")
+            row.setdefault("completeness", "source_specific_snapshot")
+            row_district = str(row.get("district", dataset_name))
+            if district_filter and district_filter not in row_district.casefold() and district_filter not in dataset_name.casefold():
+                continue
+            records.append(row)
+    records.sort(key=lambda item: (str(item.get("district", item.get("dataset", ""))).casefold(),
+                                   str(item.get("name", "")).casefold()))
+    return {
+        "jurisdiction": "Maharashtra",
+        "query": query,
+        "district_filter": district,
+        "count": len(records),
+        "datasets_searched": len(datasets),
+        "records": records,
+        "source_urls": sorted(source_urls),
+        "dataset_notices": notices,
+        "notice": (
+            "Unified search across existing public directory snapshots only. Entries have "
+            "different source coverage and may be partial, historical or organised by a "
+            "police unit rather than a revenue district. This is not a complete statewide "
+            "station census, live station-status feed or live FIR/CCTNS search."
+        ),
+    }
+
+
 @app.get("/api/police-fir/sources")
 def police_fir_sources():
     """List official public police portals; no FIR records are scraped or ingested."""
