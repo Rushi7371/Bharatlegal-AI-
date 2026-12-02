@@ -8,6 +8,7 @@ class BeedPoliceStationDirectoryTests(unittest.TestCase):
         result = search_beed_police_stations()
         self.assertEqual(result["count"], 29)
         self.assertEqual(result["published_entries"], 29)
+        self.assertEqual(result["beed_police_locator_count"], 28)
         self.assertIn("reports 28 stations", result["notice"])
 
     def test_search_by_station_and_phone(self):
