@@ -176,7 +176,7 @@ async function loadNextBatch(){
   document.getElementById('testMeta').textContent='Batch '+batchNumber+' · 10 fresh questions · cumulative score '+totalCorrect+'/'+totalAttempted;
   quiz.innerHTML='<div class="batchbar"><span>Batch '+batchNumber+'</span><span>Questions 1–10</span></div>'+activeBatch.map((q,i)=>'<div class="q"><b>Q'+(i+1)+'. '+q.q+'</b>'+q.o.map((o,j)=>'<label class="opt"><input type="radio" name="q'+i+'" value="'+j+'">'+String.fromCharCode(65+j)+'. '+o+'</label>').join('')+'<div class="muted hidden" id="ex'+i+'"></div></div>').join('')+'<button class="btn" id="submitQuiz">Submit batch & see score</button>';
   document.getElementById('submitQuiz').onclick=gradeBatch;
- }catch(err){quiz.innerHTML='<div class="lesson-error">'+(err.message||'Could not prepare questions.')+'</div><button class="btn" id="retryBatch">Retry this batch</button>';document.getElementById('retryBatch').onclick=loadNextBatch;batchNumber=Math.max(0,batchNumber)}
+ }catch(err){const detail=String(err.message||"");const safeMessage=/AI services are temporarily unavailable|503|UNAVAILABLE|high demand|RateLimitError|insufficient_quota|429/i.test(detail)?"The AI question service is busy or its available quota has been reached. Please wait a little and retry. If this continues, the provider API quota or billing needs attention.":(detail.length>220?"Could not prepare this batch. Please retry.":detail);quiz.innerHTML='<div class="lesson-error">'+safeMessage+'</div><button class="btn" id="retryBatch">Retry this batch</button>';document.getElementById('retryBatch').onclick=loadNextBatch;batchNumber=Math.max(0,batchNumber)}
  finally{document.getElementById('startTest').disabled=false}
 }
 function gradeBatch(){
