@@ -31,7 +31,8 @@ def create_court_data_router(connection_factory: Callable[[], Any]) -> APIRouter
             raise HTTPException(status_code=503, detail="Court-data search is temporarily unavailable.") from exc
         return {
             "mode": "verified_source_index",
-            "official_data": True,
+            "source_approval_checked": True,
+            "official_data": "source-dependent; verify the linked source",
             "live_search": False,
             "notice": "Results are limited to indexed records from sources with current recorded reuse approval. Check the linked source for the latest court status.",
             "query": q,
