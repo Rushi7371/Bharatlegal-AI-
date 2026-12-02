@@ -21,6 +21,35 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <div class="metric"><span class="label">Privacy boundary</span><strong>Protected</strong><small>No private CCTNS access or silent record harvesting</small></div>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
+  <div class="stack">
+   <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
+   <form id="firRecordForm" class="stack">
+    <div class="sourcegrid">
+     <label>Jurisdiction<input id="firRecordJurisdiction" class="field" value="Maharashtra" required maxlength="80"></label>
+     <label>District<input id="firRecordDistrict" class="field" required maxlength="100" placeholder="District"></label>
+     <label>Police station<input id="firRecordStation" class="field" maxlength="120"></label>
+     <label>FIR / CR number<input id="firRecordNumber" class="field" required maxlength="80"></label>
+     <label>Year<input id="firRecordYear" class="field" type="number" min="1900" max="2100" required></label>
+     <label>Incident date<input id="firRecordDate" class="field" maxlength="30" placeholder="YYYY-MM-DD (if known)"></label>
+     <label>Acts / sections<input id="firRecordActs" class="field" maxlength="1200"></label>
+     <label>Source name<input id="firRecordSource" class="field" required maxlength="200" placeholder="e.g. authorised client copy"></label>
+     <label>Source reference<input id="firRecordSourceRef" class="field" maxlength="500"></label>
+    </div>
+    <label>Brief allegation summary (avoid personal identifiers)<textarea id="firRecordSummary" class="field" maxlength="5000"></textarea></label>
+    <label>Basis for access / authority<input id="firRecordBasis" class="field" required minlength="8" maxlength="500" placeholder="Explain why you are authorised to process this record"></label>
+    <button class="btn" type="submit">Save to my private FIR records →</button>
+   </form>
+   <form id="firPrivateSearchForm" class="row">
+    <input id="firPrivateQuery" class="field" placeholder="Search FIR number, station, Act or keyword" style="flex:1">
+    <input id="firPrivateDistrict" class="field" placeholder="District" style="max-width:180px">
+    <input id="firPrivateYear" class="field" placeholder="Year" inputmode="numeric" style="max-width:100px">
+    <button class="btn" type="submit">Search my records</button>
+   </form>
+   <div id="firPrivateResults" class="result" aria-live="polite">Sign in and enable private FIR storage to use your account records. This is not a live police database.</div>
+  </div>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>Search FIR records</h2><div class="muted">Enter known details to prepare a search request within BharatLegal.</div></div><span class="tag">LIVE INDEX · PENDING AUTHORISATION</span></div>
   <form id="firSearchForm" class="stack">
    <div class="sourcegrid">
@@ -112,6 +141,38 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   catch(error){out.textContent=error.message||'Could not analyse this document. Please retry.';}
   finally{btn.disabled=false;btn.textContent='Analyse FIR with Bharat AI →';}
  });
+ async function enableFirStorage(){
+  const check=document.getElementById('firStorageConsent');
+  if(!check?.checked)throw new Error('Please review and tick the private FIR storage consent first.');
+  const r=await fetch('/api/privacy/consents',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({purpose:'police_fir_storage',granted:true})});
+  const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not save privacy preference.');
+ }
+ document.getElementById('firRecordForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();const out=document.getElementById('firPrivateResults');out.textContent='Saving securely…';
+  try{
+   await enableFirStorage();
+   const body={jurisdiction:document.getElementById('firRecordJurisdiction').value,district:document.getElementById('firRecordDistrict').value,police_station:document.getElementById('firRecordStation').value,fir_number:document.getElementById('firRecordNumber').value,year:Number(document.getElementById('firRecordYear').value),incident_date:document.getElementById('firRecordDate').value,acts_sections:document.getElementById('firRecordActs').value,allegation_summary:document.getElementById('firRecordSummary').value,source_name:document.getElementById('firRecordSource').value,source_reference:document.getElementById('firRecordSourceRef').value,access_basis:document.getElementById('firRecordBasis').value};
+   const r=await fetch('/api/police-fir/records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not save this record.');
+   out.textContent='Saved to your private FIR workspace. Record ID: '+d.record_id; e.target.reset();document.getElementById('firStorageConsent').checked=true;
+  }catch(err){out.textContent=err.message||'Could not save this record.'}
+ });
+ document.getElementById('firPrivateSearchForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();const out=document.getElementById('firPrivateResults');out.textContent='Searching your private records…';
+  try{
+   await enableFirStorage();
+   const p=new URLSearchParams({q:document.getElementById('firPrivateQuery').value,district:document.getElementById('firPrivateDistrict').value,year:document.getElementById('firPrivateYear').value});
+   const r=await fetch('/api/police-fir/records?'+p.toString());const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Search failed.');
+   if(!d.records.length){out.textContent='No matching records in your private account.';return}
+   out.innerHTML='<strong>'+d.count+' matching private record(s)</strong><div class="stack" style="margin-top:10px">'+d.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.fir_number)+' / '+escapeHtml(String(x.year))+'</strong><p>'+escapeHtml(x.jurisdiction)+' · '+escapeHtml(x.district)+' · '+escapeHtml(x.police_station||'Station not entered')+'</p><p>'+escapeHtml(x.acts_sections||'No sections entered')+'</p><small>Source: '+escapeHtml(x.source_name)+'</small><p>'+escapeHtml(x.allegation_summary||'No summary entered')+'</p><button class="btn ghost" type="button" data-fir-delete="'+escapeHtml(x.id)+'">Delete record</button></div>').join('')+'</div><small>FIR contents are allegations, not proof of guilt.</small>';
+  }catch(err){out.textContent=err.message||'Search failed.'}
+ });
+ document.getElementById('firPrivateResults')?.addEventListener('click',async e=>{
+  const id=e.target?.dataset?.firDelete;if(!id)return;if(!confirm('Delete this record from your private workspace?'))return;
+  const out=document.getElementById('firPrivateResults');
+  try{const r=await fetch('/api/police-fir/records/'+encodeURIComponent(id),{method:'DELETE'});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Delete failed.');out.textContent=d.message+' Search again to refresh your list.'}
+  catch(err){out.textContent=err.message||'Delete failed.'}
+ });
+ function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
  document.getElementById('firSearchForm')?.addEventListener('submit',e=>{
   e.preventDefault();const result=document.getElementById('firSearchResult');
   result.textContent='No authorised live FIR index is connected yet. Search fields are captured in this workspace, but BharatLegal will not fabricate results or bypass the police portal. The in-app document analysis tool is available below.';
