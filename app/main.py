@@ -48,6 +48,7 @@ from app.kolhapur_range_summary import get_kolhapur_range_summary
 from app.kolhapur_police_stations import search_kolhapur_police_stations
 from app.satara_police_stations import search_satara_police_stations
 from app.solapur_rural_cctns_status import get_solapur_rural_cctns_status
+from app.chhatrapati_sambhajinagar_police_units import get_chhatrapati_sambhajinagar_police_units
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -63,6 +64,11 @@ from pydantic import BaseModel, Field
 _ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqlite3")))
 
 _PERSISTENT_DATA_DIR = Path("/app/data")
+
+
+@app.get("/api/police-fir/chhatrapati-sambhajinagar-units")
+def chhatrapati_sambhajinagar_police_units():
+    return get_chhatrapati_sambhajinagar_police_units()
 
 
 @app.get("/api/police-fir/solapur-rural-cctns-status")
