@@ -31,6 +31,7 @@ from app.akola_police_stations import search_akola_police_stations
 from app.washim_police_stations import search_washim_police_stations
 from app.nanded_police_stations import search_nanded_police_stations
 from app.jalna_police_stations import search_jalna_police_stations
+from app.nandurbar_police_stations import search_nandurbar_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -197,6 +198,14 @@ def police_fir_jalna_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_jalna_police_stations(q)
+
+
+@app.get("/api/police-fir/nandurbar-stations")
+def police_fir_nandurbar_stations(q: str = ""):
+    """Search Nandurbar Police official organisational and station contact directory."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_nandurbar_police_stations(q)
 
 
 @app.get("/api/police-fir/nanded-stations")
