@@ -9,7 +9,8 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from .coverage import get_coverage_summary\nfrom .search import search_cases, search_documents
+from .coverage import get_coverage_summary
+from .search import search_cases, search_documents
 
 
 def create_court_data_router(
