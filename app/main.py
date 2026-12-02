@@ -45,6 +45,7 @@ from app.palghar_police_stations import search_palghar_police_stations
 from app.mumbai_suburban_police_stations import search_mumbai_suburban_police_stations
 from app.sangli_police_stations import search_sangli_police_stations
 from app.kolhapur_range_summary import get_kolhapur_range_summary
+from app.kolhapur_police_stations import search_kolhapur_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -108,6 +109,7 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Palghar", lambda: search_palghar_police_stations(query)),
         ("Mumbai Suburban", lambda: search_mumbai_suburban_police_stations(query)),
         ("Sangli", lambda: search_sangli_police_stations(query)),
+        ("Kolhapur", lambda: search_kolhapur_police_stations(query)),
     ]
     records = []
     source_urls = set()
