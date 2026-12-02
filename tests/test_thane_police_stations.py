@@ -14,9 +14,16 @@ class ThanePoliceStationDirectoryTests(unittest.TestCase):
 
     def test_search_matches_station_name(self):
         result = search_thane_police_stations("vashi")
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(result["stations"][0]["station"], "Vashi")
-        self.assertEqual(result["stations"][0]["police_organisation"], "Navi Mumbai Police")
+        # Partial matching intentionally includes both Vashi and Vashind.
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(
+            {row["station"] for row in result["stations"]},
+            {"Vashi", "Vashind"},
+        )
+        self.assertEqual(
+            {row["police_organisation"] for row in result["stations"]},
+            {"Navi Mumbai Police", "Thane Rural Police"},
+        )
 
     def test_filter_by_organisation(self):
         result = search_thane_police_stations(organisation="Thane Rural")
