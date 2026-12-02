@@ -1001,7 +1001,7 @@ class DraftExportRequest(BaseModel):
 
 SYSTEM = """You are BharatLegal AI, an India-focused legal research and drafting assistant. Be careful, precise, and transparent. You are not a lawyer and do not create an advocate-client relationship. Never invent statutes, sections, case names, citations, quotations, procedural deadlines, or court rules. If you cannot verify a proposition from supplied materials, say so and identify what needs verification against an authoritative source. Distinguish general legal information from legal advice. Ask for missing material facts when essential. For every criminal-law question, establish the date of the alleged conduct and jurisdiction. For conduct on or after 1 July 2024, use the Bharatiya Nyaya Sanhita, 2023 (BNS), where applicable; for earlier conduct, explain that the Indian Penal Code, 1860 (IPC) may continue to apply under repeal-and-savings provisions. The date of complaint or trial does not itself determine the applicable substantive offence. When explaining old IPC provisions, identify corresponding BNS provisions only after checking the statutory text; do not imply an automatic one-to-one equivalence and flag differences in ingredients, subsections and punishment. Critical mapping: IPC section 420 (cheating and dishonestly inducing delivery of property) is generally addressed by BNS section 318(4), if all its ingredients are met; do NOT cite BNS section 319 as the equivalent of IPC 420. BNS section 319 concerns cheating by personation, a distinct offence. IPC section 406 (punishment for criminal breach of trust) is generally addressed by BNS section 316, with the precise subsection depending on the conduct and punishment provision. Never write “BNS sections 318 and 319” as the mapping for IPC 420. State that the precise ingredients, subsection and punishment must be checked against the official statutory text. For legal drafts, use placeholders for unknown facts and add a verification checklist. Flag jurisdiction, limitation, procedural, and factual uncertainties. Do not claim that a draft is ready for filing without review by a qualified Indian advocate."""
 
-def ask_model(prompt: str, language: str = "English"):
+def ask_model(prompt: str, language: str = "English", fast: bool = False):
     allowed = {"English": "English", "Hindi": "Hindi (हिन्दी)", "Marathi": "Marathi (मराठी)"}
     selected = allowed.get(language, "English")
     prompt += f"\n\nRESPONSE LANGUAGE: Write the complete user-facing response in {selected}. Keep statute titles, section numbers, case names and official citations in their authoritative original form; explain them in the selected language. Do not alter legal citations. Draft documents in the selected language. If a translation is uncertain, retain the original legal wording and explain the uncertainty."
@@ -1019,11 +1019,15 @@ def ask_model(prompt: str, language: str = "English"):
             configured = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
             # Use currently supported stable fallback models. Gemini 2.5 Flash-Lite
             # was retired on 20 Oct 2026 and must not be used as a fallback.
-            models = list(dict.fromkeys([configured, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]))
+            models = [configured] if fast else list(dict.fromkeys([configured, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]))
+            generation_config = {"system_instruction": SYSTEM}
+            if fast:
+                generation_config.update({"response_mime_type": "application/json", "max_output_tokens": 4096})
             for model in models:
-                for attempt in range(2):
+                attempts = 1 if fast else 2
+                for attempt in range(attempts):
                     try:
-                        response = client.models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(system_instruction=SYSTEM))
+                        response = client.models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(**generation_config))
                         if response.text and response.text.strip():
                             return response.text
                         errors.append(f"Gemini {model}: empty response")
@@ -1032,7 +1036,7 @@ def ask_model(prompt: str, language: str = "English"):
                         msg = str(exc)[:180]
                         errors.append(f"Gemini {model}: {type(exc).__name__}: {msg}")
                         temporary = "503" in msg or "UNAVAILABLE" in msg or "high demand" in msg.lower()
-                        if attempt == 0 and temporary:
+                        if not fast and attempt == 0 and temporary:
                             import time
                             time.sleep(1.2)
                             continue
@@ -1043,7 +1047,7 @@ def ask_model(prompt: str, language: str = "English"):
     if openai_key:
         try:
             from openai import OpenAI
-            client = OpenAI(api_key=openai_key, base_url=os.getenv("OPENAI_BASE_URL") or None, timeout=60.0, max_retries=2)
+            client = OpenAI(api_key=openai_key, base_url=os.getenv("OPENAI_BASE_URL") or None, timeout=35.0 if fast else 60.0, max_retries=0 if fast else 2)
             response = client.responses.create(model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"), instructions=SYSTEM, input=prompt)
             if response.output_text and response.output_text.strip():
                 return response.output_text
@@ -2259,7 +2263,7 @@ Use current Indian law. Account for the 1 July 2024 commencement and savings/tra
 Return ONLY valid JSON with this exact structure:
 {{"questions":[{{"q":"question text","o":["option A","option B","option C","option D"],"a":0,"e":"Concise explanation establishing why the keyed answer is correct."}}]}}
 Requirements: exactly 10 question objects; four plausible distinct options each; a is the zero-based index of exactly one correct option (0-3); e explains the correct legal principle and, where useful, its statutory basis. Questions must be self-contained, no duplicate questions within the batch, no "all of the above", no trick ambiguity. Write all question text, options and explanations in {language}; preserve official Act titles and section numbers accurately. These are original practice questions, not purported past-paper questions."""
-    raw = ask_model(prompt, language).strip()
+    raw = ask_model(prompt, language, fast=True).strip()
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[-1]
         if raw.endswith("```"):
@@ -2272,27 +2276,7 @@ Requirements: exactly 10 question objects; four plausible distinct options each;
         for q in qs:
             if not isinstance(q.get("q"), str) or len(q.get("o", [])) != 4 or q.get("a") not in (0, 1, 2, 3) or not isinstance(q.get("e"), str):
                 raise ValueError("Invalid question structure")
-        # Run a dedicated translation pass for non-English batches. This prevents
-        # the generator from silently returning English questions when Marathi/Hindi
-        # was requested. Preserve option order and answer indexes exactly.
-        if language in ("Marathi", "Hindi"):
-            translation_prompt = f"""Translate every learner-facing string in this JSON into natural, complete {language} for Indian law students.
-Translate every question (q), all four options (o), and explanation (e). Do not leave English sentences untranslated. Preserve statutory names, Act titles, abbreviations, section numbers, dates and legal citations accurately; they may remain in their authoritative form where appropriate. Do not change the meaning, question count, option order, or answer index (a). Return ONLY valid JSON with the same structure and keys:
-{json.dumps({"questions": qs}, ensure_ascii=False)}
-"""
-            translated_raw = ask_model(translation_prompt, language).strip()
-            if translated_raw.startswith("```"):
-                translated_raw = translated_raw.split("\n", 1)[-1]
-                if translated_raw.endswith("```"):
-                    translated_raw = translated_raw[:-3].strip()
-            translated_data = json.loads(translated_raw)
-            translated_qs = translated_data.get("questions", [])
-            if len(translated_qs) != 10:
-                raise ValueError("Translation returned an incomplete batch")
-            for q in translated_qs:
-                if not isinstance(q.get("q"), str) or len(q.get("o", [])) != 4 or q.get("a") not in (0, 1, 2, 3) or not isinstance(q.get("e"), str):
-                    raise ValueError("Invalid translated question structure")
-            qs = translated_qs
+        # The generator prompt already requires the selected language; avoid a second model call.
         return {"exam": body.exam, "language": language, "batch": batch, "questions": qs}
     except Exception:
         raise HTTPException(502, "Could not prepare a valid 10-question batch. Please retry.")
