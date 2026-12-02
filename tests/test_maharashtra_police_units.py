@@ -10,6 +10,11 @@ class MaharashtraPoliceUnitDirectoryTests(unittest.TestCase):
         self.assertEqual(result["directory_type"], "police_unit_websites")
         self.assertFalse(result["station_level_coverage"])
         self.assertFalse(result["live_fir_data_connected"])
+        context = result["organisational_context"]
+        self.assertEqual(context["reported_total_units"], 104)
+        self.assertEqual(context["reported_police_districts"], 36)
+        self.assertEqual(context["reported_railway_police_districts"], 4)
+        self.assertEqual(context["reported_police_stations"], 1165)
         self.assertGreaterEqual(result["count"], 40)
         self.assertTrue(all(row["unit"] and row["published_websites"] for row in result["units"]))
 
