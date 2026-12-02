@@ -988,6 +988,7 @@ class ExamQuestionsRequest(BaseModel):
     language: str = "English"
     batch: int = 1
     topic: str = Field(default="", max_length=120)
+    guest_consent: bool = False
 
 class ScanExportRequest(BaseModel):
     text: str
@@ -2230,7 +2231,9 @@ Use current Indian law. Where relevant, explain the transition between IPC/BNS, 
 
 @app.post("/api/exams/questions")
 def generate_exam_questions(body: ExamQuestionsRequest, request: Request):
-    _require_privacy_consent(request, "ai_processing")
+    # Guest practice is permitted only after the UI collects explicit, per-use AI-processing consent.
+    if not body.guest_consent:
+        _require_privacy_consent(request, "ai_processing")
     allowed = {"JMFC / Civil Judge", "AIBE", "Assistant Public Prosecutor", "Government / PSU / Bank Law Officer", "UGC NET Law"}
     if body.exam not in allowed:
         raise HTTPException(400, "Unknown examination")
