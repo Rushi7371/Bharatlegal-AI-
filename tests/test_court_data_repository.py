@@ -1,0 +1,77 @@
+import unittest
+from datetime import datetime, timezone
+
+from app.court_data.repository import PostgresCourtDataRepository
+
+class FakeCursor:
+    def __init__(self, connection):
+        self.connection = connection
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+    def execute(self, sql, params=None):
+        self.connection.calls.append((sql, params))
+
+class FakeConnection:
+    def __init__(self):
+        self.calls = []
+        self.committed = False
+        self.rolled_back = False
+        self.closed = False
+    def cursor(self): return FakeCursor(self)
+    def commit(self): self.committed = True
+    def rollback(self): self.rolled_back = True
+    def close(self): self.closed = True
+
+class RepositoryTests(unittest.TestCase):
+    def setUp(self):
+        self.connection = FakeConnection()
+        self.repo = PostgresCourtDataRepository(lambda: self.connection)
+        self.source = {
+            "source_id": "bombay-hc",
+            "source_url": "https://bombayhighcourt.gov.in/judgment/1",
+            "source_record_id": "1",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "reuse_permission": "permitted",
+            "restriction_status": "unknown",
+        }
+        self.catalog = {
+            "source_id": "bombay-hc", "name": "Bombay High Court",
+            "jurisdiction": "Maharashtra", "source_url": "https://bombayhighcourt.gov.in/",
+            "access_method": "approved_api", "reuse_permission": "permitted", "enabled": True,
+        }
+        self.case = {
+            "canonical_id": "case_abc", "jurisdiction": "Maharashtra",
+            "court_name": "Bombay High Court", "case_number": "WP 1/2025",
+            "case_year": 2025, "cnr": None, "case_type": "WP", "status": "Pending",
+            "filing_date": None, "parties": [], "advocates": [],
+            "record_sha256": "a" * 64, "source": self.source,
+        }
+
+    def test_saves_case_transactionally(self):
+        result = self.repo.save_case(self.case, source_catalog=self.catalog)
+        self.assertEqual(result, "case_abc")
+        self.assertTrue(self.connection.committed)
+        self.assertFalse(self.connection.rolled_back)
+        self.assertTrue(self.connection.closed)
+        self.assertEqual(len(self.connection.calls), 2)
+
+    def test_unapproved_provenance_never_opens_database(self):
+        opened = []
+        repo = PostgresCourtDataRepository(lambda: opened.append(True))
+        case = {**self.case, "source": {**self.source, "reuse_permission": "review_required"}}
+        with self.assertRaises(PermissionError):
+            repo.save_case(case, source_catalog=self.catalog)
+        self.assertEqual(opened, [])
+
+    def test_disabled_source_catalog_is_rejected(self):
+        with self.assertRaises(PermissionError):
+            self.repo.save_case(self.case, source_catalog={**self.catalog, "enabled": False})
+        self.assertEqual(self.connection.calls, [])
+
+    def test_source_catalog_must_match_provenance(self):
+        with self.assertRaises(ValueError):
+            self.repo.save_case(self.case, source_catalog={**self.catalog, "source_id": "other"})
+        self.assertEqual(self.connection.calls, [])
+
+if __name__ == "__main__":
+    unittest.main()
