@@ -17,6 +17,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Run court data tests
-        run: python -m unittest discover -s tests -p "test_court_*.py" -v
+        run: python -m unittest discover -s tests -p "test_*.py" -v
       - name: Validate source registry
         run: python scripts/validate_court_source_registry.py
