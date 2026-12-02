@@ -1,9 +1,11 @@
 import json
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
-from app.court_data.source_registry import source_catalog_from_registry
+from app.court_data.source_registry import source_catalog_from_registry, validate_source_approval
+
 
 class SourceRegistryLoaderTests(unittest.TestCase):
     def write_registry(self, source):
@@ -27,8 +29,7 @@ class SourceRegistryLoaderTests(unittest.TestCase):
         }
 
     def test_maps_registry_url_to_database_source_url(self):
-        path = self.write_registry(self.valid_source())
-        result = source_catalog_from_registry(path, "bombay-hc")
+        result = source_catalog_from_registry(self.write_registry(self.valid_source()), "bombay-hc")
         self.assertEqual(result["source_url"], "https://bombayhighcourt.gov.in/")
         self.assertTrue(result["enabled"])
 
@@ -38,24 +39,38 @@ class SourceRegistryLoaderTests(unittest.TestCase):
             source_catalog_from_registry(self.write_registry(source), "bombay-hc")
 
     def test_missing_approval_evidence_is_rejected(self):
-        source = {**self.valid_source()}
+        source = self.valid_source()
         source.pop("approval")
         with self.assertRaises(PermissionError):
             source_catalog_from_registry(self.write_registry(source), "bombay-hc")
 
     def test_expired_approval_is_rejected(self):
         approval = {**self.valid_source()["approval"], "expires_at": "2000-01-01"}
-        source = {**self.valid_source(), "approval": approval}
         with self.assertRaises(PermissionError):
-            source_catalog_from_registry(self.write_registry(source), "bombay-hc")
+            validate_source_approval(approval, today=date(2026, 12, 2))
+
+    def test_future_approval_date_is_rejected(self):
+        approval = {**self.valid_source()["approval"], "approved_at": "2027-01-01"}
+        with self.assertRaises(PermissionError):
+            validate_source_approval(approval, today=date(2026, 12, 2))
+
+    def test_non_https_evidence_url_is_rejected(self):
+        approval = {**self.valid_source()["approval"], "evidence_url": "http://example.org/terms"}
+        with self.assertRaises(PermissionError):
+            validate_source_approval(approval, today=date(2026, 12, 2))
+
+    def test_malformed_evidence_url_is_rejected(self):
+        approval = {**self.valid_source()["approval"], "evidence_url": "https:///missing-host"}
+        with self.assertRaises(PermissionError):
+            validate_source_approval(approval, today=date(2026, 12, 2))
 
     def test_duplicate_source_ids_are_rejected(self):
         source = self.valid_source()
         path = self.write_registry(source)
-        data = {"sources": [source, source]}
-        Path(path).write_text(json.dumps(data), encoding="utf-8")
+        Path(path).write_text(json.dumps({"sources": [source, source]}), encoding="utf-8")
         with self.assertRaises(LookupError):
             source_catalog_from_registry(path, "bombay-hc")
+
 
 if __name__ == "__main__":
     unittest.main()
