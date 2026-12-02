@@ -62,7 +62,7 @@ def main() -> int:
         return 2
     errors = validate_registry(data)
     if errors:
-        print("\\n".join(errors), file=sys.stderr)
+        print("\n".join(errors), file=sys.stderr)
         return 1
     print(f"Registry valid: {len(data['sources'])} source(s); enabled sources have approval evidence.")
     return 0
