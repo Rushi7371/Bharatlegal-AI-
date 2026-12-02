@@ -28,7 +28,7 @@ class PostgresCourtDataRepository:
         conn = self._connection_factory()
         try:
             with conn.cursor() as cur:
-                self._upsert_source(cur, source_catalog)
+                self._assert_current_source_approved(cur, source["source_id"])
                 cur.execute(
                     """INSERT INTO court_cases
                     (canonical_id, jurisdiction, court_name, case_number, case_number_normalised, case_year, cnr,
@@ -72,7 +72,7 @@ class PostgresCourtDataRepository:
         conn = self._connection_factory()
         try:
             with conn.cursor() as cur:
-                self._upsert_source(cur, source_catalog)
+                self._assert_current_source_approved(cur, source["source_id"])
                 cur.execute(
                     """INSERT INTO court_documents
                     (canonical_id, case_id, document_type, title, document_url,
@@ -138,23 +138,23 @@ class PostgresCourtDataRepository:
             raise PermissionError("Source approval evidence URL must use HTTPS.")
 
     @staticmethod
-    def _upsert_source(cur: Any, source: dict[str, Any]) -> None:
+    def _assert_current_source_approved(cur: Any, source_id: str) -> None:
+        """Require current DB governance state; ingestion never writes approval state."""
         cur.execute(
-            """INSERT INTO court_sources
-            (source_id, name, jurisdiction, source_url, access_method, reuse_permission,
-             approval_reviewer, approval_approved_at, approval_evidence_url, approval_expires_at, enabled)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE)
-            ON CONFLICT (source_id) DO UPDATE SET
-            name=EXCLUDED.name, jurisdiction=EXCLUDED.jurisdiction,
-            source_url=EXCLUDED.source_url, access_method=EXCLUDED.access_method,
-            reuse_permission=EXCLUDED.reuse_permission,
-            approval_reviewer=EXCLUDED.approval_reviewer,
-            approval_approved_at=EXCLUDED.approval_approved_at,
-            approval_evidence_url=EXCLUDED.approval_evidence_url,
-            approval_expires_at=EXCLUDED.approval_expires_at,
-            enabled=TRUE, updated_at=NOW()""",
-            (source["source_id"], source["name"], source["jurisdiction"],
-             source["source_url"], source["access_method"], source["reuse_permission"],
-             source["approval"]["reviewer"], source["approval"]["approved_at"],
-             source["approval"]["evidence_url"], source["approval"]["expires_at"]),
+            """SELECT enabled, reuse_permission, approval_expires_at
+               FROM court_sources WHERE source_id = %s""",
+            (source_id,),
         )
+        row = cur.fetchone()
+        if not row or row[0] is not True or row[1] != "permitted":
+            raise PermissionError("Source is not currently approved in the source governance database.")
+        expires_at = row[2]
+        if expires_at is None:
+            raise PermissionError("Source approval expiry is missing.")
+        if isinstance(expires_at, str):
+            try:
+                expires_at = date.fromisoformat(expires_at)
+            except ValueError as exc:
+                raise PermissionError("Source approval expiry is invalid.") from exc
+        if expires_at < date.today():
+            raise PermissionError("Source approval has expired in the governance database.")
