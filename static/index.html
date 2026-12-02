@@ -73,6 +73,16 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Sources: Nashik District Government urban station list and SP Nashik Rural / SDPO directory. Verify details before operational use.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Dhule & Jalgaon police stations</h2><div class="muted">Search 17 Dhule and 36 Jalgaon entries from district-government police directories.</div></div><span class="tag">GOVERNMENT DIRECTORY</span></div>
+  <form id="dhuleJalgaonPoliceForm" class="row">
+   <input id="dhuleJalgaonPoliceQuery" type="search" placeholder="Search station, phone or email">
+   <select id="dhuleJalgaonPoliceDistrict"><option value="">Dhule + Jalgaon</option><option value="Dhule">Dhule</option><option value="Jalgaon">Jalgaon</option></select>
+   <button class="btn" type="submit">Search districts</button>
+  </form>
+  <div id="dhuleJalgaonPoliceResults" class="result" aria-live="polite">Loading Dhule and Jalgaon stations…</div>
+  <small class="muted">Sources: Dhule District Government and Jalgaon District Government. Confirm details before operational use.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -254,6 +264,21 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  nashikForm?.addEventListener('submit',e=>{e.preventDefault();loadNashikPoliceStations();});
  loadNashikPoliceStations();
+ const djForm=document.getElementById('dhuleJalgaonPoliceForm');
+ const djQuery=document.getElementById('dhuleJalgaonPoliceQuery');
+ const djDistrict=document.getElementById('dhuleJalgaonPoliceDistrict');
+ const djOut=document.getElementById('dhuleJalgaonPoliceResults');
+ async function loadDhuleJalgaonStations(){
+  if(!djOut)return;
+  try{
+   const params=new URLSearchParams();if(djQuery?.value.trim())params.set('q',djQuery.value.trim());if(djDistrict?.value)params.set('district',djDistrict.value);
+   const response=await fetch('/api/police-fir/dhule-jalgaon-stations?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load police directories.');
+   djOut.innerHTML='<strong>'+data.count+' matching stations · '+data.dhule_count+' Dhule / '+data.jalgaon_count+' Jalgaon total</strong><div class="stack" style="margin-top:10px">'+data.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><p>'+escapeHtml(x.district)+'</p>'+(x.phone?'<p>☎ '+escapeHtml(x.phone)+'</p>':'<p>Phone not published in source</p>')+(x.email?'<p>✉ '+escapeHtml(x.email)+'</p>':'')+'</div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){djOut.textContent=error.message||'Could not load police directories.';}
+ }
+ djForm?.addEventListener('submit',e=>{e.preventDefault();loadDhuleJalgaonStations();});
+ loadDhuleJalgaonStations();
  const unitForm=document.getElementById('mahaPoliceUnitSearch');
  const unitInput=document.getElementById('mahaPoliceUnitQuery');
  const unitOut=document.getElementById('mahaPoliceUnitResults');
