@@ -28,3 +28,21 @@ The demo uses the isolated `demo-fixtures` source ID and `example.invalid` URL. 
 - No database writes.
 - No production deployment.
 - No claim of live court-data coverage.
+
+
+## Isolated HTTP demonstration endpoint
+
+An optional FastAPI router is available at `app/court_data/demo_api.py`.
+It exposes `GET /api/court-data/demo/search?q=WP%20101%2F2025&limit=10`
+when deliberately mounted by a developer in a non-production test harness.
+
+The router is intentionally **not mounted** by `app/main.py`. It searches
+only the three fictional records in `scripts/demo_court_data_search.py`,
+does not call a court portal, does not connect to PostgreSQL, and labels every
+response with `mode=synthetic_demo`, `demo_only=true`,
+`official_data=false`, and `live_search=false`.
+
+Do not expose this endpoint as a live court-search feature or mount it in
+production. The separate verified-data search path must be implemented only
+after source permissions, database migrations, and automated checks are
+validated.
