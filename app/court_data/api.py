@@ -9,7 +9,7 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from .search import search_cases, search_documents
+from .coverage import get_coverage_summary\nfrom .search import search_cases, search_documents
 
 
 def create_court_data_router(
@@ -72,5 +72,18 @@ def create_court_data_router(
             "count": len(results),
             "results": results,
         }
+
+
+    @router.get("/coverage")
+    def coverage(request: Request):
+        """Return aggregate index coverage; never exposes unapproved record counts."""
+        require_authorized(request)
+        try:
+            return get_coverage_summary(connection_factory)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Court-data coverage is temporarily unavailable.",
+            ) from exc
 
     return router
