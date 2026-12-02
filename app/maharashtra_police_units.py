@@ -75,6 +75,15 @@ def list_maharashtra_police_units(query: str = "") -> dict:
         "live_fir_data_connected": False,
         "source_name": SOURCE_NAME,
         "source_url": SOURCE_URL,
+        "organisational_context": {
+            "source_name": "Home Department, Government of Maharashtra - Police Organization of Maharashtra",
+            "source_url": "https://home.maharashtra.gov.in/en/organization/police-organization-of-maharashtra/",
+            "reported_total_units": 104,
+            "reported_police_districts": 36,
+            "reported_railway_police_districts": 4,
+            "reported_police_stations": 1165,
+            "note": "Statewide organisational figures from the Home Department page; these are not a count of entries in this unit-website directory.",
+        },
         "notice": (
             "This is an in-app copy of published unit-level website references, "
             "not a complete police-station list, live FIR index, or confirmation "
