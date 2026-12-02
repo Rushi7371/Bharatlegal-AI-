@@ -987,6 +987,7 @@ class ExamQuestionsRequest(BaseModel):
     exam: str
     language: str = "English"
     batch: int = 1
+    topic: str = Field(default="", max_length=120)
 
 class ScanExportRequest(BaseModel):
     text: str
@@ -2233,12 +2234,24 @@ def generate_exam_questions(body: ExamQuestionsRequest, request: Request):
     allowed = {"JMFC / Civil Judge", "AIBE", "Assistant Public Prosecutor", "Government / PSU / Bank Law Officer", "UGC NET Law"}
     if body.exam not in allowed:
         raise HTTPException(400, "Unknown examination")
+    jmfc_topics = {
+        "Constitutional Law", "Code of Civil Procedure (CPC)",
+        "Criminal Procedure — CrPC / BNSS", "Transfer of Property Act",
+        "Specific Relief Act", "Limitation Act", "Maharashtra Rent Control Act",
+        "Law of Contract", "Sale of Goods Act", "Partnership Act",
+        "Evidence Act — BSA", "Indian Penal Code — IPC / BNS",
+    }
+    topic = body.topic.strip()
+    if body.exam == "JMFC / Civil Judge" and topic and topic not in jmfc_topics:
+        raise HTTPException(400, "Select a valid JMFC prelims topic.")
     language = body.language if body.language in ("English", "Hindi", "Marathi") else "English"
     batch = max(1, min(int(body.batch or 1), 1000000))
     prompt = f"""Create exactly 10 fresh, original, objectively answerable multiple-choice questions for Indian law exam preparation.
 Exam: {body.exam}
 Language: {language}
-Practice batch number: {batch}. Make this batch distinct; do not repeat generic starter questions. Vary topics, statutory interpretation and application scenarios appropriate to this examination.
+Practice batch number: {batch}. Make this batch distinct; do not repeat generic starter questions. Vary statutory interpretation and application scenarios appropriate to this examination.
+Selected topic: {body.topic.strip() or "Full syllabus / mixed topics"}.
+If a selected topic is supplied, every question in this batch MUST test that topic only; do not drift into other subjects. Include foundational, intermediate and application-based questions within that topic.
 Use current Indian law. Account for the 1 July 2024 commencement and savings/transition rules for BNS, BNSS and BSA where relevant. Never invent section numbers, cases, legal rules or exam notifications. If a point is uncertain, choose another question.
 Return ONLY valid JSON with this exact structure:
 {{"questions":[{{"q":"question text","o":["option A","option B","option C","option D"],"a":0,"e":"Concise explanation establishing why the keyed answer is correct."}}]}}
