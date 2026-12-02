@@ -1,33 +1,45 @@
-"""Factory for a PostgreSQL-backed court-data API router.
+"""Factory for an authenticated PostgreSQL-backed court-data API router.
 
-The router is not mounted by the production app. Call create_court_data_router
-only from an explicitly configured environment with a dedicated read-only DB
-role and approved source registry.
+Not mounted in production. The caller must supply the application's
+authentication/authorization policy and a dedicated read-only DB connection.
 """
 from __future__ import annotations
 
 from typing import Any, Callable
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from .search import search_cases, search_documents
 
 
-def create_court_data_router(connection_factory: Callable[[], Any]) -> APIRouter:
+def create_court_data_router(
+    connection_factory: Callable[[], Any],
+    authorize: Callable[[Request], bool],
+) -> APIRouter:
     if not callable(connection_factory):
         raise TypeError("connection_factory must be callable")
+    if not callable(authorize):
+        raise TypeError("an authorization callback is required")
+
+    def require_authorized(request: Request) -> None:
+        try:
+            allowed = authorize(request)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Court-data authorization is unavailable.") from exc
+        if allowed is not True:
+            raise HTTPException(status_code=401, detail="Authentication and court-data access are required.")
 
     router = APIRouter(prefix="/api/court-data", tags=["court-data"])
 
     @router.get("/cases/search")
-    def case_search(q: str = Query(..., min_length=1, max_length=120),
+    def case_search(request: Request, q: str = Query(..., min_length=1, max_length=120),
                     limit: int = Query(20, ge=1, le=100)):
+        require_authorized(request)
         try:
             results = search_cases(connection_factory, q, limit)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
-            # Do not disclose DSNs, SQL, provider details or database errors.
             raise HTTPException(status_code=503, detail="Court-data search is temporarily unavailable.") from exc
         return {
             "mode": "verified_source_index",
@@ -41,8 +53,9 @@ def create_court_data_router(connection_factory: Callable[[], Any]) -> APIRouter
         }
 
     @router.get("/documents/search")
-    def document_search(q: str = Query(..., min_length=1, max_length=500),
+    def document_search(request: Request, q: str = Query(..., min_length=1, max_length=500),
                         limit: int = Query(20, ge=1, le=100)):
+        require_authorized(request)
         try:
             results = search_documents(connection_factory, q, limit)
         except ValueError as exc:
