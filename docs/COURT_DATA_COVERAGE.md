@@ -18,3 +18,13 @@ the index, not the completeness of a court's official records or live case
 status. Coverage gaps should be assessed against a separately maintained,
 reviewed list of intended courts and record types; this summary does not invent
 that denominator.
+
+## Authenticated API
+
+The router factory also exposes `GET /api/court-data/coverage`. It uses the
+same caller-supplied authorization callback and connection factory as the case
+and document search endpoints. The endpoint is not mounted in the production
+application by this change. Callers must mount it deliberately with the
+application's established authentication policy and a dedicated read-only
+database role. Database failures return a generic service-unavailable response;
+internal connection details are not returned to clients.
