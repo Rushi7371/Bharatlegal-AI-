@@ -116,6 +116,13 @@ class PostgresCourtDataRepository:
             raise ValueError("Source catalogue ID does not match record provenance.")
         if catalog.get("enabled") is not True or catalog.get("reuse_permission") != "permitted":
             raise PermissionError("Source is not enabled with approved reuse permission.")
+        approval = catalog.get("approval")
+        required = ("reviewer", "approved_at", "evidence_url", "expires_at")
+        if not isinstance(approval, dict) or any(
+            not isinstance(approval.get(key), str) or not approval[key].strip()
+            for key in required
+        ):
+            raise PermissionError("Source approval evidence is incomplete.")
 
     @staticmethod
     def _upsert_source(cur: Any, source: dict[str, Any]) -> None:
