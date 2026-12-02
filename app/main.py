@@ -11,6 +11,7 @@ from app.bhashini import router as bhashini_router
 from app.matter_sharing import router as matter_sharing_router, ensure_schema as _matter_share_schema, access as _matter_access
 from app.police_data import public_police_catalogue
 from app.maharashtra_police_units import list_maharashtra_police_units
+from app.thane_police_stations import search_thane_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -40,6 +41,14 @@ def police_fir_units(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return list_maharashtra_police_units(q)
+
+
+@app.get("/api/police-fir/stations")
+def police_fir_stations(q: str = "", organisation: str = ""):
+    """Search the limited Thane district station list published by the district authority."""
+    if len(q) > 100 or len(organisation) > 100:
+        raise HTTPException(422, "Search filter is too long.")
+    return search_thane_police_stations(q, organisation)
 
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
