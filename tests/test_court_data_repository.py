@@ -62,6 +62,13 @@ class RepositoryTests(unittest.TestCase):
         self.assertTrue(self.connection.closed)
         self.assertEqual(len(self.connection.calls), 2)
 
+    def test_successful_case_ingestion_records_verification_time(self):
+        self.repo.save_case(self.case, source_catalog=self.catalog)
+        sql, params = self.connection.calls[1]
+        self.assertIn("last_verified_at", sql)
+        self.assertEqual(params[13], self.source["retrieved_at"])
+        self.assertEqual(params[14], self.source["retrieved_at"])
+
     def test_database_suspension_blocks_stale_approved_registry(self):
         self.connection.source_state = (False, "review_required", "2099-12-31")
         with self.assertRaises(PermissionError):
