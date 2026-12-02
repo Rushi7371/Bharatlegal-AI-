@@ -6,8 +6,8 @@ from app.ahilyanagar_police_stations import search_ahilyanagar_police_stations
 class AhilyanagarPoliceStationDirectoryTests(unittest.TestCase):
     def test_returns_ten_published_entries(self):
         result = search_ahilyanagar_police_stations()
-        self.assertEqual(result["count"], 10)
-        self.assertEqual(result["published_entries"], 10)
+        self.assertEqual(result["count"], 29)
+        self.assertEqual(result["published_entries"], 29)
         self.assertEqual(result["district"], "Ahilyanagar")
 
     def test_searches_station_and_contact_fields(self):
