@@ -49,6 +49,7 @@ def search_beed_police_stations(query: str = "") -> dict:
         "district":"Beed",
         "count":len(records),
         "published_entries":len(STATIONS),
+        "beed_police_locator_count":28,
         "source_urls":SOURCE_URLS,
         "records":records,
         "notice":"Directory snapshot transcribed from two Beed District Government pages. The official Beed Police station locator separately reports 28 stations, while the district-government pages list 29 entries; the difference is disclosed and not silently reconciled. Verify contacts and jurisdiction before operational use. Not a live station-status or FIR feed.",
