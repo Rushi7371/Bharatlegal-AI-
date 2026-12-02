@@ -119,6 +119,15 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Only the 18 stations in the organisational chart are included. Specialist Cyber Police Station and unrelated Thane Rural contacts are excluded from this count.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Parbhani police stations</h2><div class="muted">Search 19 stations listed in the official Parbhani Police station selector.</div></div><span class="tag">POLICE DIRECTORY</span></div>
+  <form id="parbhaniPoliceForm" class="row">
+   <input id="parbhaniPoliceQuery" type="search" placeholder="Search station name">
+   <button class="btn" type="submit">Search Parbhani</button>
+  </form>
+  <div id="parbhaniPoliceResults" class="result" aria-live="polite">Loading Parbhani police stations…</div>
+  <small class="muted">Station names follow the official Parbhani Police selector. Station-specific phone numbers are not published there and are not inferred.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -357,6 +366,20 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  laturForm?.addEventListener('submit',e=>{e.preventDefault();loadLaturPoliceStations();});
  loadLaturPoliceStations();
+ const parbhaniForm=document.getElementById('parbhaniPoliceForm');
+ const parbhaniQuery=document.getElementById('parbhaniPoliceQuery');
+ const parbhaniOut=document.getElementById('parbhaniPoliceResults');
+ async function loadParbhaniPoliceStations(){
+  if(!parbhaniOut)return;
+  try{
+   const params=new URLSearchParams();if(parbhaniQuery?.value.trim())params.set('q',parbhaniQuery.value.trim());
+   const response=await fetch('/api/police-fir/parbhani-stations?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Parbhani police directory.');
+   parbhaniOut.innerHTML='<strong>'+data.count+' matching · '+data.published_station_count+' listed stations</strong><div class="stack" style="margin-top:10px">'+data.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><p>Parbhani district</p><p>Station phone not published in directory</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){parbhaniOut.textContent=error.message||'Could not load Parbhani police directory.';}
+ }
+ parbhaniForm?.addEventListener('submit',e=>{e.preventDefault();loadParbhaniPoliceStations();});
+ loadParbhaniPoliceStations();
  const dharashivForm=document.getElementById('dharashivPoliceForm');
  const dharashivQuery=document.getElementById('dharashivPoliceQuery');
  const dharashivOut=document.getElementById('dharashivPoliceResults');
