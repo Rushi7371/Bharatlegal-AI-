@@ -1,0 +1,22 @@
+services:
+  courtdata-postgres:
+    image: postgres:16
+    container_name: bharatlegal-courtdata-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${COURT_DATA_DB:-bharatlegal_courtdata}
+      POSTGRES_USER: ${COURT_DATA_USER:-bharatlegal_dev}
+      POSTGRES_PASSWORD: ${COURT_DATA_PASSWORD:?Set COURT_DATA_PASSWORD in your local environment}
+    ports:
+      - "127.0.0.1:${COURT_DATA_PORT:-55432}:5432"
+    volumes:
+      - courtdata_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${COURT_DATA_USER:-bharatlegal_dev} -d ${COURT_DATA_DB:-bharatlegal_courtdata}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Deliberately isolated: this service is not attached to the app's production DB.
+
+volumes:
+  courtdata_pg:

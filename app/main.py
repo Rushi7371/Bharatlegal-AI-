@@ -9,6 +9,7 @@ from app.maharashtra_sources import load_catalogue, check_source
 from app.newsroom import router as newsroom_router
 from app.bhashini import router as bhashini_router
 from app.matter_sharing import router as matter_sharing_router, ensure_schema as _matter_share_schema, access as _matter_access
+from app.police_data import public_police_catalogue
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -24,6 +25,12 @@ from pydantic import BaseModel, Field
 _ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqlite3")))
 
 _PERSISTENT_DATA_DIR = Path("/app/data")
+
+
+@app.get("/api/police-fir/sources")
+def police_fir_sources():
+    """List official public police portals; no FIR records are scraped or ingested."""
+    return public_police_catalogue()
 
 @app.get("/api/system/storage-health")
 def storage_health():

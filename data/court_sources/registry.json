@@ -1,0 +1,119 @@
+{
+  "version": "0.1",
+  "notice": "Discovery candidates only. All sources disabled until access method, terms, privacy restrictions and commercial reuse are reviewed.",
+  "sources": [
+    {
+      "id": "bombay-hc",
+      "name": "Bombay High Court",
+      "jurisdiction": "Maharashtra",
+      "url": "https://bombayhighcourt.gov.in/",
+      "records": [
+        "judgments",
+        "orders",
+        "cause_lists",
+        "case_information"
+      ],
+      "access_method": "official_portal_review_required",
+      "reuse_permission": "review_required",
+      "enabled": false,
+      "priority": 1
+    },
+    {
+      "id": "ecourts-services",
+      "name": "eCourts Services",
+      "jurisdiction": "India",
+      "url": "https://services.ecourts.gov.in/",
+      "records": [
+        "case_status",
+        "case_history",
+        "orders"
+      ],
+      "access_method": "official_service_access_review_required",
+      "reuse_permission": "review_required",
+      "enabled": false,
+      "priority": 1
+    },
+    {
+      "id": "ecourts-judgments",
+      "name": "eCourts Judgment Search",
+      "jurisdiction": "India",
+      "url": "https://judgments.ecourts.gov.in/",
+      "records": [
+        "judgments"
+      ],
+      "access_method": "official_portal_review_required",
+      "reuse_permission": "review_required",
+      "enabled": false,
+      "priority": 1
+    },
+    {
+      "id": "njdg",
+      "name": "National Judicial Data Grid",
+      "jurisdiction": "India",
+      "url": "https://njdg.ecourts.gov.in/",
+      "records": [
+        "aggregated_statistics"
+      ],
+      "access_method": "official_portal_or_api_terms_review",
+      "reuse_permission": "review_required",
+      "enabled": false,
+      "priority": 2
+    },
+    {
+      "id": "supreme-court",
+      "name": "Supreme Court of India",
+      "jurisdiction": "India",
+      "url": "https://www.sci.gov.in/",
+      "records": [
+        "judgments",
+        "orders",
+        "case_information"
+      ],
+      "access_method": "official_portal_review_required",
+      "reuse_permission": "review_required",
+      "enabled": false,
+      "priority": 2
+    },
+    {
+      "id": "india-code",
+      "name": "India Code",
+      "jurisdiction": "India",
+      "url": "https://www.indiacode.nic.in/",
+      "records": [
+        "central_legislation"
+      ],
+      "access_method": "document_level_terms_review",
+      "reuse_permission": "review_required",
+      "enabled": false,
+      "priority": 2
+    },
+    {
+      "id": "mh-law-judiciary",
+      "name": "Maharashtra Law and Judiciary Department",
+      "jurisdiction": "Maharashtra",
+      "url": "https://lj.maharashtra.gov.in/",
+      "records": [
+        "state_legislation",
+        "rules",
+        "circulars"
+      ],
+      "access_method": "document_level_terms_review",
+      "reuse_permission": "review_required",
+      "enabled": false,
+      "priority": 2
+    },
+    {
+      "id": "mh-gr",
+      "name": "Maharashtra Government Resolutions",
+      "jurisdiction": "Maharashtra",
+      "url": "https://gr.maharashtra.gov.in/",
+      "records": [
+        "government_resolutions"
+      ],
+      "access_method": "portal_terms_review",
+      "reuse_permission": "review_required",
+      "enabled": false,
+      "priority": 3
+    }
+  ]
+}

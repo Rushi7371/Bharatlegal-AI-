@@ -1,0 +1,11 @@
+# Local court-data credentials and database state
+.env.court-data
+.env.court-data.*
+!.env.court-data.example
+*.dump
+*.sql.gz
+
+# Local Python/test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
