@@ -42,5 +42,7 @@ jobs:
         run: python -m unittest discover -s tests -p "test_sangli_police_stations.py" -v
       - name: Test Kolhapur Range summary
         run: python -m unittest discover -s tests -p "test_kolhapur_range_summary.py" -v
+      - name: Test Kolhapur police stations
+        run: python -m unittest discover -s tests -p "test_kolhapur_police_stations.py" -v
       - name: Test unified Maharashtra directory
         run: python -m unittest discover -s tests -p "test_maharashtra_unified_police_directory.py" -v
