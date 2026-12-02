@@ -13,6 +13,7 @@ from app.police_data import public_police_catalogue
 from app.maharashtra_police_units import list_maharashtra_police_units
 from app.thane_police_stations import search_thane_police_stations
 from app.pune_rural_stations import search_pune_rural_stations
+from app.pune_city_police_contacts import pune_city_police_contacts
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -57,6 +58,12 @@ def police_fir_pune_rural_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_pune_rural_stations(q)
+
+
+@app.get("/api/police-fir/pune-city-contacts")
+def police_fir_pune_city_contacts():
+    """Return public help contacts published by Pune City Police."""
+    return pune_city_police_contacts()
 
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
