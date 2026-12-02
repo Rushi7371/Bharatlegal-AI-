@@ -76,5 +76,42 @@ class CourtDataApiTests(unittest.TestCase):
         self.assertNotIn("secret-host", str(caught.exception.detail))
 
 
+
+    def test_coverage_endpoint_is_authenticated_and_read_only(self):
+        class CoverageCursor(FakeCursor):
+            description = [("source_id",), ("name",), ("jurisdiction",), ("approved",),
+                           ("case_count",), ("document_count",), ("last_verified_at",), ("failed_job_count",)]
+            def fetchall(self):
+                return [("approved-source", "Sample Court", "Maharashtra", True, 4, 3,
+                         "2026-12-02T10:00:00+00:00", 0)]
+        class CoverageConnection(FakeConnection):
+            def cursor(self): return CoverageCursor(self)
+        conn = CoverageConnection()
+        router = create_court_data_router(lambda: conn, lambda req: True)
+        result = self.endpoint(router, "/api/court-data/coverage")(request())
+        self.assertEqual(result["mode"], "indexed_coverage")
+        self.assertEqual(result["approved_source_count"], 1)
+        self.assertEqual(result["case_count"], 4)
+        self.assertEqual(conn.calls[0][0], "SET TRANSACTION READ ONLY")
+        self.assertTrue(conn.closed)
+
+    def test_coverage_endpoint_rejects_unauthorized_request_before_database(self):
+        router = create_court_data_router(lambda: self.conn, lambda req: False)
+        with self.assertRaises(HTTPException) as caught:
+            self.endpoint(router, "/api/court-data/coverage")(request())
+        self.assertEqual(caught.exception.status_code, 401)
+        self.assertEqual(self.conn.calls, [])
+
+    def test_coverage_endpoint_sanitizes_database_errors(self):
+        class BrokenConnection(FakeConnection):
+            def cursor(self):
+                raise RuntimeError("postgres://secret-host/private-db")
+        router = create_court_data_router(lambda: BrokenConnection(), lambda req: True)
+        with self.assertRaises(HTTPException) as caught:
+            self.endpoint(router, "/api/court-data/coverage")(request())
+        self.assertEqual(caught.exception.status_code, 503)
+        self.assertNotIn("secret-host", str(caught.exception.detail))
+
+
 if __name__ == "__main__":
     unittest.main()
