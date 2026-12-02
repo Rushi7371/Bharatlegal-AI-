@@ -86,13 +86,12 @@ class RepositoryTests(unittest.TestCase):
             self.repo.save_case(self.case, source_catalog={**self.catalog, "approval": approval})
         self.assertEqual(self.connection.calls, [])
 
-    def test_approval_evidence_is_persisted_with_source(self):
+    def test_ingestion_does_not_write_or_refresh_source_approval(self):
         self.repo.save_case(self.case, source_catalog=self.catalog)
-        sql, params = self.connection.calls[0]
-        self.assertIn("approval_reviewer", sql)
-        self.assertIn("approval_evidence_url", sql)
-        self.assertIn("Legal reviewer", params)
-        self.assertIn("https://example.gov.in/terms", params)
+        sql = " ".join(statement for statement, _ in self.connection.calls)
+        self.assertNotIn("INSERT INTO court_sources", sql)
+        self.assertNotIn("enabled=TRUE", sql)
+        self.assertIn("SELECT enabled, reuse_permission", sql)
 
     def test_non_https_approval_evidence_is_rejected(self):
         approval = {**self.catalog["approval"], "evidence_url": "http://example.gov.in/terms"}
