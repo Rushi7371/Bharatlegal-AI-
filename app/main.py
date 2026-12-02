@@ -38,6 +38,7 @@ from app.wardha_police_stations import search_wardha_police_stations
 from app.nagpur_rural_police_stations import search_nagpur_rural_police_stations
 from app.nagpur_city_police_stations import search_nagpur_city_police_stations
 from app.bhandara_police_stations import search_bhandara_police_stations
+from app.gadchiroli_police_directory import search_gadchiroli_police_directory
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -87,6 +88,7 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Wardha", lambda: search_wardha_police_stations(query)),
         ("Nagpur Rural", lambda: search_nagpur_rural_police_stations(query)),
         ("Nagpur City", lambda: search_nagpur_city_police_stations(query)),
+        ("Gadchiroli", lambda: search_gadchiroli_police_directory(query)),
     ]
     records = []
     source_urls = set()
