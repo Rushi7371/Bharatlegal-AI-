@@ -18,9 +18,10 @@ class CourtDataDemoApiTests(unittest.TestCase):
         result = demo_search("202", limit=1)
         self.assertLessEqual(result["count"], 1)
 
-    def test_blank_query_is_rejected_by_search_layer(self):
-        with self.assertRaises(ValueError):
+    def test_blank_query_is_returned_as_validation_error(self):
+        with self.assertRaises(HTTPException) as caught:
             demo_search("   ")
+        self.assertEqual(caught.exception.status_code, 422)
 
     def test_no_match_returns_empty_result(self):
         result = demo_search("NOT-A-REAL-CASE", limit=5)
