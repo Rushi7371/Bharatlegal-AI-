@@ -101,6 +101,15 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">The district-government directory lists 29 entries; the Beed Police locator separately reports 28 stations. We show the source discrepancy instead of silently reconciling it.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Latur police stations</h2><div class="muted">Search 24 stations listed in the official Latur Police organisational structure.</div></div><span class="tag">POLICE DIRECTORY</span></div>
+  <form id="laturPoliceForm" class="row">
+   <input id="laturPoliceQuery" type="search" placeholder="Search station name or published phone">
+   <button class="btn" type="submit">Search Latur</button>
+  </form>
+  <div id="laturPoliceResults" class="result" aria-live="polite">Loading Latur police stations…</div>
+  <small class="muted">The Latur Police organisation page lists 24 stations. The district contact pages include one SDPO Nilanga entry, which is not counted as a station. Phone numbers are shown only where the district administration publishes them.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -325,6 +334,20 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  beedForm?.addEventListener('submit',e=>{e.preventDefault();loadBeedPoliceStations();});
  loadBeedPoliceStations();
+ const laturForm=document.getElementById('laturPoliceForm');
+ const laturQuery=document.getElementById('laturPoliceQuery');
+ const laturOut=document.getElementById('laturPoliceResults');
+ async function loadLaturPoliceStations(){
+  if(!laturOut)return;
+  try{
+   const params=new URLSearchParams();if(laturQuery?.value.trim())params.set('q',laturQuery.value.trim());
+   const response=await fetch('/api/police-fir/latur-stations?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Latur police directory.');
+   laturOut.innerHTML='<strong>'+data.count+' matching · '+data.published_station_count+' listed stations</strong><div class="stack" style="margin-top:10px">'+data.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><p>☎ '+(x.phone?escapeHtml(x.phone):'Phone not published in district directory')+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){laturOut.textContent=error.message||'Could not load Latur police directory.';}
+ }
+ laturForm?.addEventListener('submit',e=>{e.preventDefault();loadLaturPoliceStations();});
+ loadLaturPoliceStations();
  const unitForm=document.getElementById('mahaPoliceUnitSearch');
  const unitInput=document.getElementById('mahaPoliceUnitQuery');
  const unitOut=document.getElementById('mahaPoliceUnitResults');

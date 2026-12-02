@@ -19,6 +19,7 @@ from app.nashik_police_stations import search_nashik_police_stations
 from app.dhule_jalgaon_police_stations import search_dhule_jalgaon_police_stations
 from app.ahilyanagar_police_stations import search_ahilyanagar_police_stations
 from app.beed_police_stations import search_beed_police_stations
+from app.latur_police_stations import search_latur_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -109,6 +110,14 @@ def police_fir_beed_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_beed_police_stations(q)
+
+
+@app.get("/api/police-fir/latur-stations")
+def police_fir_latur_stations(q: str = ""):
+    """Search the Latur Police organisational station directory."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_latur_police_stations(q)
 
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
