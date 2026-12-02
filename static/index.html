@@ -49,6 +49,11 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Source: Pune Rural Police — Police Stations & Jurisdiction. Contact numbers are reproduced from the official directory; confirm before use.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Pune City Police public help contacts</h2><div class="muted">Official public helplines and contact channels. These are not individual police-station numbers.</div></div><span class="tag">OFFICIAL CONTACTS</span></div>
+  <div id="puneCityPoliceContacts" class="result" aria-live="polite">Loading Pune City Police contacts…</div>
+  <small class="muted">Source: Pune City Police official website. Station-level directory is not yet verified from a machine-readable official source.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -191,6 +196,16 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  ruralForm?.addEventListener('submit',e=>{e.preventDefault();loadPuneRuralStations(ruralQuery?.value||'');});
  loadPuneRuralStations();
+ const cityContactsOut=document.getElementById('puneCityPoliceContacts');
+ async function loadPuneCityPoliceContacts(){
+  if(!cityContactsOut)return;
+  try{
+   const response=await fetch('/api/police-fir/pune-city-contacts');
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Pune City Police contacts.');
+   cityContactsOut.innerHTML='<div class="stack">'+data.contacts.map(x=>'<div class="source"><strong>'+escapeHtml(x.service)+'</strong><p>'+escapeHtml(x.number)+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){cityContactsOut.textContent=error.message||'Could not load Pune City Police contacts.';}
+ }
+ loadPuneCityPoliceContacts();
  const unitForm=document.getElementById('mahaPoliceUnitSearch');
  const unitInput=document.getElementById('mahaPoliceUnitQuery');
  const unitOut=document.getElementById('mahaPoliceUnitResults');
