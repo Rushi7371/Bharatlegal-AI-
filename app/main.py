@@ -23,6 +23,7 @@ from app.latur_police_stations import search_latur_police_stations
 from app.dharashiv_police_stations import search_dharashiv_police_stations
 from app.parbhani_police_stations import search_parbhani_police_stations
 from app.yavatmal_police_stations import search_yavatmal_police_stations
+from app.hingoli_fir_station_index import search_hingoli_fir_station_index
 from app.buldhana_police_stations import search_buldhana_police_stations
 from app.amravati_city_police_stations import search_amravati_city_police_stations
 from app.amravati_rural_police_stations import search_amravati_rural_police_stations
@@ -170,6 +171,12 @@ def police_fir_buldhana_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_buldhana_police_stations(q)
+
+
+@app.get("/api/police-fir/hingoli-fir-station-index")
+def police_fir_hingoli_station_index(q: str = ""):
+    """Search third-party indexed FIR station filters for Hingoli; not an official roster."""
+    return search_hingoli_fir_station_index(q)
 
 
 @app.get("/api/police-fir/yavatmal-stations")
