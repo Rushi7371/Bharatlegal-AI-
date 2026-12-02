@@ -33,15 +33,16 @@ class PostgresCourtDataRepository:
                     """INSERT INTO court_cases
                     (canonical_id, jurisdiction, court_name, case_number, case_number_normalised, case_year, cnr,
                      case_type, status, filing_date, source_id, source_record_id, source_url,
-                     retrieved_at, record_sha256, parties, advocates)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)
+                     retrieved_at, last_verified_at, record_sha256, parties, advocates)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)
                     ON CONFLICT (source_id, source_record_id) DO UPDATE SET
                     jurisdiction=EXCLUDED.jurisdiction, court_name=EXCLUDED.court_name,
                     case_number=EXCLUDED.case_number, case_number_normalised=EXCLUDED.case_number_normalised,
                     case_year=EXCLUDED.case_year,
                     cnr=EXCLUDED.cnr, case_type=EXCLUDED.case_type, status=EXCLUDED.status,
                     filing_date=EXCLUDED.filing_date, source_url=EXCLUDED.source_url,
-                    retrieved_at=EXCLUDED.retrieved_at, record_sha256=EXCLUDED.record_sha256,
+                    retrieved_at=EXCLUDED.retrieved_at, last_verified_at=EXCLUDED.last_verified_at,
+                    record_sha256=EXCLUDED.record_sha256,
                     parties=EXCLUDED.parties, advocates=EXCLUDED.advocates,
                     updated_at=NOW()""",
                     (
@@ -49,7 +50,7 @@ class PostgresCourtDataRepository:
                         case.get("case_number"), case.get("case_number_normalised"), case.get("case_year"), case.get("cnr"),
                         case.get("case_type"), case.get("status"), case.get("filing_date"),
                         source["source_id"], source["source_record_id"], source["source_url"],
-                        source["retrieved_at"], case["record_sha256"],
+                        source["retrieved_at"], source["retrieved_at"], case["record_sha256"],
                         json.dumps(case.get("parties", []), ensure_ascii=False),
                         json.dumps(case.get("advocates", []), ensure_ascii=False),
                     ),
@@ -77,9 +78,9 @@ class PostgresCourtDataRepository:
                     """INSERT INTO court_documents
                     (canonical_id, case_id, document_type, title, document_url,
                      extracted_text, language, extraction_status, content_sha256,
-                     source_id, source_record_id, source_url, retrieved_at,
+                     source_id, source_record_id, source_url, retrieved_at, last_verified_at,
                      reuse_permission, restriction_status)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                     ON CONFLICT (source_id, source_record_id) DO UPDATE SET
                     case_id=EXCLUDED.case_id, document_type=EXCLUDED.document_type,
                     title=EXCLUDED.title, document_url=EXCLUDED.document_url,
@@ -87,7 +88,7 @@ class PostgresCourtDataRepository:
                     extraction_status=EXCLUDED.extraction_status,
                     content_sha256=EXCLUDED.content_sha256,
                     source_url=EXCLUDED.source_url, retrieved_at=EXCLUDED.retrieved_at,
-                    reuse_permission=EXCLUDED.reuse_permission,
+                    last_verified_at=EXCLUDED.last_verified_at, reuse_permission=EXCLUDED.reuse_permission,
                     restriction_status=EXCLUDED.restriction_status, updated_at=NOW()""",
                     (
                         document["canonical_id"], case_id, document["document_type"],
@@ -96,7 +97,7 @@ class PostgresCourtDataRepository:
                         document.get("extraction_status", "pending"),
                         document["content_sha256"], source["source_id"],
                         source["source_record_id"], source["source_url"],
-                        source["retrieved_at"], source["reuse_permission"],
+                        source["retrieved_at"], source["retrieved_at"], source["reuse_permission"],
                         source.get("restriction_status", "unknown"),
                     ),
                 )
