@@ -7,10 +7,16 @@ class MaharashtraUnifiedPoliceDirectoryTests(unittest.TestCase):
     def test_returns_unified_district_directory(self):
         result = police_fir_maharashtra_directory()
         self.assertEqual(result["jurisdiction"], "Maharashtra")
-        self.assertEqual(result["datasets_searched"], 24)
+        self.assertEqual(result["datasets_searched"], 25)
         self.assertGreater(result["count"], 0)
         self.assertTrue(result["source_urls"])
         self.assertTrue(result["dataset_notices"])
+
+    def test_gadchiroli_named_locations_are_searchable(self):
+        result = police_fir_maharashtra_directory(district="Gadchiroli")
+        self.assertEqual(result["count"], 3)
+        self.assertEqual({row["name"] for row in result["records"]},
+                         {"Nelgunda", "Kawande", "Pengunda"})
 
     def test_station_query_filters_results(self):
         result = police_fir_maharashtra_directory(q="Buldhana City")
