@@ -17,6 +17,7 @@ from app.pune_city_police_contacts import pune_city_police_contacts
 from app.pune_city_smartcity_station_references import search_pune_city_smartcity_station_references
 from app.nashik_police_stations import search_nashik_police_stations
 from app.dhule_jalgaon_police_stations import search_dhule_jalgaon_police_stations
+from app.beed_police_stations import search_beed_police_stations
 from app.ahilyanagar_police_stations import search_ahilyanagar_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
@@ -92,6 +93,14 @@ def police_fir_dhule_jalgaon_stations(q: str = "", district: str = ""):
     if len(q) > 100 or len(district) > 100:
         raise HTTPException(422, "Search filter is too long.")
     return search_dhule_jalgaon_police_stations(q, district)
+
+
+@app.get("/api/police-fir/beed-stations")
+def police_fir_beed_stations(q: str = ""):
+    """Search the Beed District Government police station directory."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_beed_police_stations(q)
 
 
 @app.get("/api/police-fir/ahilyanagar-stations")
