@@ -28,3 +28,7 @@ The court-data engine uses a dedicated PostgreSQL database. It must not reuse th
 
 ## Shutdown and reset
 Stop the local database with `docker compose -f docker-compose.court-data.yml down`. Do not use `-v` unless you intentionally want to delete the local court-data volume and all local test records.
+
+
+## Source approval is checked at the persistence boundary
+The source registry loader maps the registry's `url` field to the database's `source_url` field. It refuses to return a source unless it is enabled, reuse permission is `permitted`, and approval evidence contains reviewer, approval date, evidence URL and expiry date. The persistence adapter repeats the approval-evidence and date checks before opening a database connection. The current registry deliberately has no approvals and all entries remain disabled.
