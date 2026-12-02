@@ -18,6 +18,7 @@ from app.pune_city_smartcity_station_references import search_pune_city_smartcit
 from app.nashik_police_stations import search_nashik_police_stations
 from app.dhule_jalgaon_police_stations import search_dhule_jalgaon_police_stations
 from app.ahilyanagar_police_stations import search_ahilyanagar_police_stations
+from app.beed_police_stations import search_beed_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -100,6 +101,14 @@ def police_fir_ahilyanagar_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_ahilyanagar_police_stations(q)
+
+
+@app.get("/api/police-fir/beed-stations")
+def police_fir_beed_stations(q: str = ""):
+    """Search the Beed District Government police station directory."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_beed_police_stations(q)
 
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
