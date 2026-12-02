@@ -21,7 +21,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <div class="metric"><span class="label">Privacy boundary</span><strong>Protected</strong><small>No private CCTNS access or silent record harvesting</small></div>
  </div>
  <div class="panel">
-  <div class="panelhead"><div><h2>Maharashtra police unit directory</h2><div class="muted">Search the published unit-level directory inside BharatLegal. This is not a complete list of individual police stations or a live FIR database.</div></div><span class="tag">PUBLIC DIRECTORY</span></div>
+  <div class="panelhead"><div><h2>Maharashtra police unit directory</h2><div class="muted">Search the 46 unit-website entries published by Maharashtra Police. The Home Department separately reports 104 organisational units and 1,165 police stations statewide; this directory does not cover all of them and is not a live FIR database.</div></div><span class="tag">PUBLIC DIRECTORY</span></div>
   <form id="mahaPoliceUnitSearch" class="row">
    <input id="mahaPoliceUnitQuery" class="field" style="flex:1;min-width:180px" placeholder="Search unit or published website (e.g. Pune, Beed, Nagpur)">
    <button class="btn" type="submit">Search directory</button>
@@ -150,7 +150,7 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    const response=await fetch('/api/police-fir/units?'+params.toString());
    const data=await response.json();if(!response.ok)throw new Error(data.detail?.message||data.detail||'Directory search failed.');
    if(!data.units?.length){unitOut.textContent='No matching published police units.';return;}
-   unitOut.innerHTML='<strong>'+data.count+' published unit(s)</strong><div class="stack" style="margin-top:10px">'+data.units.map(unit=>'<div class="source"><strong>'+escapeHtml(unit.unit)+'</strong><p>'+unit.published_websites.map(escapeHtml).join(' · ')+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+   unitOut.innerHTML='<strong>'+data.count+' published unit(s)</strong><div class="stack" style="margin-top:10px">'+data.units.map(unit=>'<div class="source"><strong>'+escapeHtml(unit.unit)+'</strong><p>'+unit.published_websites.map(escapeHtml).join(' · ')+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small><p class="muted">Statewide context (Home Department): '+escapeHtml(String(data.organisation_context?.reported_total_units??data.organisation_context?.reported_total_units??104))+' organisational units; '+escapeHtml(String(data.organisation_context?.reported_police_stations??1165))+' police stations. These are not the number of entries shown above.</p>';
   }catch(error){unitOut.textContent=error.message||'Could not load police directory.';}
  }
  unitForm?.addEventListener('submit',e=>{e.preventDefault();loadPoliceUnits(unitInput?.value||'');});
