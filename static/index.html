@@ -63,6 +63,16 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Source: Pune Smart City Development Corporation, Smart City Facilitation Centre report. Verify current station status and jurisdiction with Pune City Police.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Nashik City & Rural police stations</h2><div class="muted">Search 53 stations from Nashik District Government directories, with published phone numbers, addresses and emails where available.</div></div><span class="tag">GOVERNMENT DIRECTORY</span></div>
+  <form id="nashikPoliceStationForm" class="row">
+   <input id="nashikPoliceStationQuery" type="search" placeholder="Search station, area or phone">
+   <select id="nashikPoliceOrganisation"><option value="">City + Rural</option><option value="City">Nashik City</option><option value="Rural">Nashik Rural</option></select>
+   <button class="btn" type="submit">Search Nashik</button>
+  </form>
+  <div id="nashikPoliceStationResults" class="result" aria-live="polite">Loading Nashik police stations…</div>
+  <small class="muted">Sources: Nashik District Government urban station list and SP Nashik Rural / SDPO directory. Verify details before operational use.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -229,6 +239,21 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  puneCityReferenceForm?.addEventListener('submit',e=>{e.preventDefault();loadPuneCityStationReferences(puneCityReferenceInput?.value.trim()||'');});
  loadPuneCityStationReferences();
+ const nashikForm=document.getElementById('nashikPoliceStationForm');
+ const nashikQuery=document.getElementById('nashikPoliceStationQuery');
+ const nashikOrg=document.getElementById('nashikPoliceOrganisation');
+ const nashikOut=document.getElementById('nashikPoliceStationResults');
+ async function loadNashikPoliceStations(){
+  if(!nashikOut)return;
+  try{
+   const params=new URLSearchParams();if(nashikQuery?.value.trim())params.set('q',nashikQuery.value.trim());if(nashikOrg?.value)params.set('organisation',nashikOrg.value);
+   const response=await fetch('/api/police-fir/nashik-stations?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Nashik police directory.');
+   nashikOut.innerHTML='<strong>'+data.count+' matching stations · '+data.urban_count+' City / '+data.rural_count+' Rural total</strong><div class="stack" style="margin-top:10px">'+data.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><p>'+escapeHtml(x.organisation)+(x.subdivision?' · '+escapeHtml(x.subdivision):'')+'</p>'+(x.address?'<p>'+escapeHtml(x.address)+'</p>':'')+(x.phone?'<p>☎ '+escapeHtml(x.phone)+'</p>':'')+(x.email?'<p>✉ '+escapeHtml(x.email)+'</p>':'')+'</div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){nashikOut.textContent=error.message||'Could not load Nashik police directory.';}
+ }
+ nashikForm?.addEventListener('submit',e=>{e.preventDefault();loadNashikPoliceStations();});
+ loadNashikPoliceStations();
  const unitForm=document.getElementById('mahaPoliceUnitSearch');
  const unitInput=document.getElementById('mahaPoliceUnitQuery');
  const unitOut=document.getElementById('mahaPoliceUnitResults');

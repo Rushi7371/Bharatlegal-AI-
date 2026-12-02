@@ -15,6 +15,7 @@ from app.thane_police_stations import search_thane_police_stations
 from app.pune_rural_stations import search_pune_rural_stations
 from app.pune_city_police_contacts import pune_city_police_contacts
 from app.pune_city_smartcity_station_references import search_pune_city_smartcity_station_references
+from app.nashik_police_stations import search_nashik_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -73,6 +74,14 @@ def police_fir_pune_city_station_references(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_pune_city_smartcity_station_references(q)
+
+
+@app.get("/api/police-fir/nashik-stations")
+def police_fir_nashik_stations(q: str = "", organisation: str = ""):
+    """Search Nashik City and Nashik Rural stations from district government directories."""
+    if len(q) > 100 or len(organisation) > 100:
+        raise HTTPException(422, "Search filter is too long.")
+    return search_nashik_police_stations(q, organisation)
 
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
