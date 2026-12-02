@@ -54,6 +54,15 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Source: Pune City Police official website. Station-level directory is not yet verified from a machine-readable official source.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Pune City station references</h2><div class="muted">Search 24 police-station facilities named in a Pune Smart City report. Historical reference only, not a complete current jurisdiction directory.</div></div><span class="tag">HISTORICAL SOURCE</span></div>
+  <form id="puneCityStationReferenceForm" class="row">
+   <input id="puneCityStationReferenceQuery" type="search" placeholder="Search e.g. Hadapsar, Kothrud, Swargate">
+   <button class="btn" type="submit">Search Pune City references</button>
+  </form>
+  <div id="puneCityStationReferenceResults" class="result" aria-live="polite">Loading Pune City station references…</div>
+  <small class="muted">Source: Pune Smart City Development Corporation, Smart City Facilitation Centre report. Verify current station status and jurisdiction with Pune City Police.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -206,6 +215,20 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   }catch(error){cityContactsOut.textContent=error.message||'Could not load Pune City Police contacts.';}
  }
  loadPuneCityPoliceContacts();
+ const puneCityReferenceForm=document.getElementById('puneCityStationReferenceForm');
+ const puneCityReferenceInput=document.getElementById('puneCityStationReferenceQuery');
+ const puneCityReferenceOut=document.getElementById('puneCityStationReferenceResults');
+ async function loadPuneCityStationReferences(q=''){
+  if(!puneCityReferenceOut)return;
+  try{
+   const params=new URLSearchParams();if(q)params.set('q',q);
+   const response=await fetch('/api/police-fir/pune-city-station-references?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Pune City station references.');
+   puneCityReferenceOut.innerHTML='<strong>'+data.count+' of '+data.total_reference_entries+' historical references</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><small>Historical smart-city facility reference</small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){puneCityReferenceOut.textContent=error.message||'Could not load Pune City station references.';}
+ }
+ puneCityReferenceForm?.addEventListener('submit',e=>{e.preventDefault();loadPuneCityStationReferences(puneCityReferenceInput?.value.trim()||'');});
+ loadPuneCityStationReferences();
  const unitForm=document.getElementById('mahaPoliceUnitSearch');
  const unitInput=document.getElementById('mahaPoliceUnitQuery');
  const unitOut=document.getElementById('mahaPoliceUnitResults');
