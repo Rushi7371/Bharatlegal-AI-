@@ -22,6 +22,7 @@ from app.beed_police_stations import search_beed_police_stations
 from app.latur_police_stations import search_latur_police_stations
 from app.dharashiv_police_stations import search_dharashiv_police_stations
 from app.parbhani_police_stations import search_parbhani_police_stations
+from app.nanded_police_stations import search_nanded_police_stations
 from app.jalna_police_stations import search_jalna_police_stations
 
 BASE = Path(__file__).resolve().parent.parent
@@ -121,6 +122,13 @@ def police_fir_jalna_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_jalna_police_stations(q)
+
+
+@app.get("/api/police-fir/nanded-stations")
+def police_fir_nanded_stations(q: str = ""):
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_nanded_police_stations(q)
 
 
 @app.get("/api/police-fir/parbhani-stations")
