@@ -10,6 +10,8 @@ class FakeCursor:
     def __exit__(self, *args): return False
     def execute(self, sql, params=None):
         self.connection.calls.append((sql, params))
+    def fetchone(self):
+        return (True, "permitted", "2099-12-31")
 
 class FakeConnection:
     def __init__(self):
