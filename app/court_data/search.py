@@ -82,7 +82,7 @@ def search_cases(connection_factory: Callable[[], Any], query: str, limit: int =
             cur.execute(CASE_SEARCH_SQL, {
                 "cnr": clean,
                 "case_number_normalised": normalised,
-                "case_number_pattern": f"%{escaped}%",
+                
                 "limit": bounded_limit,
             })
             rows = cur.fetchall()
