@@ -1,11 +1,6 @@
-"""Approved-source-only PostgreSQL case and document search.
-
-Queries are parameterized and results are restricted to currently enabled
-sources with recorded, unexpired approval evidence.
-"""
+"""Approved-source-only PostgreSQL case and document search."""
 from __future__ import annotations
 
-import re
 from typing import Any, Callable
 
 CASE_SEARCH_SQL = """
@@ -23,7 +18,7 @@ WHERE s.enabled = TRUE
       (%(cnr)s <> '' AND upper(c.cnr) = upper(%(cnr)s))
       OR
       (%(case_number_normalised)s <> ''
-       AND c.case_number_normalised LIKE %(case_number_pattern)s ESCAPE '\\')
+       AND position(%(case_number_normalised)s in c.case_number_normalised) > 0)
   )
 ORDER BY c.updated_at DESC
 LIMIT %(limit)s
@@ -71,10 +66,8 @@ def search_cases(connection_factory: Callable[[], Any], query: str, limit: int =
     if not isinstance(query, str) or not query.strip():
         raise ValueError("Enter a case number or CNR to search.")
     bounded_limit = validate_limit(limit)
-    clean = re.sub(r"\\s+", " ", query.strip())
+    clean = " ".join(query.split())
     normalised = clean.casefold()
-    # Treat SQL LIKE metacharacters as literal user input.
-    escaped = normalised.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     conn = connection_factory()
     try:
         with conn.cursor() as cur:
@@ -82,7 +75,6 @@ def search_cases(connection_factory: Callable[[], Any], query: str, limit: int =
             cur.execute(CASE_SEARCH_SQL, {
                 "cnr": clean,
                 "case_number_normalised": normalised,
-                
                 "limit": bounded_limit,
             })
             rows = cur.fetchall()
