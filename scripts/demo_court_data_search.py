@@ -56,7 +56,7 @@ def build_index() -> list[dict]:
 def search_cases(query: str, records: list[dict] | None = None) -> list[dict]:
     if not isinstance(query, str) or not query.strip():
         raise ValueError("Enter a case number or CNR to search.")
-    needle = re.sub(r"\\s+", " ", query.strip()).casefold()
+    needle = re.sub(r"\s+", " ", query.strip()).casefold()
     records = build_index() if records is None else records
     matches = []
     for record in records:
