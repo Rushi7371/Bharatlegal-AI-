@@ -1,0 +1,76 @@
+"""Mumbai Suburban district police-station directory snapshot.
+
+Source is the district administration's published table, last updated 18 Jan 2022.
+Treat it as a dated official snapshot, not a current 2026 roster.
+"""
+SOURCE_URL = "https://mumbaisuburban.gov.in/en/police/"
+SOURCE_LAST_UPDATED = "2022-01-18"
+ROWS = [
+("Aarey","022-29272485, 022-29272484"),
+("Airport","022-26156309, 022-26156921, 022-26156315"),
+("Amboli","022-26762001, 022-26762002, 022-26762003"),
+("Andheri","022-26831365, 022-26831447, 022-26831562"),
+("Bandra","022-26423122, 022-26513716"),
+("Bandra Kurla Complex","022-26504481, 022-26504482, 022-26504483"),
+("Borivali","022-28930145, 022-28902331, 022-28936606"),
+("Kurla","022-26500478"),
+("Bhandup","022-25954467, 022-25952171, 022-25961971"),
+("Charkop","022-28676581, 022-28682211"),
+("Chembur","022-25232044, 022-25221613, 022-25295677, 022-25227563"),
+("Chunabhatti","022-24050086, 022-24050084, 022-24050085"),
+("D. N. Nagar","022-26304002, 022-26303893"),
+("Dahisar","022-28284024, 022-28971654"),
+("Deonar","022-25504292, 022-25567406, 022-25568682, 022-25563381"),
+("Dindoshi","022-24691929, 022-28770781"),
+("Ghatkopar","022-25153543, 022-25113256, 022-25113968"),
+("Gorai","022-28451828, 022-28450763"),
+("Goregaon","022-28721900, 022-28723252"),
+("Govandi","022-25562171, 022-25562172, 022-25562173"),
+("Jogeshwari","022-28221672, 022-28210763"),
+("Juhu","022-26184308, 022-26184432, 022-26183856"),
+("Kandivali","022-28050904, 022-28056603"),
+("Kanjurmarg","022-25782637, 022-25780753, 022-25782636, 022-25783999"),
+("Kasturba","022-28066158, 022-28657919"),
+("Khar","022-26494977, 022-26496030, 022-26000450"),
+("Kherwadi","022-26570877, 022-26571216"),
+("Kurar","022-28402911, 022-28490444"),
+("MIDC","022-28361324, 022-28368352, 022-28394205"),
+("M.H.B. Colony","022-28677401, 022-28679323, 022-28677402"),
+("Malad","022-28821147, 022-28821482"),
+("Malwani","022-28827557, 022-28810048, 022-28821319"),
+("Mankhurd","022-25554511, 022-25554515, 022-25574933"),
+("Meghwadi","022-28210860, 022-28210837, 022-28221651"),
+("Mulund","022-25684535, 022-25689844"),
+("Mumbai Sagari-2","022-28699934"),
+("Navghar","022-25631062, 022-25637314, 022-25636368"),
+("Nehru Nagar","022-25224291, 022-25224647, 022-25290946"),
+("Nirmal Nagar","022-26479372, 022-26470871"),
+("Oshiwara","022-26322753, 022-26323861, 022-26323862"),
+("Pant Nagar","022-25013624, 022-21028914"),
+("Parksite","022-25789368, 022-25786518, 022-25784840"),
+("Powai","022-25702690, 022-25702863, 022-25700218"),
+("R.C.F.","022-25541991, 022-25541690"),
+("Sahar","022-26829784, 022-26817485, 022-26829783"),
+("Sakinaka","022-28472334, 022-28474411, 022-28473936"),
+("Samta Nagar","022-28877618, 022-28876119"),
+("Santacruz","022-26493139, 022-26487856, 022-26492972"),
+("Shivaji Nagar","022-25580506, 022-25560402"),
+("Tilak Nagar","022-25229345, 022-25227293, 022-25275828"),
+("Trombay","022-25563382"),
+("Vakola","022-26682756, 022-26685236"),
+("Vanrai","022-26861677, 022-26862933"),
+("Versova","022-26365420, 022-26304812"),
+("Vikhroli","022-25789366, 022-25782189, 022-25782240"),
+("Vileparle","022-26117317"),
+("Vinoba Bhave Nagar","022-26500298, 022-26500299"),
+]
+def search_mumbai_suburban_police_stations(query: str = "") -> dict:
+    q=query.strip().casefold()
+    records=[{"name":name,"district":"Mumbai Suburban","record_type":"police_station",
+              "phone":phone,"source_url":SOURCE_URL,
+              "verification_status":"district_administration_snapshot_2022-01-18"}
+             for name,phone in ROWS if not q or q in name.casefold()]
+    return {"district":"Mumbai Suburban","count":len(records),"records":records,
+            "source_urls":[SOURCE_URL],
+            "source_last_updated":SOURCE_LAST_UPDATED,
+            "notice":"Official district-administration table last updated 18 January 2022. This is a dated snapshot; station names, boundaries and telephone numbers must be revalidated against current Mumbai Police records before operational use."}
