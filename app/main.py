@@ -12,6 +12,7 @@ from app.matter_sharing import router as matter_sharing_router, ensure_schema as
 from app.police_data import public_police_catalogue
 from app.maharashtra_police_units import list_maharashtra_police_units
 from app.thane_police_stations import search_thane_police_stations
+from app.pune_rural_stations import search_pune_rural_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -49,6 +50,13 @@ def police_fir_stations(q: str = "", organisation: str = ""):
     if len(q) > 100 or len(organisation) > 100:
         raise HTTPException(422, "Search filter is too long.")
     return search_thane_police_stations(q, organisation)
+
+@app.get("/api/police-fir/pune-rural-stations")
+def police_fir_pune_rural_stations(q: str = ""):
+    """Search the official Pune Rural Police station directory in-app."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_pune_rural_stations(q)
 
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
