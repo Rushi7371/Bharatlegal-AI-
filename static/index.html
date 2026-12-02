@@ -160,15 +160,30 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   e.preventDefault();const out=document.getElementById('firPrivateResults');out.textContent='Searching your private records…';
   try{
    await enableFirStorage();
-   const p=new URLSearchParams({q:document.getElementById('firPrivateQuery').value,district:document.getElementById('firPrivateDistrict').value,year:document.getElementById('firPrivateYear').value});
+   const p=new URLSearchParams();
+   const q=document.getElementById('firPrivateQuery').value.trim();
+   const district=document.getElementById('firPrivateDistrict').value.trim();
+   const year=document.getElementById('firPrivateYear').value.trim();
+   if(q)p.set('q',q);if(district)p.set('district',district);if(year)p.set('year',year);
    const r=await fetch('/api/police-fir/records?'+p.toString());const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Search failed.');
    if(!d.records.length){out.textContent='No matching records in your private account.';return}
-   out.innerHTML='<strong>'+d.count+' matching private record(s)</strong><div class="stack" style="margin-top:10px">'+d.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.fir_number)+' / '+escapeHtml(String(x.year))+'</strong><p>'+escapeHtml(x.jurisdiction)+' · '+escapeHtml(x.district)+' · '+escapeHtml(x.police_station||'Station not entered')+'</p><p>'+escapeHtml(x.acts_sections||'No sections entered')+'</p><small>Source: '+escapeHtml(x.source_name)+'</small><p>'+escapeHtml(x.allegation_summary||'No summary entered')+'</p><button class="btn ghost" type="button" data-fir-delete="'+escapeHtml(x.id)+'">Delete record</button></div>').join('')+'</div><small>FIR contents are allegations, not proof of guilt.</small>';
+   out.innerHTML='<strong>'+d.count+' matching private record(s)</strong><div class="stack" style="margin-top:10px">'+d.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.fir_number)+' / '+escapeHtml(String(x.year))+'</strong><p>'+escapeHtml(x.jurisdiction)+' · '+escapeHtml(x.district)+' · '+escapeHtml(x.police_station||'Station not entered')+'</p><p>'+escapeHtml(x.acts_sections||'No sections entered')+'</p><small>Source: '+escapeHtml(x.source_name)+'</small><p>'+escapeHtml(x.allegation_summary||'No summary entered')+'</p><div class="row"><button class="btn ghost" type="button" data-fir-audit="'+escapeHtml(x.id)+'">Audit history</button><button class="btn ghost" type="button" data-fir-delete="'+escapeHtml(x.id)+'">Delete record</button></div></div>').join('')+'</div><small>FIR contents are allegations, not proof of guilt.</small>';
   }catch(err){out.textContent=err.message||'Search failed.'}
  });
  document.getElementById('firPrivateResults')?.addEventListener('click',async e=>{
-  const id=e.target?.dataset?.firDelete;if(!id)return;if(!confirm('Delete this record from your private workspace?'))return;
   const out=document.getElementById('firPrivateResults');
+  const auditId=e.target?.dataset?.firAudit;
+  if(auditId){
+   try{
+    const r=await fetch('/api/police-fir/records/'+encodeURIComponent(auditId)+'/audit');
+    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not load audit history.');
+    const events=(d.events||[]).map(x=>'<li>'+escapeHtml(x.action)+' · '+escapeHtml(x.created_at)+'</li>').join('');
+    out.innerHTML='<strong>Record audit history</strong><p>Creation, viewing and deletion events recorded for this account-owned FIR record.</p><ul>'+events+'</ul><button class="btn ghost" type="button" data-fir-back>Back to my records</button>';
+   }catch(err){out.textContent=err.message||'Could not load audit history.'}
+   return;
+  }
+  if(e.target?.dataset?.firBack){document.getElementById('firPrivateSearchForm')?.requestSubmit();return;}
+  const id=e.target?.dataset?.firDelete;if(!id)return;if(!confirm('Delete this record from your private workspace?'))return;
   try{const r=await fetch('/api/police-fir/records/'+encodeURIComponent(id),{method:'DELETE'});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Delete failed.');out.textContent=d.message+' Search again to refresh your list.'}
   catch(err){out.textContent=err.message||'Delete failed.'}
  });
