@@ -2,7 +2,7 @@
 
 Do not infer station names from dynamic website selectors. The city site exposes
 a station selector but its option payload was not available in inspected text.
-The range site reports 22 rural station entries currently listed on its site.
+The inspected Range page snapshot exposes seven named rural entries; this is not a full station census.
 """
 CITY = {
  "unit":"Chhatrapati Sambhajinagar City",
