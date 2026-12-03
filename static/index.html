@@ -590,10 +590,19 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    if(!response.ok)throw new Error(payload.detail||'FIR availability lookup failed.');
    const data=payload.result?.data||{};
    const fir=data.fir||{};
-   out.innerHTML='<strong>Provider status: '+escapeHtml(data.status||'UNKNOWN')+'</strong>'+
+   const status=String(payload.status||'UNKNOWN').toUpperCase();
+   const statusText={
+    AVAILABLE:'A copy is currently indexed by the provider. A separate paid download action is not enabled.',
+    FETCHABLE:'The provider reports that it may be able to retrieve this FIR from the police portal when requested. No retrieval was started.',
+    FETCHING:'The provider reports that retrieval is in progress. No PDF was downloaded.',
+    NOT_DOWNLOADED:'The provider does not currently hold a PDF copy.',
+    WITHHELD:'The provider reports that the FIR copy is withheld or unavailable.',
+    NOT_FOUND:'The provider did not find a matching FIR.'
+   }[status]||'The provider returned an unrecognised status. Treat this result as unverified and contact the source provider.';
+   out.innerHTML='<strong>Availability: '+escapeHtml(status)+'</strong><p>'+escapeHtml(statusText)+'</p>'+
     (fir.firDisplay?'<p>FIR: '+escapeHtml(fir.firDisplay)+' · '+escapeHtml(fir.stationName||station)+' · '+escapeHtml(fir.districtName||district)+'</p>':'')+
     (fir.registrationDate?'<p>Registration date: '+escapeHtml(fir.registrationDate)+'</p>':'')+
-    '<p>'+escapeHtml(payload.notice||'')+'</p><small>Source: eCourtsIndia, an independent non-government provider. This is availability metadata, not a certified police copy. No PDF was purchased or downloaded.</small>';
+    '<p>'+escapeHtml(payload.notice||'')+'</p><small>Source: eCourtsIndia, an independent non-government provider. Availability metadata is not a police-certified copy or proof of guilt. No PDF was purchased or downloaded.</small>';
   }catch(err){out.textContent=err.message||'Could not check FIR availability.'}
  });
 })();
