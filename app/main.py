@@ -2659,7 +2659,7 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
     except Exception as exc:
         raise HTTPException(422, f"Could not read document: {str(exc)[:180]}")
     if not text.strip():
-        raise HTTPException(422, "No readable text found. Scanned PDFs require OCR, which is not included in this MVP.")
+        raise HTTPException(422, "No readable text could be extracted. For scanned PDFs, check OCR runtime support and installed language packs.")
     original_characters = len(text)
     was_truncated = original_characters > 60000
     text = text[:60000]
