@@ -133,8 +133,8 @@ class DocumentAnalysisTests(unittest.TestCase):
         self.assertEqual(ocr.call_args.args[1], list(range(22)))
         prompt = model.call_args.args[0]
         self.assertIn("[PDF page 20 - OCR]", prompt)
-        self.assertIn("[PDF page 21]\\n[No selectable text on this page]", prompt)
-        self.assertIn("[PDF page 22]\\n[No selectable text on this page]", prompt)
+        self.assertIn("[PDF page 21]\n[No selectable text on this page]", prompt)
+        self.assertIn("[PDF page 22]\n[No selectable text on this page]", prompt)
         self.assertEqual(result["ocr"]["pages_processed"], 20)
         self.assertEqual(result["ocr"]["pages_skipped"], 2)
 
