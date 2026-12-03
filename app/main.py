@@ -16,6 +16,7 @@ from app.thane_police_stations import search_thane_police_stations
 from app.pune_rural_stations import search_pune_rural_stations
 from app.pune_city_police_contacts import pune_city_police_contacts
 from app.pune_city_smartcity_station_references import search_pune_city_smartcity_station_references
+from app.solapur_city_station_references import search_solapur_city_station_references
 from app.nashik_police_stations import search_nashik_police_stations
 from app.dhule_jalgaon_police_stations import search_dhule_jalgaon_police_stations
 from app.ahilyanagar_police_stations import search_ahilyanagar_police_stations
@@ -231,6 +232,14 @@ def police_fir_pune_rural_stations(q: str = ""):
 def police_fir_pune_city_contacts():
     """Return public help contacts published by Pune City Police."""
     return pune_city_police_contacts()
+
+
+@app.get("/api/police-fir/solapur-city-station-references")
+def police_fir_solapur_city_station_references(q: str = ""):
+    """Search source-labelled Solapur City police station references."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_solapur_city_station_references(q)
 
 
 @app.get("/api/police-fir/pune-city-station-references")
