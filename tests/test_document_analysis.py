@@ -1,10 +1,12 @@
 """Regression coverage for in-app document analysis extraction and page provenance."""
+import asyncio
 import io
 import sys
 import types
 import unittest
 from unittest.mock import patch
 from starlette.datastructures import UploadFile
+from fastapi import HTTPException
 
 from app.main import analyze
 
@@ -19,7 +21,7 @@ class DocumentAnalysisTests(unittest.TestCase):
         with patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
             "app.main.ask_model", return_value={"answer": "summary"}
         ) as model:
-            result = __import__("asyncio").run(analyze(FakeRequest(), upload))
+            result = asyncio.run(analyze(FakeRequest(), upload))
         self.assertEqual(result["filename"], "notice.txt")
         self.assertEqual(result["ocr"]["attempted"], False)
         self.assertIn("Notice dated 1 December 2026", model.call_args.args[0])
@@ -50,13 +52,41 @@ class DocumentAnalysisTests(unittest.TestCase):
         ), patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
             "app.main.ask_model", return_value={"answer": "summary"}
         ) as model:
-            result = __import__("asyncio").run(analyze(FakeRequest(), upload))
+            result = asyncio.run(analyze(FakeRequest(), upload))
         prompt = model.call_args.args[0]
         self.assertIn("[PDF page 1]", prompt)
         self.assertIn("[PDF page 2 - OCR]", prompt)
         self.assertIn("OCR page two", prompt)
         self.assertEqual(result["source_page_count"], 3)
         self.assertEqual(result["ocr"]["pages_skipped"], 1)
+
+    def test_ai_processing_consent_is_checked_before_file_read_or_model_call(self):
+        upload = UploadFile(filename="notice.txt", file=io.BytesIO(b"private text"))
+        with patch("app.main._require_privacy_consent", side_effect=HTTPException(403, "Consent required")), patch(
+            "app.main.ask_model"
+        ) as model:
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(analyze(FakeRequest(), upload))
+        self.assertEqual(caught.exception.status_code, 403)
+        self.assertEqual(upload.file.tell(), 0)
+        model.assert_not_called()
+
+    def test_oversized_document_is_rejected_before_ai_analysis(self):
+        upload = UploadFile(filename="large.txt", file=io.BytesIO(b"x" * (12 * 1024 * 1024 + 1)))
+        with patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
+            "app.main.ask_model"
+        ) as model:
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(analyze(FakeRequest(), upload))
+        self.assertEqual(caught.exception.status_code, 413)
+        model.assert_not_called()
+
+    def test_unsupported_file_extension_is_rejected(self):
+        upload = UploadFile(filename="evidence.exe", file=io.BytesIO(b"data"))
+        with patch("app.main._require_privacy_consent", return_value={"id": "test"}):
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(analyze(FakeRequest(), upload))
+        self.assertEqual(caught.exception.status_code, 415)
 
 
 if __name__ == "__main__":
