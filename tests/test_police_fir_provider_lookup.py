@@ -62,6 +62,12 @@ class PoliceFirProviderLookupTests(unittest.TestCase):
             police_fir_provider_lookup(fir_number="45", year=2024, station="Shivajinagar")
 
 
+    @patch("app.main._ecourtsindia_data_get")
+    def test_embedded_four_digit_year_can_be_used_without_separate_year(self, provider_get):
+        provider_get.return_value = {"data": {"status": "AVAILABLE"}}
+        police_fir_provider_lookup(fir_number="0045/2026", station_code="19372021")
+        self.assertEqual(provider_get.call_args.args[1]["year"], None)
+
     def test_year_is_required_when_number_does_not_include_it(self):
         with self.assertRaises(HTTPException):
             police_fir_provider_lookup(fir_number="45", station_code="19372021")
