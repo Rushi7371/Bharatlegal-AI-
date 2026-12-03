@@ -27,15 +27,19 @@ class DocumentOCRTests(unittest.TestCase):
 
         class FakePage:
             rect = types.SimpleNamespace(width=612, height=792)
+
             def get_pixmap(self, **_kwargs):
                 return FakePixmap()
 
         class FakeDocument:
             page_count = 1
+
             def __enter__(self):
                 return self
+
             def __exit__(self, *_args):
                 return False
+
             def load_page(self, _index):
                 return FakePage()
 
@@ -47,32 +51,34 @@ class DocumentOCRTests(unittest.TestCase):
             get_languages=lambda **_kwargs: ["eng", "hin", "mar"],
             image_to_string=lambda *_args, **_kwargs: "Recognised legal text",
         )
-        fake_pil_image = types.SimpleNamespace(
-            open=lambda _stream: object()
-        )
+        fake_pil_image = types.SimpleNamespace(open=lambda _stream: object())
         fake_pil = types.ModuleType("PIL")
         fake_pil.Image = fake_pil_image
-        with patch("app.document_ocr.shutil.which", return_value="/usr/bin/tesseract"), \\
-             patch.dict(sys.modules, {
-                 "fitz": fake_fitz,
-                 "pytesseract": fake_pytesseract,
-                 "PIL": fake_pil,
-             }):
+        with (
+            patch("app.document_ocr.shutil.which", return_value="/usr/bin/tesseract"),
+            patch.dict(
+                sys.modules,
+                {"fitz": fake_fitz, "pytesseract": fake_pytesseract, "PIL": fake_pil},
+            ),
+        ):
             result = ocr_pdf_pages(b"pdf", [0], languages="eng+hin+mar")
         self.assertEqual(result["pages"], {0: "Recognised legal text"})
         self.assertEqual(result["metadata"]["pages_processed"], 1)
         self.assertEqual(result["metadata"]["languages"], ["eng", "hin", "mar"])
 
     def test_missing_language_pack_fails_closed(self):
-        fake_pytesseract = types.SimpleNamespace(
-            get_languages=lambda **_kwargs: ["eng"],
-        )
-        with patch("app.document_ocr.shutil.which", return_value="/usr/bin/tesseract"), \\
-             patch.dict(sys.modules, {
-                 "fitz": types.SimpleNamespace(),
-                 "pytesseract": fake_pytesseract,
-                 "PIL": types.ModuleType("PIL"),
-             }):
+        fake_pytesseract = types.SimpleNamespace(get_languages=lambda **_kwargs: ["eng"])
+        with (
+            patch("app.document_ocr.shutil.which", return_value="/usr/bin/tesseract"),
+            patch.dict(
+                sys.modules,
+                {
+                    "fitz": types.SimpleNamespace(),
+                    "pytesseract": fake_pytesseract,
+                    "PIL": types.ModuleType("PIL"),
+                },
+            ),
+        ):
             with self.assertRaisesRegex(RuntimeError, "language data is missing"):
                 ocr_pdf_pages(b"pdf", [0], languages="eng+mar")
 
