@@ -2615,6 +2615,13 @@ def chat(body: ChatRequest, request: Request):
 @app.post("/api/analyze")
 async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English")):
     _require_privacy_consent(request, "ai_processing")
+    question = (question or "").strip()
+    if len(question) > 2000:
+        raise HTTPException(413, "The document-analysis question must be 2,000 characters or fewer.")
+    if language not in {"English", "Hindi", "Marathi"}:
+        raise HTTPException(400, "Choose English, Hindi or Marathi.")
+    if not question:
+        question = "Summarise this document, identify issues, obligations, dates, risks and missing information."
     name = (file.filename or "document").lower()
     max_upload_bytes = 12 * 1024 * 1024
     data = await file.read(max_upload_bytes + 1)
