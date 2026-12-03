@@ -16,6 +16,12 @@ MAX_RENDER_PIXELS = 4_000_000
 SUPPORTED_LANGUAGES = {"eng", "hin", "mar"}
 
 
+def _bounded_page_indexes(page_indexes: Iterable[int]) -> tuple[list[int], int]:
+    """Return at most MAX_OCR_PAGES unique indexes and the number omitted."""
+    indexes = list(dict.fromkeys(int(index) for index in page_indexes))
+    return indexes[:MAX_OCR_PAGES], max(0, len(indexes) - MAX_OCR_PAGES)
+
+
 def ocr_pdf_pages(
     pdf_bytes: bytes,
     page_indexes: Iterable[int],
@@ -23,13 +29,11 @@ def ocr_pdf_pages(
     languages: str = "eng+hin+mar",
 ) -> dict:
     """OCR selected zero-based PDF pages and return page text plus safe metadata."""
-    indexes = list(dict.fromkeys(int(index) for index in page_indexes))
+    indexes, pages_skipped = _bounded_page_indexes(page_indexes)
     if not indexes:
         return {"pages": {}, "metadata": {
             "attempted": False, "pages_processed": 0, "pages_skipped": 0, "languages": []
         }}
-    if len(indexes) > MAX_OCR_PAGES:
-        raise ValueError(f"OCR is limited to {MAX_OCR_PAGES} scanned pages per document.")
     requested = [part.strip() for part in languages.split("+") if part.strip()]
     if not requested or any(part not in SUPPORTED_LANGUAGES for part in requested):
         raise ValueError("OCR languages must be selected from eng, hin and mar.")
@@ -78,7 +82,7 @@ def ocr_pdf_pages(
         "metadata": {
             "attempted": True,
             "pages_processed": len(result),
-            "pages_skipped": 0,
+            "pages_skipped": pages_skipped,
             "languages": requested,
             "dpi": OCR_DPI,
         },
