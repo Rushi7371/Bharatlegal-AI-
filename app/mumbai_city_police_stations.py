@@ -69,4 +69,4 @@ def search_mumbai_city_police_stations(query: str = "") -> dict:
          "general_police_stations":general,"cyber_police_units":cyber,
          "official_organisational_structure_station_count":93,
          "source_urls":SOURCE_URLS,
-         "notice":"Partial source snapshot: 42 entries are transcribed from two inspected Police Station Incharge pages, including 38 general stations and four regional cyber units. Mumbai Police's organisational structure page reports 93 police stations, so this is not a complete directory. Contacts and incumbents may change; verify with Mumbai Police before operational use."}
+         "notice":"Partial source snapshot: 42 entries are transcribed from two inspected Police Station Incharge pages, including 37 general stations and five regional cyber units. Mumbai Police's organisational structure page reports 93 police stations, so this is not a complete directory. Contacts and incumbents may change; verify with Mumbai Police before operational use."}
