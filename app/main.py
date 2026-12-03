@@ -2626,12 +2626,25 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
             text = data.decode("utf-8", errors="replace")
         elif name.endswith(".pdf"):
             from pypdf import PdfReader
+            from app.document_ocr import ocr_pdf_pages
             reader = PdfReader(io.BytesIO(data))
             page_count = len(reader.pages)
-            text = "\\n".join(
-                f"[PDF page {index + 1}]\\n{page.extract_text() or '[No selectable text on this page]'}"
-                for index, page in enumerate(reader.pages)
-            )
+            extracted_pages = []
+            missing_page_indexes = []
+            for index, page in enumerate(reader.pages):
+                page_text = (page.extract_text() or "").strip()
+                if page_text:
+                    extracted_pages.append(f"[PDF page {index + 1}]\\n{page_text}")
+                else:
+                    missing_page_indexes.append(index)
+                    extracted_pages.append(f"[PDF page {index + 1}]\\n[No selectable text on this page]")
+            ocr_metadata = {"attempted": False, "pages_processed": 0, "pages_skipped": 0, "languages": []}
+            if missing_page_indexes:
+                ocr_result = ocr_pdf_pages(data, missing_page_indexes, languages="eng+hin+mar")
+                ocr_metadata = ocr_result["metadata"]
+                for page_index, page_text in ocr_result["pages"].items():
+                    extracted_pages[page_index] = f"[PDF page {page_index + 1} - OCR]\\n{page_text or '[OCR found no readable text]'}"
+            text = "\\n".join(extracted_pages)
         elif name.endswith(".docx"):
             from docx import Document
             doc = Document(io.BytesIO(data))
