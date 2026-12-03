@@ -204,6 +204,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
     <label>Year<input id="firYear" class="field" inputmode="numeric" placeholder="e.g. 2025"></label>
     <label>Keyword / Act / section<input id="firKeyword" class="field" placeholder="e.g. BNS section or offence keyword"></label>
    </div>
+   <div class="row"><button class="btn secondary" id="firLoadCatalog" type="button">Load Maharashtra station list</button><small class="muted">Catalogue: ₹0.05 on an uncached provider call; cached for one hour.</small></div>
    <div class="row"><button class="btn" type="submit">Check FIR availability →</button><button class="btn ghost" type="reset">Clear</button></div>
    <div id="firSearchResult" class="result" aria-live="polite">Lookup uses an optional eCourtsIndia partner connection. Configure the server-side partner API key to activate it. FIR PDF downloads are not enabled here.</div>
   </form>
@@ -573,6 +574,30 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   }catch(err){console.warn('FIR provider catalogue:',err.message)}
  }
  loadFirProviderLocations();
+ document.getElementById('firLoadCatalog')?.addEventListener('click',async e=>{
+  const btn=e.currentTarget;loading(btn,true,'Load Maharashtra station list');
+  const out=document.getElementById('firSearchResult');
+  try{
+   const response=await fetch('/api/police-fir/provider/catalog');
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.detail||'Could not load the FIR station catalogue.');
+   const states=payload.data?.states||[];
+   const mh=states.find(x=>String(x.stateCode).toUpperCase()==='MH');
+   if(!mh)throw new Error('Maharashtra is not listed in the partner FIR catalogue.');
+   const districts=mh.districts||[];
+   const districtList=document.getElementById('firDistrictOptions');
+   const stationList=document.getElementById('firStationOptions');
+   districtList.innerHTML='';stationList.innerHTML='';
+   districts.forEach(d=>{
+    const option=document.createElement('option');option.value=d.districtName;districtList.appendChild(option);
+    (d.stations||[]).forEach(s=>{
+     const stationOption=document.createElement('option');stationOption.value=s.stationName;stationOption.label=d.districtName+' · '+(s.firCount??0)+' FIR copies';stationList.appendChild(stationOption);
+    });
+   });
+   out.textContent='Loaded '+districts.length+' districts and '+districts.reduce((n,d)=>n+(d.stations||[]).length,0)+' police-station entries from the partner catalogue. Select a district and station, then check FIR availability. Cache: '+(payload.cache||'unknown')+'.';
+  }catch(err){out.textContent=err.message||'Could not load station catalogue.'}
+  finally{loading(btn,false,'Load Maharashtra station list')}
+ });
  document.getElementById('firSearchForm')?.addEventListener('submit',async e=>{
   e.preventDefault();const out=document.getElementById('firSearchResult');
   const firNumber=document.getElementById('firNumber').value.trim();
