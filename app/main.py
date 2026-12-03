@@ -2402,7 +2402,7 @@ def police_fir_provider_lookup(
     if year and not 1900 <= year <= 2100:
         raise HTTPException(422, "Enter a valid four-digit FIR year.")
     # The partner requires year unless the printed FIR number itself carries a four-digit year.
-    if not year and not re.search(r"(?:19|20|21)\\d{2}", fir_number):
+    if not year and not re.search(r"(?:19|20|21)\d{2}", fir_number):
         raise HTTPException(422, "FIR year is required unless the printed FIR number includes its four-digit year.")
     if bool(station) == bool(station_code):
         raise HTTPException(422, "Provide exactly one police station name or station code.")
