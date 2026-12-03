@@ -160,6 +160,14 @@ class DocumentAnalysisTests(unittest.TestCase):
         self.assertEqual(upload.file.tell(), 12 * 1024 * 1024 + 1)
         model.assert_not_called()
 
+    def test_analysis_ui_displays_ocr_coverage_and_truncation_warnings(self):
+        from pathlib import Path
+        html = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text()
+        self.assertIn("OCR pages processed:", html)
+        self.assertIn("OCR pages skipped:", html)
+        self.assertIn("analysis covers only the beginning of the document", html)
+        self.assertIn("Review the original document before relying on this analysis", html)
+
     def test_unsupported_file_extension_is_rejected(self):
         upload = UploadFile(filename="evidence.exe", file=io.BytesIO(b"data"))
         with patch("app.main._require_privacy_consent", return_value={"id": "test"}):
