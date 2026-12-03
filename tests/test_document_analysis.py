@@ -60,6 +60,38 @@ class DocumentAnalysisTests(unittest.TestCase):
         self.assertEqual(result["source_page_count"], 3)
         self.assertEqual(result["ocr"]["pages_skipped"], 1)
 
+    def test_scanned_pdf_only_ocr_processes_first_twenty_missing_pages(self):
+        class Page:
+            def extract_text(self):
+                return ""
+
+        class Reader:
+            def __init__(self, _stream):
+                self.pages = [Page() for _ in range(22)]
+
+        ocr_pages = {index: f"Recognised page {index + 1}" for index in range(20)}
+        ocr_result = {
+            "pages": ocr_pages,
+            "metadata": {
+                "attempted": True, "pages_processed": 20, "pages_skipped": 2,
+                "languages": ["eng", "hin", "mar"]
+            }
+        }
+        upload = UploadFile(filename="scanned.pdf", file=io.BytesIO(b"pdf bytes"))
+        with patch.dict(sys.modules, {"pypdf": types.SimpleNamespace(PdfReader=Reader)}), patch(
+            "app.document_ocr.ocr_pdf_pages", return_value=ocr_result
+        ) as ocr, patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
+            "app.main.ask_model", return_value={"answer": "summary"}
+        ) as model:
+            result = asyncio.run(analyze(FakeRequest(), upload))
+        self.assertEqual(ocr.call_args.args[1], list(range(22)))
+        prompt = model.call_args.args[0]
+        self.assertIn("[PDF page 20 - OCR]", prompt)
+        self.assertIn("[PDF page 21]\\n[No selectable text on this page]", prompt)
+        self.assertIn("[PDF page 22]\\n[No selectable text on this page]", prompt)
+        self.assertEqual(result["ocr"]["pages_processed"], 20)
+        self.assertEqual(result["ocr"]["pages_skipped"], 2)
+
     def test_ai_processing_consent_is_checked_before_file_read_or_model_call(self):
         upload = UploadFile(filename="notice.txt", file=io.BytesIO(b"private text"))
         with patch("app.main._require_privacy_consent", side_effect=HTTPException(403, "Consent required")), patch(
