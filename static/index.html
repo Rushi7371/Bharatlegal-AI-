@@ -198,8 +198,8 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <form id="firSearchForm" class="stack">
    <div class="sourcegrid">
     <label>State / jurisdiction<select id="firState" class="field"><option>Maharashtra</option></select></label>
-    <label>District<input id="firDistrict" class="field" placeholder="e.g. Pune City"></label>
-    <label>Police station<input id="firStation" class="field" placeholder="Police station name"></label>
+    <label>District<input id="firDistrict" class="field" list="firDistrictOptions" placeholder="e.g. Pune City"><datalist id="firDistrictOptions"></datalist></label>
+    <label>Police station<input id="firStation" class="field" list="firStationOptions" placeholder="Police station name"><datalist id="firStationOptions"></datalist></label>
     <label>FIR / CR number<input id="firNumber" class="field" placeholder="FIR number"></label>
     <label>Year<input id="firYear" class="field" inputmode="numeric" placeholder="e.g. 2025"></label>
     <label>Keyword / Act / section<input id="firKeyword" class="field" placeholder="e.g. BNS section or offence keyword"></label>
@@ -554,6 +554,25 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  });
  const unifiedPoliceOut=document.getElementById('maharashtraUnifiedPoliceResults');
  if(unifiedPoliceOut)unifiedPoliceForm?.requestSubmit();
+ async function loadFirProviderLocations(){
+  try{
+   const response=await fetch('/api/police-fir/provider/catalog');
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.detail||'FIR location catalogue unavailable.');
+   const state=(payload.data?.states||[]).find(x=>x.stateCode==='MH');
+   if(!state)return;
+   const districts=state.districts||[];
+   document.getElementById('firDistrictOptions').innerHTML=districts.map(d=>'<option value="'+escapeHtml(d.districtName)+'"></option>').join('');
+   const stationOptions=document.getElementById('firStationOptions');
+   const updateStations=()=>{
+    const selected=districts.find(d=>String(d.districtName).toLowerCase()===document.getElementById('firDistrict').value.trim().toLowerCase());
+    stationOptions.innerHTML=(selected?.stations||[]).map(s=>'<option value="'+escapeHtml(s.stationName)+'"></option>').join('');
+   };
+   document.getElementById('firDistrict').addEventListener('input',updateStations);
+   updateStations();
+  }catch(err){console.warn('FIR provider catalogue:',err.message)}
+ }
+ loadFirProviderLocations();
  document.getElementById('firSearchForm')?.addEventListener('submit',async e=>{
   e.preventDefault();const out=document.getElementById('firSearchResult');
   const firNumber=document.getElementById('firNumber').value.trim();
