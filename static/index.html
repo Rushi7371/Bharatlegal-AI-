@@ -194,7 +194,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   </div>
  </div>
  <div class="panel">
-  <div class="panelhead"><div><h2>Search FIR records</h2><div class="muted">Enter known details to prepare a search request within BharatLegal.</div></div><span class="tag">LIVE INDEX · PENDING AUTHORISATION</span></div>
+  <div class="panelhead"><div><h2>Search FIR records</h2><div class="muted">Check whether a third-party partner currently indexes a published FIR copy. This is not a complete police database.</div></div><span class="tag">PARTNER AVAILABILITY LOOKUP</span></div>
   <form id="firSearchForm" class="stack">
    <div class="sourcegrid">
     <label>State / jurisdiction<select id="firState" class="field"><option>Maharashtra</option><option>All India</option></select></label>
@@ -204,8 +204,8 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
     <label>Year<input id="firYear" class="field" inputmode="numeric" placeholder="e.g. 2025"></label>
     <label>Keyword / Act / section<input id="firKeyword" class="field" placeholder="e.g. BNS section or offence keyword"></label>
    </div>
-   <div class="row"><button class="btn" type="submit">Search BharatLegal FIR index →</button><button class="btn ghost" type="reset">Clear</button></div>
-   <div id="firSearchResult" class="result" aria-live="polite">The in-app search interface is ready. The official police authority has not provided BharatLegal with an authorised live FIR data feed yet, so no external-site results or invented records will be shown. You can analyse an authorised FIR document below.</div>
+   <div class="row"><button class="btn" type="submit">Check FIR availability →</button><button class="btn ghost" type="reset">Clear</button></div>
+   <div id="firSearchResult" class="result" aria-live="polite">Lookup uses an optional eCourtsIndia partner connection. Configure the server-side partner API key to activate it. FIR PDF downloads are not enabled here.</div>
   </form>
  </div>
  <div class="panel" style="margin-top:16px">
@@ -554,9 +554,28 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  });
  const unifiedPoliceOut=document.getElementById('maharashtraUnifiedPoliceResults');
  if(unifiedPoliceOut)unifiedPoliceForm?.requestSubmit();
- document.getElementById('firSearchForm')?.addEventListener('submit',e=>{
-  e.preventDefault();const result=document.getElementById('firSearchResult');
-  result.textContent='No authorised live FIR index is connected yet. Search fields are captured in this workspace, but BharatLegal will not fabricate results or bypass the police portal. The in-app document analysis tool is available below.';
+ document.getElementById('firSearchForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();const out=document.getElementById('firSearchResult');
+  const firNumber=document.getElementById('firNumber').value.trim();
+  const year=document.getElementById('firYear').value.trim();
+  const station=document.getElementById('firStation').value.trim();
+  const district=document.getElementById('firDistrict').value.trim();
+  const state=document.getElementById('firState').value==='Maharashtra'?'MH':document.getElementById('firState').value.trim();
+  if(!firNumber||!station||!district){out.textContent='Enter FIR number, police station and district. The provider needs a district to disambiguate station names.';return}
+  out.textContent='Checking partner availability…';
+  const params=new URLSearchParams({state,fir_number:firNumber,station,district});
+  if(year)params.set('year',year);
+  try{
+   const response=await fetch('/api/police-fir/provider/lookup?'+params.toString());
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.detail||'FIR availability lookup failed.');
+   const data=payload.result?.data||{};
+   const fir=data.fir||{};
+   out.innerHTML='<strong>Provider status: '+escapeHtml(data.status||'UNKNOWN')+'</strong>'+
+    (fir.firDisplay?'<p>FIR: '+escapeHtml(fir.firDisplay)+' · '+escapeHtml(fir.stationName||station)+' · '+escapeHtml(fir.districtName||district)+'</p>':'')+
+    (fir.registrationDate?'<p>Registration date: '+escapeHtml(fir.registrationDate)+'</p>':'')+
+    '<p>'+escapeHtml(payload.notice||'')+'</p><small>Source: eCourtsIndia, an independent non-government provider. This is availability metadata, not a certified police copy. No PDF was purchased or downloaded.</small>';
+  }catch(err){out.textContent=err.message||'Could not check FIR availability.'}
  });
 })();
 </script></body></html>
