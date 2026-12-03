@@ -2401,6 +2401,9 @@ def police_fir_provider_lookup(
         raise HTTPException(422, "Enter a valid FIR number.")
     if year and not 1900 <= year <= 2100:
         raise HTTPException(422, "Enter a valid four-digit FIR year.")
+    # The partner requires year unless the printed FIR number itself carries a four-digit year.
+    if not year and not re.search(r"(?:19|20|21)\\d{2}", fir_number):
+        raise HTTPException(422, "FIR year is required unless the printed FIR number includes its four-digit year.")
     if bool(station) == bool(station_code):
         raise HTTPException(422, "Provide exactly one police station name or station code.")
     if station and (len(station) > 120 or not district or len(district) > 80):
@@ -2411,11 +2414,17 @@ def police_fir_provider_lookup(
               "station": station or None, "stationCode": station_code or None,
               "district": district or None}
     result = _ecourtsindia_data_get("/api/partner/fir/lookup", params)
+    if not isinstance(result, dict) or not isinstance(result.get("data"), dict):
+        raise HTTPException(502, "FIR lookup provider returned an unexpected response shape.")
+    status = str(result["data"].get("status", "")).upper()
+    if not status:
+        raise HTTPException(502, "FIR lookup provider response did not include an availability status.")
     return {
         "provider": "eCourtsIndia (independent, non-government data provider)",
         "lookup_cost": "free",
+        "status": status,
         "result": result,
-        "notice": "Availability means the provider reports a published FIR copy. It is not a finding of guilt, an official police certification, or a complete FIR search of all records."
+        "notice": "Availability is reported by an independent non-government provider. It is not a police-certified copy, a complete FIR search, or a finding of guilt."
     }
 
 
