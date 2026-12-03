@@ -26,6 +26,48 @@ class DocumentAnalysisTests(unittest.TestCase):
         self.assertEqual(result["ocr"]["attempted"], False)
         self.assertIn("Notice dated 1 December 2026", model.call_args.args[0])
 
+    def test_text_pdf_is_extracted_without_invoking_ocr(self):
+        class Page:
+            def extract_text(self):
+                return "Court: Civil Judge Senior Division"
+
+        class Reader:
+            def __init__(self, _stream):
+                self.pages = [Page()]
+
+        upload = UploadFile(filename="order.pdf", file=io.BytesIO(b"pdf bytes"))
+        with patch.dict(sys.modules, {"pypdf": types.SimpleNamespace(PdfReader=Reader)}), patch(
+            "app.document_ocr.ocr_pdf_pages"
+        ) as ocr, patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
+            "app.main.ask_model", return_value={"answer": "summary"}
+        ) as model:
+            result = asyncio.run(analyze(FakeRequest(), upload))
+        ocr.assert_not_called()
+        self.assertFalse(result["ocr"]["attempted"])
+        self.assertEqual(result["source_page_count"], 1)
+        self.assertIn("[PDF page 1]", model.call_args.args[0])
+        self.assertIn("Civil Judge Senior Division", model.call_args.args[0])
+
+    def test_docx_paragraphs_keep_paragraph_provenance(self):
+        class Paragraph:
+            def __init__(self, text):
+                self.text = text
+
+        class Document:
+            def __init__(self, _stream):
+                self.paragraphs = [Paragraph("Agreement dated 2 December 2026"), Paragraph("Payment due in 30 days")]
+
+        upload = UploadFile(filename="agreement.docx", file=io.BytesIO(b"docx bytes"))
+        with patch.dict(sys.modules, {"docx": types.SimpleNamespace(Document=Document)}), patch(
+            "app.main._require_privacy_consent", return_value={"id": "test"}
+        ), patch("app.main.ask_model", return_value={"answer": "summary"}) as model:
+            result = asyncio.run(analyze(FakeRequest(), upload))
+        prompt = model.call_args.args[0]
+        self.assertIn("[DOCX paragraph 1]", prompt)
+        self.assertIn("[DOCX paragraph 2]", prompt)
+        self.assertEqual(result["ocr"]["attempted"], False)
+        self.assertIsNone(result["source_page_count"])
+
     def test_scanned_pdf_ocr_text_keeps_original_page_number_and_skip_metadata(self):
         class Page:
             def __init__(self, value):
