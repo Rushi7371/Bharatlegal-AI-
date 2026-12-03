@@ -2616,8 +2616,9 @@ def chat(body: ChatRequest, request: Request):
 async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English")):
     _require_privacy_consent(request, "ai_processing")
     name = (file.filename or "document").lower()
-    data = await file.read()
-    if len(data) > 12 * 1024 * 1024:
+    max_upload_bytes = 12 * 1024 * 1024
+    data = await file.read(max_upload_bytes + 1)
+    if len(data) > max_upload_bytes:
         raise HTTPException(413, "Maximum upload size is 12 MB.")
     text = ""
     page_count = None
