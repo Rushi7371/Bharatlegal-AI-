@@ -2195,6 +2195,7 @@ def _ecourtsindia_data_get(path: str, query: dict | None = None, method: str = "
         "/api/partner/causelist/",
         "/api/partner/acts/",
         "/api/partner/fir/lookup",
+        "/api/partner/fir/catalog",
         "/api/partner/enums",
     )
     if not path.startswith(allowed):
@@ -2361,6 +2362,21 @@ def court_case_search(
     if state:
         params["stateCodes"] = state[:12]
     return _ecourtsindia_data_get("/api/partner/search", params)
+
+
+@app.get("/api/police-fir/provider/catalog")
+def police_fir_provider_catalog(request: Request):
+    """Return the partner FIR location catalogue, cached for one hour."""
+    import time
+    cached = getattr(request.app.state, "fir_catalog_cache", None)
+    now = time.monotonic()
+    if cached and now - cached["cached_at"] < 3600:
+        return {**cached["payload"], "cache": "hit"}
+    payload = _ecourtsindia_data_get("/api/partner/fir/catalog")
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
+        raise HTTPException(502, "FIR provider returned an unexpected catalogue response.")
+    request.app.state.fir_catalog_cache = {"cached_at": now, "payload": payload}
+    return {**payload, "cache": "miss"}
 
 
 @app.get("/api/police-fir/provider/lookup")
