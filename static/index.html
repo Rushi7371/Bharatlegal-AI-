@@ -523,7 +523,9 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Directory search failed.');
    const records=d.records||[];
    const cards=records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name||x.station||'Unnamed entry')+'</strong><p>'+escapeHtml(x.district||x.dataset||'')+' · '+escapeHtml(x.record_type||'directory entry')+'</p>'+(x.phone?'<p>☎ '+escapeHtml(x.phone)+'</p>':'')+(x.email?'<p>✉ '+escapeHtml(x.email)+'</p>':'')+'<small>'+escapeHtml(x.verification_status||x.completeness||'Source snapshot')+'</small></div>').join('');
-   out.innerHTML='<strong>'+escapeHtml(d.count)+' matching record(s) · '+escapeHtml(d.datasets_searched)+' datasets searched</strong>'+(records.length?'<div class="stack" style="margin-top:10px">'+cards+'</div>':'<p>No matching entries in the available snapshots.</p>')+'<small>'+escapeHtml(d.notice||'')+'</small>';
+   const notices=(d.dataset_notices||[]).map(x=>'<li><strong>'+escapeHtml(x.dataset)+'</strong>: '+escapeHtml(x.notice)+'</li>').join('');
+   const sources=(d.source_urls||[]).map(url=>'<li><a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(url)+'</a></li>').join('');
+   out.innerHTML='<strong>'+escapeHtml(d.count)+' matching record(s) · '+escapeHtml(d.datasets_searched)+' datasets searched</strong>'+(records.length?'<div class="stack" style="margin-top:10px">'+cards+'</div>':'<p>No matching entries in the available snapshots.</p>')+'<small>'+escapeHtml(d.notice||'')+'</small>'+(notices?'<details style="margin-top:10px"><summary>Dataset coverage notes ('+(d.dataset_notices||[]).length+')</summary><ul>'+notices+'</ul></details>':'')+(sources?'<details style="margin-top:10px"><summary>Official source references ('+(d.source_urls||[]).length+')</summary><ul>'+sources+'</ul></details>':'');
   }catch(err){out.textContent=err.message||'Could not search the Maharashtra directory.'}
  });
  const unifiedPoliceOut=document.getElementById('maharashtraUnifiedPoliceResults');
