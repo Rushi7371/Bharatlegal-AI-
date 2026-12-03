@@ -72,6 +72,15 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Source: Pune Smart City Development Corporation, Smart City Facilitation Centre report. Verify current station status and jurisdiction with Pune City Police.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Solapur City station references</h2><div class="muted">Search public station references from Solapur Municipal Corporation and the NIC-hosted iRAD page. Source lists are kept separate.</div></div><span class="tag">SOURCE-LABELLED</span></div>
+  <form id="solapurCityStationReferenceForm" class="row">
+   <input id="solapurCityStationReferenceQuery" class="field" type="search" maxlength="100" placeholder="Search Faujdar Chawdi, Jail Road, MIDC…">
+   <button class="btn" type="submit">Search Solapur City</button>
+  </form>
+  <div id="solapurCityStationReferenceResults" class="result" aria-live="polite">Loading Solapur City references…</div>
+  <small class="muted">Five municipal contact entries and seven NIC-hosted iRAD references are not a verified complete station roster. No live FIR/CCTNS feed.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>Nashik City & Rural police stations</h2><div class="muted">Search 53 stations from Nashik District Government directories, with published phone numbers, addresses and emails where available.</div></div><span class="tag">GOVERNMENT DIRECTORY</span></div>
   <form id="nashikPoliceStationForm" class="row">
    <input id="nashikPoliceStationQuery" type="search" placeholder="Search station, area or phone">
@@ -322,6 +331,20 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  }
  puneCityReferenceForm?.addEventListener('submit',e=>{e.preventDefault();loadPuneCityStationReferences(puneCityReferenceInput?.value.trim()||'');});
  loadPuneCityStationReferences();
+ const solapurCityReferenceForm=document.getElementById('solapurCityStationReferenceForm');
+ const solapurCityReferenceInput=document.getElementById('solapurCityStationReferenceQuery');
+ const solapurCityReferenceOut=document.getElementById('solapurCityStationReferenceResults');
+ async function loadSolapurCityStationReferences(q=''){
+  if(!solapurCityReferenceOut)return;
+  try{
+   const params=new URLSearchParams();if(q)params.set('q',q);
+   const response=await fetch('/api/police-fir/solapur-city-station-references?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Solapur City references.');
+   solapurCityReferenceOut.innerHTML='<strong>'+data.count+' source-labelled references · '+data.municipal_contact_count+' municipal / '+data.nic_irad_reference_count+' NIC-iRAD</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><p>'+escapeHtml(x.record_type.replaceAll('_',' '))+'</p>'+(x.phone?'<p>☎ '+escapeHtml(x.phone)+'</p>':'')+'<small><a href="'+escapeHtml(x.source_url)+'" target="_blank" rel="noopener">View source</a></small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){solapurCityReferenceOut.textContent=error.message||'Could not load Solapur City references.';}
+ }
+ solapurCityReferenceForm?.addEventListener('submit',e=>{e.preventDefault();loadSolapurCityStationReferences(solapurCityReferenceInput?.value.trim()||'');});
+ loadSolapurCityStationReferences();
  const nashikForm=document.getElementById('nashikPoliceStationForm');
  const nashikQuery=document.getElementById('nashikPoliceStationQuery');
  const nashikOrg=document.getElementById('nashikPoliceOrganisation');
