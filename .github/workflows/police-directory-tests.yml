@@ -1,0 +1,65 @@
+name: Police directory regression tests
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "static/**"
+      - ".github/workflows/police-directory-tests.yml"
+  push:
+    branches:
+      - main
+      - "feature/**"
+
+jobs:
+  police-directory-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test runtime
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+      - name: Test Gadchiroli directory
+        run: python -m unittest discover -s tests -p "test_gadchiroli_police_directory.py" -v
+      - name: Test Raigad directory
+        run: python -m unittest discover -s tests -p "test_raigad_police_stations.py" -v
+      - name: Test Nagpur City directory
+        run: python -m unittest discover -s tests -p "test_nagpur_city_police_stations.py" -v
+      - name: Test Nagpur Rural directory
+        run: python -m unittest discover -s tests -p "test_nagpur_rural_police_stations.py" -v
+      - name: Test Ratnagiri directory
+        run: python -m unittest discover -s tests -p "test_ratnagiri_police_stations.py" -v
+      - name: Test Sindhudurg directory
+        run: python -m unittest discover -s tests -p "test_sindhudurg_police_stations.py" -v
+      - name: Test Palghar directory
+        run: python -m unittest discover -s tests -p "test_palghar_police_stations.py" -v
+      - name: Test Mumbai Suburban directory
+        run: python -m unittest discover -s tests -p "test_mumbai_suburban_police_stations.py" -v
+      - name: Test Sangli directory
+        run: python -m unittest discover -s tests -p "test_sangli_police_stations.py" -v
+      - name: Test Kolhapur Range summary
+        run: python -m unittest discover -s tests -p "test_kolhapur_range_summary.py" -v
+      - name: Test Kolhapur police stations
+        run: python -m unittest discover -s tests -p "test_kolhapur_police_stations.py" -v
+      - name: Test Satara and Solapur police data
+        run: python -m unittest discover -s tests -p "test_satara_solapur_police_data.py" -v
+      - name: Test Chhatrapati Sambhajinagar units
+        run: python -m unittest discover -s tests -p "test_chhatrapati_sambhajinagar_police_units.py" -v
+      - name: Test Chhatrapati Sambhajinagar City stations
+        run: python -m unittest discover -s tests -p "test_chhatrapati_sambhajinagar_city_stations.py" -v
+      - name: Test Mumbai City stations
+        run: python -m unittest discover -s tests -p "test_mumbai_city_police_stations.py" -v
+      - name: Test Chhatrapati Sambhajinagar Rural stations
+        run: python -m unittest discover -s tests -p "test_chhatrapati_sambhajinagar_rural_stations.py" -v
+      - name: Test Solapur City station references
+        run: python -m unittest discover -s tests -p "test_solapur_city_station_references.py" -v
+      - name: Test Maharashtra district coverage register
+        run: python -m unittest discover -s tests -p "test_maharashtra_police_coverage.py" -v
+      - name: Test unified Maharashtra directory
+        run: python -m unittest discover -s tests -p "test_maharashtra_unified_police_directory.py" -v

@@ -21,6 +21,15 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <div class="metric"><span class="label">Privacy boundary</span><strong>Protected</strong><small>No private CCTNS access or silent record harvesting</small></div>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Official CCTNS access status</h2><div class="muted">MHA reported that all 1,204 Maharashtra police stations had CCTNS software deployed as of 1 February 2026. This confirms statewide system deployment—not third-party API access.</div></div><span class="tag">OFFICIAL STATUS</span></div>
+  <div class="sourcegrid">
+   <div class="source"><strong>Citizen services</strong><p>State police citizen portals provide complaint filing/status and access to FIR copies, subject to the portal's rules and applicable law.</p></div>
+   <div class="source"><strong>Restricted crime database</strong><p>Digital Police states that crime/criminal database searches are for authorised police officers. BharatLegal does not have that private CCTNS access.</p></div>
+   <div class="source"><strong>In-app workflow</strong><p>Upload an FIR copy you are authorised to handle. BharatLegal can analyse the document and store permitted case metadata in your private workspace.</p></div>
+  </div>
+  <small class="muted">Sources: Ministry of Home Affairs / PIB (11 Mar 2026) and Digital Police portal. No live FIR feed is connected.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>Maharashtra police unit directory</h2><div class="muted">Search the 46 unit-website entries published by Maharashtra Police. The Home Department separately reports 104 organisational units and 1,165 police stations statewide; this directory does not cover all of them and is not a live FIR database.</div></div><span class="tag">PUBLIC DIRECTORY</span></div>
   <form id="mahaPoliceUnitSearch" class="row">
    <input id="mahaPoliceUnitQuery" class="field" style="flex:1;min-width:180px" placeholder="Search unit or published website (e.g. Pune, Beed, Nagpur)">
@@ -54,13 +63,22 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Source: Pune City Police official website. Station-level directory is not yet verified from a machine-readable official source.</small>
  </div>
  <div class="panel">
-  <div class="panelhead"><div><h2>Pune City station references</h2><div class="muted">Search 24 police-station facilities named in a Pune Smart City report. Historical reference only, not a complete current jurisdiction directory.</div></div><span class="tag">HISTORICAL SOURCE</span></div>
+  <div class="panelhead"><div><h2>Pune City station references</h2><div class="muted">Search 24 historical facilities, seven 2024 reported openings and five government-approved stations with reported jurisdiction update (2026). Not a complete current roster.</div></div><span class="tag">MULTI-SOURCE</span></div>
   <form id="puneCityStationReferenceForm" class="row">
    <input id="puneCityStationReferenceQuery" type="search" placeholder="Search e.g. Hadapsar, Kothrud, Swargate">
    <button class="btn" type="submit">Search Pune City references</button>
   </form>
   <div id="puneCityStationReferenceResults" class="result" aria-live="polite">Loading Pune City station references…</div>
-  <small class="muted">Source: Pune Smart City Development Corporation, Smart City Facilitation Centre report. Verify current station status and jurisdiction with Pune City Police.</small>
+  <small class="muted">Sources: <a href="https://punepolice.gov.in/about-us/pune-city-police-map?ps=5" target="_blank" rel="noopener">Pune City Police official station map</a> (JavaScript-based), <a href="https://www.mahapolice.gov.in/smart-police-stations/" target="_blank" rel="noopener">Maharashtra Police Smart Police Stations</a>, Pune Smart City report, and cited media reports. Verify current operational status and jurisdiction with Pune City Police.</small>
+ </div>
+ <div class="panel">
+  <div class="panelhead"><div><h2>Solapur City station references</h2><div class="muted">Search public station references from Solapur Municipal Corporation and the NIC-hosted iRAD page. Source lists are kept separate.</div></div><span class="tag">SOURCE-LABELLED</span></div>
+  <form id="solapurCityStationReferenceForm" class="row">
+   <input id="solapurCityStationReferenceQuery" class="field" type="search" maxlength="100" placeholder="Search Faujdar Chawdi, Jail Road, MIDC…">
+   <button class="btn" type="submit">Search Solapur City</button>
+  </form>
+  <div id="solapurCityStationReferenceResults" class="result" aria-live="polite">Loading Solapur City references…</div>
+  <small class="muted">Five municipal contact entries and seven NIC-hosted iRAD references are not a verified complete station roster. No live FIR/CCTNS feed.</small>
  </div>
  <div class="panel">
   <div class="panelhead"><div><h2>Nashik City & Rural police stations</h2><div class="muted">Search 53 stations from Nashik District Government directories, with published phone numbers, addresses and emails where available.</div></div><span class="tag">GOVERNMENT DIRECTORY</span></div>
@@ -137,6 +155,16 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">The district administration separately reports 16 police stations and 8 chowkis. The 19 selector entries are shown with this discrepancy disclosed; confirm contacts before operational use.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Unified Maharashtra police directory</h2><div class="muted">Search published police-station and unit snapshots across 37 district/unit datasets directly inside BharatLegal AI.</div></div><span class="tag">37 DATASETS</span></div>
+  <form id="maharashtraUnifiedPoliceForm" class="row">
+   <input id="maharashtraUnifiedPoliceQuery" class="field" style="flex:1;min-width:180px" type="search" maxlength="100" placeholder="Search station, unit or contact">
+   <input id="maharashtraUnifiedPoliceDistrict" class="field" style="flex:1;min-width:160px" maxlength="100" placeholder="Filter district (e.g. Solapur Rural)">
+   <button class="btn" type="submit">Search all districts</button>
+  </form>
+  <div id="maharashtraUnifiedPoliceResults" class="result" aria-live="polite">Loading published Maharashtra police directory…</div>
+  <small class="muted">Source-specific public snapshots only. Coverage varies by district; this is not a complete station census or a live FIR/CCTNS search. Null contact fields mean not verified.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -166,18 +194,19 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   </div>
  </div>
  <div class="panel">
-  <div class="panelhead"><div><h2>Search FIR records</h2><div class="muted">Enter known details to prepare a search request within BharatLegal.</div></div><span class="tag">LIVE INDEX · PENDING AUTHORISATION</span></div>
+  <div class="panelhead"><div><h2>Search FIR records</h2><div class="muted">Check whether a third-party partner currently indexes a published FIR copy. This is not a complete police database.</div></div><span class="tag">PARTNER AVAILABILITY LOOKUP</span></div>
   <form id="firSearchForm" class="stack">
    <div class="sourcegrid">
-    <label>State / jurisdiction<select id="firState" class="field"><option>Maharashtra</option><option>All India</option></select></label>
-    <label>District<input id="firDistrict" class="field" placeholder="e.g. Pune City"></label>
-    <label>Police station<input id="firStation" class="field" placeholder="Police station name"></label>
+    <label>State / jurisdiction<select id="firState" class="field"><option>Maharashtra</option></select></label>
+    <label>District<input id="firDistrict" class="field" list="firDistrictOptions" placeholder="e.g. Pune City"><datalist id="firDistrictOptions"></datalist></label>
+    <label>Police station<input id="firStation" class="field" list="firStationOptions" placeholder="Police station name"><datalist id="firStationOptions"></datalist></label>
     <label>FIR / CR number<input id="firNumber" class="field" placeholder="FIR number"></label>
     <label>Year<input id="firYear" class="field" inputmode="numeric" placeholder="e.g. 2025"></label>
     <label>Keyword / Act / section<input id="firKeyword" class="field" placeholder="e.g. BNS section or offence keyword"></label>
    </div>
-   <div class="row"><button class="btn" type="submit">Search BharatLegal FIR index →</button><button class="btn ghost" type="reset">Clear</button></div>
-   <div id="firSearchResult" class="result" aria-live="polite">The in-app search interface is ready. The official police authority has not provided BharatLegal with an authorised live FIR data feed yet, so no external-site results or invented records will be shown. You can analyse an authorised FIR document below.</div>
+   <div class="row"><button class="btn secondary" id="firLoadCatalog" type="button">Load Maharashtra station list</button><small class="muted">Catalogue: ₹0.05 on an uncached provider call; cached for one hour.</small></div>
+   <div class="row"><button class="btn" type="submit">Check FIR availability →</button><button class="btn ghost" type="reset">Clear</button></div>
+   <div id="firSearchResult" class="result" aria-live="polite">Lookup uses an optional eCourtsIndia partner connection. Configure the server-side partner API key to activate it. FIR PDF downloads are not enabled here.</div>
   </form>
  </div>
  <div class="panel" style="margin-top:16px">
@@ -193,7 +222,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
 </section>
 \n<section class="view" id="sources"><div class="welcome"><div><div class="eyebrow">Primary materials</div><h1>Official legal sources</h1><p>Go to the source, not just a summary of the source.</p></div></div><div class="sourcegrid"><div class="source"><strong>India Code</strong><p>Central Acts, rules and legislative documents.</p><a target="_blank" rel="noopener" href="https://www.indiacode.nic.in/">Open India Code ↗</a></div><div class="source"><strong>Supreme Court e-SCR</strong><p>Supreme Court Reports and judgment search.</p><a target="_blank" rel="noopener" href="https://scr.sci.gov.in/">Open e-SCR ↗</a></div><div class="source"><strong>eCourts judgments</strong><p>Judgment search and court services.</p><a target="_blank" rel="noopener" href="https://judgments.ecourts.gov.in/">Open judgments portal ↗</a></div><div class="source"><strong>eCourts Services</strong><p>Case status, orders and cause lists.</p><a target="_blank" rel="noopener" href="https://services.ecourts.gov.in/">Open eCourts ↗</a></div><div class="source"><strong>National Judicial Data Grid</strong><p>Judicial pendency and disposal statistics.</p><a target="_blank" rel="noopener" href="https://njdg.ecourts.gov.in/">Open NJDG ↗</a></div><div class="source"><strong>e-Gazette of India</strong><p>Official Gazette notifications and publications.</p><a target="_blank" rel="noopener" href="https://egazette.gov.in/">Open e-Gazette ↗</a></div><div class="source"><strong>Supreme Court of India</strong><p>Official court information, judgments and notices.</p><a target="_blank" rel="noopener" href="https://www.sci.gov.in/">Open Supreme Court ↗</a></div><div class="source"><strong>Legislative Department</strong><p>Legislative resources and official publications.</p><a target="_blank" rel="noopener" href="https://legislative.gov.in/">Open department ↗</a></div></div></section>
 <div class="footer">BharatLegal AI is an independent product and is not affiliated with any court or government authority. Verify legal propositions against current authoritative sources. © 2026 BharatLegal AI · MVP 0.2</div></div></main></div><script>
-const $=id=>document.getElementById(id);let lastDraft='';function show(view){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===view));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('crumb').textContent=({home:'Overview',assistant:'Bharat AI',research:'Legal research',documents:'Document intelligence',draft:'Legal drafting',sources:'Official sources',police:'FIR & Police'})[view];window.scrollTo({top:0,behavior:'smooth'})}document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));const initialView=new URLSearchParams(location.search).get('view');if(['home','assistant','research','documents','draft','sources','police'].includes(initialView))show(initialView);async function health(){try{let r=await fetch('/api/health');let d=await r.json();$('aiStatus').innerHTML=d.ai_connected?'<i class="dot" style="background:#169b71"></i>AI connected':'<i class="dot"></i>AI not configured';$('buildStatus').textContent=d.ai_connected?'Backend online · AI provider connected · Model: '+d.model:'Backend online · AI provider not configured · Add API key to activate assistant, analysis and drafting.'}catch(e){$('aiStatus').textContent='Backend unavailable';$('buildStatus').textContent='Start the local server using the instructions in README.md.'}}health();function loading(btn,on,label){btn.disabled=on;btn.innerHTML=on?'<i class="spinner"></i>Working…':label}async function post(url,data,form=false){let r=await fetch(url,{method:'POST',body:form?data:JSON.stringify(data),headers:form?{}:{'Content-Type':'application/json'}});let d=await r.json().catch(()=>({detail:'Unexpected server response'}));if(!r.ok)throw Error(d.detail||'Request failed');return d}function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;')}function renderMarkdown(src){let lines=String(src??'').replace(/\r/g,'').split('\n'),out=[],p=[],list='',rows=[];const inline=s=>s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/`([^`]+)`/g,'<code>$1</code>');const fp=()=>{if(p.length){out.push('<p>'+inline(p.join('<br>'))+'</p>');p=[]}};const fl=()=>{if(list){out.push('</'+list+'>');list=''}};const ft=()=>{if(rows.length){let rr=rows.filter(x=>!/^\s*\|?\s*:?-{3,}/.test(x));let cells=x=>x.trim().replace(/^\||\|$/g,'').split('|').map(y=>y.trim());if(rr.length)out.push('<table><tbody>'+rr.map((r,i)=>'<tr>'+cells(r).map(c=>i===0?'<th>'+inline(c)+'</th>':'<td>'+inline(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>');rows=[]}};for(let raw of lines){let s=esc(raw.trim());if(!s){fp();fl();ft();continue}if((s.match(/\\|/g)||[]).length>=2){fp();fl();rows.push(s);continue}else ft();let z=s.match(/^(#{1,3})\s+(.*)$/);if(z){fp();fl();out.push('<h'+z[1].length+'>'+inline(z[2])+'</h'+z[1].length+'>');continue}let a=s.match(/^[-*•]\s+(.*)$/),b=s.match(/^\d+[.)]\s+(.*)$/);if(a||b){fp();let t=a?'ul':'ol';if(list!==t){fl();list=t;out.push('<'+t+'>')}out.push('<li>'+inline(a?a[1]:b[1])+'</li>');continue}fl();p.push(s)}fp();fl();ft();return out.join('')}function result(el,text){el.innerHTML=renderMarkdown(text);el.classList.remove('hidden')}async function ask(q,practice,el,btn,label){if(!q.trim())return alert('Please enter your question.');loading(btn,true,label);try{let d=await post('/api/chat',{message:q,practice_area:practice,language:({en:'English',hi:'Hindi',mr:'Marathi'})[$('languageSelect').value]});result(el,d.answer)}catch(e){result(el,e.message)}finally{loading(btn,false,label)}}$('quickAsk').onclick=()=>{show('assistant');$('chatQ').value=$('quickQ').value;ask($('chatQ').value,'General',$('chatResult'),$('chatSend'),'Generate response →')};$('chatSend').onclick=()=>ask($('chatQ').value,$('practice').value,$('chatResult'),$('chatSend'),'Generate response →');const researchSearch=(domain)=>{let q=$('researchQ').value.trim();if(!q)return alert('Enter a search query.');window.open('https://www.google.com/search?q='+encodeURIComponent(q+' '+domain),'_blank','noopener')};$('researchGo').onclick=()=>researchSearch('(site:indiacode.nic.in OR site:sci.gov.in OR site:ecourts.gov.in OR site:judgments.ecourts.gov.in)');$('searchActs').onclick=()=>researchSearch('site:indiacode.nic.in');$('searchSC').onclick=()=>researchSearch('site:sci.gov.in');$('searchECourts').onclick=()=>researchSearch('site:judgments.ecourts.gov.in');$('analyzeBtn').onclick=async()=>{let f=$('docFile').files[0];if(!f)return alert('Choose a document first.');let fd=new FormData();fd.append('file',f);fd.append('question',$('docPrompt').value);fd.append('language',({en:'English',hi:'Hindi',mr:'Marathi'})[$('languageSelect').value]);let b=$('analyzeBtn');loading(b,true,'Analyse document →');try{let d=await post('/api/analyze',fd,true);result($('docResult'),'FILE: '+d.filename+'\nCharacters reviewed: '+d.characters_reviewed+'\n\n'+d.analysis)}catch(e){result($('docResult'),e.message)}finally{loading(b,false,'Analyse document →')}};$('draftBtn').onclick=async()=>{let b=$('draftBtn');if(!$('jurisdiction').value)return alert('Select the state / Union Territory before generating a draft.');if(!$('draftFacts').value.trim())return alert('Add facts and instructions.');loading(b,true,'Generate working draft →');try{let d=await post('/api/draft',{document_type:$('draftType').value,facts:$('draftFacts').value,jurisdiction:$('jurisdiction').value,language:({en:'English',hi:'Hindi',mr:'Marathi'})[$('languageSelect').value]});lastDraft=d.draft;result($('draftResult'),lastDraft);$('copyDraft').classList.remove('hidden');$('exportDraftWord').classList.remove('hidden');$('exportDraftPdf').classList.remove('hidden');$('addParticulars').classList.remove('hidden');$('draftDetails').classList.add('hidden')}catch(e){result($('draftResult'),e.message)}finally{loading(b,false,'Generate working draft →')}};$('copyDraft').onclick=async()=>{await navigator.clipboard.writeText(lastDraft);$('copyDraft').textContent='Copied ✓';setTimeout(()=>$('copyDraft').textContent='Copy draft',1500)};
+const $=id=>document.getElementById(id);let lastDraft='';function show(view){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===view));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('crumb').textContent=({home:'Overview',assistant:'Bharat AI',research:'Legal research',documents:'Document intelligence',draft:'Legal drafting',sources:'Official sources',police:'FIR & Police'})[view];window.scrollTo({top:0,behavior:'smooth'})}document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));const initialView=new URLSearchParams(location.search).get('view');if(['home','assistant','research','documents','draft','sources','police'].includes(initialView))show(initialView);async function health(){try{let r=await fetch('/api/health');let d=await r.json();$('aiStatus').innerHTML=d.ai_connected?'<i class="dot" style="background:#169b71"></i>AI connected':'<i class="dot"></i>AI not configured';$('buildStatus').textContent=d.ai_connected?'Backend online · AI provider connected · Model: '+d.model:'Backend online · AI provider not configured · Add API key to activate assistant, analysis and drafting.'}catch(e){$('aiStatus').textContent='Backend unavailable';$('buildStatus').textContent='Start the local server using the instructions in README.md.'}}health();function loading(btn,on,label){btn.disabled=on;btn.innerHTML=on?'<i class="spinner"></i>Working…':label}async function post(url,data,form=false){let r=await fetch(url,{method:'POST',body:form?data:JSON.stringify(data),headers:form?{}:{'Content-Type':'application/json'}});let d=await r.json().catch(()=>({detail:'Unexpected server response'}));if(!r.ok)throw Error(d.detail||'Request failed');return d}function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;')}function renderMarkdown(src){let lines=String(src??'').replace(/\r/g,'').split('\n'),out=[],p=[],list='',rows=[];const inline=s=>s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/`([^`]+)`/g,'<code>$1</code>');const fp=()=>{if(p.length){out.push('<p>'+inline(p.join('<br>'))+'</p>');p=[]}};const fl=()=>{if(list){out.push('</'+list+'>');list=''}};const ft=()=>{if(rows.length){let rr=rows.filter(x=>!/^\s*\|?\s*:?-{3,}/.test(x));let cells=x=>x.trim().replace(/^\||\|$/g,'').split('|').map(y=>y.trim());if(rr.length)out.push('<table><tbody>'+rr.map((r,i)=>'<tr>'+cells(r).map(c=>i===0?'<th>'+inline(c)+'</th>':'<td>'+inline(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>');rows=[]}};for(let raw of lines){let s=esc(raw.trim());if(!s){fp();fl();ft();continue}if((s.match(/\\|/g)||[]).length>=2){fp();fl();rows.push(s);continue}else ft();let z=s.match(/^(#{1,3})\s+(.*)$/);if(z){fp();fl();out.push('<h'+z[1].length+'>'+inline(z[2])+'</h'+z[1].length+'>');continue}let a=s.match(/^[-*•]\s+(.*)$/),b=s.match(/^\d+[.)]\s+(.*)$/);if(a||b){fp();let t=a?'ul':'ol';if(list!==t){fl();list=t;out.push('<'+t+'>')}out.push('<li>'+inline(a?a[1]:b[1])+'</li>');continue}fl();p.push(s)}fp();fl();ft();return out.join('')}function result(el,text){el.innerHTML=renderMarkdown(text);el.classList.remove('hidden')}async function ask(q,practice,el,btn,label){if(!q.trim())return alert('Please enter your question.');loading(btn,true,label);try{let d=await post('/api/chat',{message:q,practice_area:practice,language:({en:'English',hi:'Hindi',mr:'Marathi'})[$('languageSelect').value]});result(el,d.answer)}catch(e){result(el,e.message)}finally{loading(btn,false,label)}}$('quickAsk').onclick=()=>{show('assistant');$('chatQ').value=$('quickQ').value;ask($('chatQ').value,'General',$('chatResult'),$('chatSend'),'Generate response →')};$('chatSend').onclick=()=>ask($('chatQ').value,$('practice').value,$('chatResult'),$('chatSend'),'Generate response →');const researchSearch=(domain)=>{let q=$('researchQ').value.trim();if(!q)return alert('Enter a search query.');window.open('https://www.google.com/search?q='+encodeURIComponent(q+' '+domain),'_blank','noopener')};$('researchGo').onclick=()=>researchSearch('(site:indiacode.nic.in OR site:sci.gov.in OR site:ecourts.gov.in OR site:judgments.ecourts.gov.in)');$('searchActs').onclick=()=>researchSearch('site:indiacode.nic.in');$('searchSC').onclick=()=>researchSearch('site:sci.gov.in');$('searchECourts').onclick=()=>researchSearch('site:judgments.ecourts.gov.in');$('analyzeBtn').onclick=async()=>{let f=$('docFile').files[0];if(!f)return alert('Choose a document first.');let fd=new FormData();fd.append('file',f);fd.append('question',$('docPrompt').value);fd.append('language',({en:'English',hi:'Hindi',mr:'Marathi'})[$('languageSelect').value]);let b=$('analyzeBtn');loading(b,true,'Analyse document →');try{let d=await post('/api/analyze',fd,true);let o=d.ocr||{};let meta='FILE: '+d.filename+'\nCharacters reviewed: '+d.characters_reviewed+(d.source_page_count!==null&&d.source_page_count!==undefined?'\nPDF pages: '+d.source_page_count+'\nPDF pages extracted: '+(d.pages_extracted??d.source_page_count)+'\nPDF pages omitted: '+(d.pages_omitted||0):'')+'\nOCR attempted: '+(o.attempted?'Yes':'No')+'\nOCR pages processed: '+(o.pages_processed||0)+'\nOCR pages skipped: '+(o.pages_skipped||0)+(o.languages&&o.languages.length?'\nOCR languages: '+o.languages.join(', '):'')+'\n';if((d.pages_omitted||0)>0)meta+='\nWARNING: PDF page extraction was capped at 200 pages. '+d.pages_omitted+' page(s) were not included in this analysis. Review the original document.\n';if(d.extraction_truncated)meta+='\nWARNING: Extracted text exceeded the 60,000-character analysis limit. The analysis covers only the beginning of the document.\n';if((o.pages_skipped||0)>0)meta+='\nWARNING: Some scanned pages were not OCR-processed. Review the original document before relying on this analysis.\n';result($('docResult'),meta+'\n'+d.analysis)}catch(e){result($('docResult'),e.message)}finally{loading(b,false,'Analyse document →')}};$('draftBtn').onclick=async()=>{let b=$('draftBtn');if(!$('jurisdiction').value)return alert('Select the state / Union Territory before generating a draft.');if(!$('draftFacts').value.trim())return alert('Add facts and instructions.');loading(b,true,'Generate working draft →');try{let d=await post('/api/draft',{document_type:$('draftType').value,facts:$('draftFacts').value,jurisdiction:$('jurisdiction').value,language:({en:'English',hi:'Hindi',mr:'Marathi'})[$('languageSelect').value]});lastDraft=d.draft;result($('draftResult'),lastDraft);$('copyDraft').classList.remove('hidden');$('exportDraftWord').classList.remove('hidden');$('exportDraftPdf').classList.remove('hidden');$('addParticulars').classList.remove('hidden');$('draftDetails').classList.add('hidden')}catch(e){result($('draftResult'),e.message)}finally{loading(b,false,'Generate working draft →')}};$('copyDraft').onclick=async()=>{await navigator.clipboard.writeText(lastDraft);$('copyDraft').textContent='Copied ✓';setTimeout(()=>$('copyDraft').textContent='Copy draft',1500)};
 
 async function loadDraftRequirements(){
  const state=$('jurisdiction').value, type=$('draftType').value, panel=$('draftRequirementPanel');
@@ -298,11 +327,25 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    const params=new URLSearchParams();if(q)params.set('q',q);
    const response=await fetch('/api/police-fir/pune-city-station-references?'+params.toString());
    const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Pune City station references.');
-   puneCityReferenceOut.innerHTML='<strong>'+data.count+' of '+data.total_reference_entries+' historical references</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><small>Historical smart-city facility reference</small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+   puneCityReferenceOut.innerHTML='<strong>'+data.count+' references · '+data.historical_reference_count+' historical / '+data.media_reported_inaugurated_count+' reported inaugurated in 2024 / '+data.government_approved_pending_demarcation_count+' approved pending demarcation</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.record_type.replaceAll('_',' '))+'</small><small><a href="'+escapeHtml(x.source_url)+'" target="_blank" rel="noopener">View source</a></small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
   }catch(error){puneCityReferenceOut.textContent=error.message||'Could not load Pune City station references.';}
  }
  puneCityReferenceForm?.addEventListener('submit',e=>{e.preventDefault();loadPuneCityStationReferences(puneCityReferenceInput?.value.trim()||'');});
  loadPuneCityStationReferences();
+ const solapurCityReferenceForm=document.getElementById('solapurCityStationReferenceForm');
+ const solapurCityReferenceInput=document.getElementById('solapurCityStationReferenceQuery');
+ const solapurCityReferenceOut=document.getElementById('solapurCityStationReferenceResults');
+ async function loadSolapurCityStationReferences(q=''){
+  if(!solapurCityReferenceOut)return;
+  try{
+   const params=new URLSearchParams();if(q)params.set('q',q);
+   const response=await fetch('/api/police-fir/solapur-city-station-references?'+params.toString());
+   const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Solapur City references.');
+   solapurCityReferenceOut.innerHTML='<strong>'+data.count+' source-labelled references · '+data.municipal_contact_count+' municipal / '+data.nic_irad_reference_count+' NIC-iRAD</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><p>'+escapeHtml(x.record_type.replaceAll('_',' '))+'</p>'+(x.phone?'<p>☎ '+escapeHtml(x.phone)+'</p>':'')+'<small><a href="'+escapeHtml(x.source_url)+'" target="_blank" rel="noopener">View source</a></small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+  }catch(error){solapurCityReferenceOut.textContent=error.message||'Could not load Solapur City references.';}
+ }
+ solapurCityReferenceForm?.addEventListener('submit',e=>{e.preventDefault();loadSolapurCityStationReferences(solapurCityReferenceInput?.value.trim()||'');});
+ loadSolapurCityStationReferences();
  const nashikForm=document.getElementById('nashikPoliceStationForm');
  const nashikQuery=document.getElementById('nashikPoliceStationQuery');
  const nashikOrg=document.getElementById('nashikPoliceOrganisation');
@@ -428,7 +471,8 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    const response=await fetch('/api/police-fir/units?'+params.toString());
    const data=await response.json();if(!response.ok)throw new Error(data.detail?.message||data.detail||'Directory search failed.');
    if(!data.units?.length){unitOut.textContent='No matching published police units.';return;}
-   unitOut.innerHTML='<strong>'+data.count+' published unit(s)</strong><div class="stack" style="margin-top:10px">'+data.units.map(unit=>'<div class="source"><strong>'+escapeHtml(unit.unit)+'</strong><p>'+unit.published_websites.map(escapeHtml).join(' · ')+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small><p class="muted">Statewide context (Home Department): '+escapeHtml(String(data.organisational_context?.reported_total_units??104))+' organisational units; '+escapeHtml(String(data.organisational_context?.reported_police_stations??1165))+' police stations. These are not the number of entries shown above.</p>';
+   unitOut.innerHTML='<strong>'+data.count+' published unit(s)</strong><div class="stack" style="margin-top:10px">'+data.units.map(unit=>'<div class="source"><strong>'+escapeHtml(unit.unit)+'</strong><p>'+websiteLinksForUnit(unit)+'</p></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small><p class="muted">Statewide context (Home Department): '+escapeHtml(String(data.organisational_context?.reported_total_units??104))+' organisational units; '+escapeHtml(String(data.organisational_context?.reported_police_stations??1165))+' police stations. These are not the number of entries shown above.</p><p class="muted">Website links open the published police-unit portals in a new tab. Verify the current official domain before submitting sensitive information.</p>';
+   function websiteLinksForUnit(unit){return (unit.published_websites||[]).map(raw=>{let host=String(raw||'').trim().replace('https://','').replace('http://','').replace('www.www.','www.');return '<a href="https://'+escapeHtml(host)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(raw)+'</a>';}).join(' · ');}
   }catch(error){unitOut.textContent=error.message||'Could not load police directory.';}
  }
  unitForm?.addEventListener('submit',e=>{e.preventDefault();loadPoliceUnits(unitInput?.value||'');});
@@ -491,9 +535,100 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   catch(err){out.textContent=err.message||'Delete failed.'}
  });
  function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
- document.getElementById('firSearchForm')?.addEventListener('submit',e=>{
-  e.preventDefault();const result=document.getElementById('firSearchResult');
-  result.textContent='No authorised live FIR index is connected yet. Search fields are captured in this workspace, but BharatLegal will not fabricate results or bypass the police portal. The in-app document analysis tool is available below.';
+ const unifiedPoliceForm=document.getElementById('maharashtraUnifiedPoliceForm');
+ unifiedPoliceForm?.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const out=document.getElementById('maharashtraUnifiedPoliceResults');
+  const q=document.getElementById('maharashtraUnifiedPoliceQuery')?.value.trim()||'';
+  const district=document.getElementById('maharashtraUnifiedPoliceDistrict')?.value.trim()||'';
+  out.textContent='Searching published records across Maharashtra…';
+  try{
+   const params=new URLSearchParams();if(q)params.set('q',q);if(district)params.set('district',district);
+   const r=await fetch('/api/police-fir/maharashtra-directory?'+params.toString());
+   const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Directory search failed.');
+   const records=d.records||[];
+   const cards=records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name||x.station||'Unnamed entry')+'</strong><p>'+escapeHtml(x.district||x.dataset||'')+' · '+escapeHtml(x.record_type||'directory entry')+'</p>'+(x.phone?'<p>☎ '+escapeHtml(x.phone)+'</p>':'')+(x.email?'<p>✉ '+escapeHtml(x.email)+'</p>':'')+'<small>'+escapeHtml(x.verification_status||x.completeness||'Source snapshot')+'</small></div>').join('');
+   const notices=(d.dataset_notices||[]).map(x=>'<li><strong>'+escapeHtml(x.dataset)+'</strong>: '+escapeHtml(x.notice)+'</li>').join('');
+   const sources=(d.source_urls||[]).map(url=>'<li><a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(url)+'</a></li>').join('');
+   out.innerHTML='<strong>'+escapeHtml(d.count)+' matching record(s) · '+escapeHtml(d.datasets_searched)+' datasets searched</strong>'+(records.length?'<div class="stack" style="margin-top:10px">'+cards+'</div>':'<p>No matching entries in the available snapshots.</p>')+'<small>'+escapeHtml(d.notice||'')+'</small>'+(notices?'<details style="margin-top:10px"><summary>Dataset coverage notes ('+(d.dataset_notices||[]).length+')</summary><ul>'+notices+'</ul></details>':'')+(sources?'<details style="margin-top:10px"><summary>Official source references ('+(d.source_urls||[]).length+')</summary><ul>'+sources+'</ul></details>':'');
+  }catch(err){out.textContent=err.message||'Could not search the Maharashtra directory.'}
+ });
+ const unifiedPoliceOut=document.getElementById('maharashtraUnifiedPoliceResults');
+ if(unifiedPoliceOut)unifiedPoliceForm?.requestSubmit();
+ async function loadFirProviderLocations(){
+  try{
+   const response=await fetch('/api/police-fir/provider/catalog');
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.detail||'FIR location catalogue unavailable.');
+   const state=(payload.data?.states||[]).find(x=>x.stateCode==='MH');
+   if(!state)return;
+   const districts=state.districts||[];
+   document.getElementById('firDistrictOptions').innerHTML=districts.map(d=>'<option value="'+escapeHtml(d.districtName)+'"></option>').join('');
+   const stationOptions=document.getElementById('firStationOptions');
+   const updateStations=()=>{
+    const selected=districts.find(d=>String(d.districtName).toLowerCase()===document.getElementById('firDistrict').value.trim().toLowerCase());
+    stationOptions.innerHTML=(selected?.stations||[]).map(s=>'<option value="'+escapeHtml(s.stationName)+'"></option>').join('');
+   };
+   document.getElementById('firDistrict').addEventListener('input',updateStations);
+   updateStations();
+  }catch(err){console.warn('FIR provider catalogue:',err.message)}
+ }
+ loadFirProviderLocations();
+ document.getElementById('firLoadCatalog')?.addEventListener('click',async e=>{
+  const btn=e.currentTarget;loading(btn,true,'Load Maharashtra station list');
+  const out=document.getElementById('firSearchResult');
+  try{
+   const response=await fetch('/api/police-fir/provider/catalog');
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.detail||'Could not load the FIR station catalogue.');
+   const states=payload.data?.states||[];
+   const mh=states.find(x=>String(x.stateCode).toUpperCase()==='MH');
+   if(!mh)throw new Error('Maharashtra is not listed in the partner FIR catalogue.');
+   const districts=mh.districts||[];
+   const districtList=document.getElementById('firDistrictOptions');
+   const stationList=document.getElementById('firStationOptions');
+   districtList.innerHTML='';stationList.innerHTML='';
+   districts.forEach(d=>{
+    const option=document.createElement('option');option.value=d.districtName;districtList.appendChild(option);
+    (d.stations||[]).forEach(s=>{
+     const stationOption=document.createElement('option');stationOption.value=s.stationName;stationOption.label=d.districtName+' · '+(s.firCount??0)+' FIR copies';stationList.appendChild(stationOption);
+    });
+   });
+   out.textContent='Loaded '+districts.length+' districts and '+districts.reduce((n,d)=>n+(d.stations||[]).length,0)+' police-station entries from the partner catalogue. Select a district and station, then check FIR availability. Cache: '+(payload.cache||'unknown')+'.';
+  }catch(err){out.textContent=err.message||'Could not load station catalogue.'}
+  finally{loading(btn,false,'Load Maharashtra station list')}
+ });
+ document.getElementById('firSearchForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();const out=document.getElementById('firSearchResult');
+  const firNumber=document.getElementById('firNumber').value.trim();
+  const year=document.getElementById('firYear').value.trim();
+  const station=document.getElementById('firStation').value.trim();
+  const district=document.getElementById('firDistrict').value.trim();
+  const state=document.getElementById('firState').value==='Maharashtra'?'MH':document.getElementById('firState').value.trim();
+  if(!firNumber||!station||!district){out.textContent='Enter FIR number, police station and district. The provider needs a district to disambiguate station names.';return}
+  out.textContent='Checking partner availability…';
+  const params=new URLSearchParams({state,fir_number:firNumber,station,district});
+  if(year)params.set('year',year);
+  try{
+   const response=await fetch('/api/police-fir/provider/lookup?'+params.toString());
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.detail||'FIR availability lookup failed.');
+   const data=payload.result?.data||{};
+   const fir=data.fir||{};
+   const status=String(payload.status||'UNKNOWN').toUpperCase();
+   const statusText={
+    AVAILABLE:'A copy is currently indexed by the provider. A separate paid download action is not enabled.',
+    FETCHABLE:'The provider reports that it may be able to retrieve this FIR from the police portal when requested. No retrieval was started.',
+    FETCHING:'The provider reports that retrieval is in progress. No PDF was downloaded.',
+    NOT_DOWNLOADED:'The provider does not currently hold a PDF copy.',
+    WITHHELD:'The provider reports that the FIR copy is withheld or unavailable.',
+    NOT_FOUND:'The provider did not find a matching FIR.'
+   }[status]||'The provider returned an unrecognised status. Treat this result as unverified and contact the source provider.';
+   out.innerHTML='<strong>Availability: '+escapeHtml(status)+'</strong><p>'+escapeHtml(statusText)+'</p>'+
+    (fir.firDisplay?'<p>FIR: '+escapeHtml(fir.firDisplay)+' · '+escapeHtml(fir.stationName||station)+' · '+escapeHtml(fir.districtName||district)+'</p>':'')+
+    (fir.registrationDate?'<p>Registration date: '+escapeHtml(fir.registrationDate)+'</p>':'')+
+    '<p>'+escapeHtml(payload.notice||'')+'</p><small>Source: eCourtsIndia, an independent non-government provider. Availability metadata is not a police-certified copy or proof of guilt. No PDF was purchased or downloaded.</small>';
+  }catch(err){out.textContent=err.message||'Could not check FIR availability.'}
  });
 })();
 </script></body></html>

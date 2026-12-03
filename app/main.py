@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from pathlib import Path
 import os, io, json, base64, tempfile, threading, urllib.request, urllib.error
 from app.maharashtra_sources import load_catalogue, check_source
+from app.maharashtra_police_coverage import maharashtra_police_coverage
 from app.newsroom import router as newsroom_router
 from app.bhashini import router as bhashini_router
 from app.matter_sharing import router as matter_sharing_router, ensure_schema as _matter_share_schema, access as _matter_access
@@ -15,6 +16,7 @@ from app.thane_police_stations import search_thane_police_stations
 from app.pune_rural_stations import search_pune_rural_stations
 from app.pune_city_police_contacts import pune_city_police_contacts
 from app.pune_city_smartcity_station_references import search_pune_city_smartcity_station_references
+from app.solapur_city_station_references import search_solapur_city_station_references
 from app.nashik_police_stations import search_nashik_police_stations
 from app.dhule_jalgaon_police_stations import search_dhule_jalgaon_police_stations
 from app.ahilyanagar_police_stations import search_ahilyanagar_police_stations
@@ -35,7 +37,25 @@ from app.nandurbar_police_stations import search_nandurbar_police_stations
 from app.gondia_police_stations import search_gondia_police_stations
 from app.chandrapur_police_stations import search_chandrapur_police_stations
 from app.wardha_police_stations import search_wardha_police_stations
+from app.nagpur_rural_police_stations import search_nagpur_rural_police_stations
+from app.nagpur_city_police_stations import search_nagpur_city_police_stations
 from app.bhandara_police_stations import search_bhandara_police_stations
+from app.gadchiroli_police_directory import search_gadchiroli_police_directory
+from app.ratnagiri_police_stations import search_ratnagiri_police_stations
+from app.raigad_police_stations import search_raigad_police_stations
+from app.sindhudurg_police_stations import search_sindhudurg_police_stations
+from app.palghar_police_stations import search_palghar_police_stations
+from app.mumbai_suburban_police_stations import search_mumbai_suburban_police_stations
+from app.sangli_police_stations import search_sangli_police_stations
+from app.kolhapur_range_summary import get_kolhapur_range_summary
+from app.kolhapur_police_stations import search_kolhapur_police_stations
+from app.satara_police_stations import search_satara_police_stations
+from app.solapur_rural_cctns_status import get_solapur_rural_cctns_status
+from app.solapur_rural_police_stations import search_solapur_rural_police_stations
+from app.chhatrapati_sambhajinagar_police_units import get_chhatrapati_sambhajinagar_police_units
+from app.chhatrapati_sambhajinagar_city_stations import search_chhatrapati_sambhajinagar_city_stations
+from app.mumbai_city_police_stations import search_mumbai_city_police_stations
+from app.chhatrapati_sambhajinagar_rural_stations import search_chhatrapati_sambhajinagar_rural_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -51,6 +71,38 @@ from pydantic import BaseModel, Field
 _ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqlite3")))
 
 _PERSISTENT_DATA_DIR = Path("/app/data")
+
+
+@app.get("/api/police-fir/chhatrapati-sambhajinagar-rural-stations")
+def chhatrapati_sambhajinagar_rural_stations(q: str = ""):
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_chhatrapati_sambhajinagar_rural_stations(q)
+
+
+@app.get("/api/police-fir/chhatrapati-sambhajinagar-units")
+def chhatrapati_sambhajinagar_police_units():
+    return get_chhatrapati_sambhajinagar_police_units()
+
+
+@app.get("/api/police-fir/solapur-rural-stations")
+def solapur_rural_police_stations(q: str = ""):
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_solapur_rural_police_stations(q)
+
+
+@app.get("/api/police-fir/solapur-rural-cctns-status")
+def solapur_rural_cctns_status():
+    return get_solapur_rural_cctns_status()
+
+
+@app.get("/api/police-fir/kolhapur-range-summary")
+def kolhapur_range_summary(district: str = ""):
+    """Official district station counts and SP office contacts for Kolhapur Range."""
+    if len(district) > 100:
+        raise HTTPException(422, "District filter is too long.")
+    return get_kolhapur_range_summary(district)
 
 
 @app.get("/api/police-fir/maharashtra-directory")
@@ -83,6 +135,21 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Gondia", lambda: search_gondia_police_stations(query)),
         ("Chandrapur", lambda: search_chandrapur_police_stations(query)),
         ("Wardha", lambda: search_wardha_police_stations(query)),
+        ("Nagpur Rural", lambda: search_nagpur_rural_police_stations(query)),
+        ("Nagpur City", lambda: search_nagpur_city_police_stations(query)),
+        ("Gadchiroli", lambda: search_gadchiroli_police_directory(query)),
+        ("Ratnagiri", lambda: search_ratnagiri_police_stations(query)),
+        ("Raigad", lambda: search_raigad_police_stations(query)),
+        ("Sindhudurg", lambda: search_sindhudurg_police_stations(query)),
+        ("Palghar", lambda: search_palghar_police_stations(query)),
+        ("Mumbai Suburban", lambda: search_mumbai_suburban_police_stations(query)),
+        ("Sangli", lambda: search_sangli_police_stations(query)),
+        ("Kolhapur", lambda: search_kolhapur_police_stations(query)),
+        ("Satara", lambda: search_satara_police_stations(query)),
+        ("Chhatrapati Sambhajinagar City", lambda: search_chhatrapati_sambhajinagar_city_stations(query)),
+        ("Mumbai City", lambda: search_mumbai_city_police_stations(query)),
+        ("Chhatrapati Sambhajinagar Rural", lambda: search_chhatrapati_sambhajinagar_rural_stations(query)),
+        ("Solapur Rural", lambda: search_solapur_rural_police_stations(query)),
     ]
     records = []
     source_urls = set()
@@ -126,6 +193,12 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
     }
 
 
+@app.get("/api/police-fir/maharashtra-coverage")
+def police_fir_maharashtra_coverage():
+    """Return transparent 36-district police directory coverage and known gaps."""
+    return maharashtra_police_coverage()
+
+
 @app.get("/api/police-fir/sources")
 def police_fir_sources():
     """List official public police portals; no FIR records are scraped or ingested."""
@@ -159,6 +232,14 @@ def police_fir_pune_rural_stations(q: str = ""):
 def police_fir_pune_city_contacts():
     """Return public help contacts published by Pune City Police."""
     return pune_city_police_contacts()
+
+
+@app.get("/api/police-fir/solapur-city-station-references")
+def police_fir_solapur_city_station_references(q: str = ""):
+    """Search source-labelled Solapur City police station references."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_solapur_city_station_references(q)
 
 
 @app.get("/api/police-fir/pune-city-station-references")
@@ -215,6 +296,22 @@ def police_fir_bhandara_stations(q: str = ""):
     if len(q) > 100:
         raise HTTPException(422, "Search query is too long.")
     return search_bhandara_police_stations(q)
+
+
+@app.get("/api/police-fir/nagpur-city-stations")
+def police_fir_nagpur_city_stations(q: str = ""):
+    """Search Nagpur City Police public station directory."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_nagpur_city_police_stations(q)
+
+
+@app.get("/api/police-fir/nagpur-rural-stations")
+def police_fir_nagpur_rural_stations(q: str = ""):
+    """Search Nagpur Rural Police organisational station directory."""
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_nagpur_rural_police_stations(q)
 
 
 @app.get("/api/police-fir/wardha-stations")
@@ -2097,6 +2194,8 @@ def _ecourtsindia_data_get(path: str, query: dict | None = None, method: str = "
         "/api/partner/v2/facets/search",
         "/api/partner/causelist/",
         "/api/partner/acts/",
+        "/api/partner/fir/lookup",
+        "/api/partner/fir/catalog",
         "/api/partner/enums",
     )
     if not path.startswith(allowed):
@@ -2263,6 +2362,70 @@ def court_case_search(
     if state:
         params["stateCodes"] = state[:12]
     return _ecourtsindia_data_get("/api/partner/search", params)
+
+
+@app.get("/api/police-fir/provider/catalog")
+def police_fir_provider_catalog(request: Request):
+    """Return the partner FIR location catalogue, cached for one hour."""
+    import time
+    cached = getattr(request.app.state, "fir_catalog_cache", None)
+    now = time.monotonic()
+    if cached and now - cached["cached_at"] < 3600:
+        return {**cached["payload"], "cache": "hit"}
+    payload = _ecourtsindia_data_get("/api/partner/fir/catalog")
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
+        raise HTTPException(502, "FIR provider returned an unexpected catalogue response.")
+    request.app.state.fir_catalog_cache = {"cached_at": now, "payload": payload}
+    return {**payload, "cache": "miss"}
+
+
+@app.get("/api/police-fir/provider/lookup")
+def police_fir_provider_lookup(
+    state: str = "MH",
+    fir_number: str = "",
+    year: int = 0,
+    station: str = "",
+    station_code: str = "",
+    district: str = "",
+):
+    """Free FIR availability lookup through the configured third-party partner API."""
+    import re
+    state = state.strip().upper()
+    fir_number = fir_number.strip()
+    station = station.strip()
+    station_code = station_code.strip()
+    district = district.strip()
+    if not re.fullmatch(r"[A-Z]{2,3}", state):
+        raise HTTPException(422, "Enter a valid state code, such as MH.")
+    if not fir_number or len(fir_number) > 40 or not re.fullmatch(r"[A-Za-z0-9()/ .-]+", fir_number):
+        raise HTTPException(422, "Enter a valid FIR number.")
+    if year and not 1900 <= year <= 2100:
+        raise HTTPException(422, "Enter a valid four-digit FIR year.")
+    # The partner requires year unless the printed FIR number itself carries a four-digit year.
+    if not year and not re.search(r"(?:19|20|21)\d{2}", fir_number):
+        raise HTTPException(422, "FIR year is required unless the printed FIR number includes its four-digit year.")
+    if bool(station) == bool(station_code):
+        raise HTTPException(422, "Provide exactly one police station name or station code.")
+    if station and (len(station) > 120 or not district or len(district) > 80):
+        raise HTTPException(422, "Station-name lookup requires a district; keep both within the allowed length.")
+    if station_code and not re.fullmatch(r"[A-Za-z0-9_-]{2,32}", station_code):
+        raise HTTPException(422, "Invalid police station code.")
+    params = {"state": state, "firNumber": fir_number, "year": year or None,
+              "station": station or None, "stationCode": station_code or None,
+              "district": district or None}
+    result = _ecourtsindia_data_get("/api/partner/fir/lookup", params)
+    if not isinstance(result, dict) or not isinstance(result.get("data"), dict):
+        raise HTTPException(502, "FIR lookup provider returned an unexpected response shape.")
+    status = str(result["data"].get("status", "")).upper()
+    if not status:
+        raise HTTPException(502, "FIR lookup provider response did not include an availability status.")
+    return {
+        "provider": "eCourtsIndia (independent, non-government data provider)",
+        "lookup_cost": "free",
+        "status": status,
+        "result": result,
+        "notice": "Availability is reported by an independent non-government provider. It is not a police-certified copy, a complete FIR search, or a finding of guilt."
+    }
 
 
 @app.get("/api/courts/advanced-search")
@@ -2536,22 +2699,57 @@ def chat(body: ChatRequest, request: Request):
 @app.post("/api/analyze")
 async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English")):
     _require_privacy_consent(request, "ai_processing")
+    question = (question or "").strip()
+    if len(question) > 2000:
+        raise HTTPException(413, "The document-analysis question must be 2,000 characters or fewer.")
+    if language not in {"English", "Hindi", "Marathi"}:
+        raise HTTPException(400, "Choose English, Hindi or Marathi.")
+    if not question:
+        question = "Summarise this document, identify issues, obligations, dates, risks and missing information."
     name = (file.filename or "document").lower()
-    data = await file.read()
-    if len(data) > 12 * 1024 * 1024:
+    max_upload_bytes = 12 * 1024 * 1024
+    data = await file.read(max_upload_bytes + 1)
+    if len(data) > max_upload_bytes:
         raise HTTPException(413, "Maximum upload size is 12 MB.")
     text = ""
+    page_count = None
+    ocr_metadata = {"attempted": False, "pages_processed": 0, "pages_skipped": 0, "languages": []}
     try:
         if name.endswith(".txt") or name.endswith(".md"):
             text = data.decode("utf-8", errors="replace")
         elif name.endswith(".pdf"):
             from pypdf import PdfReader
+            from app.document_ocr import ocr_pdf_pages
             reader = PdfReader(io.BytesIO(data))
-            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            page_count = len(reader.pages)
+            # Bound parser work for PDFs with extreme page counts, even when the
+            # upload itself is below the byte limit. Report omitted pages explicitly.
+            max_pdf_pages = 200
+            pages_to_extract = min(page_count, max_pdf_pages)
+            extracted_pages = []
+            missing_page_indexes = []
+            for index in range(pages_to_extract):
+                page = reader.pages[index]
+                page_text = (page.extract_text() or "").strip()
+                if page_text:
+                    extracted_pages.append(f"[PDF page {index + 1}]\n{page_text}")
+                else:
+                    missing_page_indexes.append(index)
+                    extracted_pages.append(f"[PDF page {index + 1}]\n[No selectable text on this page]")
+            ocr_metadata = {"attempted": False, "pages_processed": 0, "pages_skipped": 0, "languages": []}
+            if missing_page_indexes:
+                ocr_result = ocr_pdf_pages(data, missing_page_indexes, languages="eng+hin+mar")
+                ocr_metadata = ocr_result["metadata"]
+                for page_index, page_text in ocr_result["pages"].items():
+                    extracted_pages[page_index] = f"[PDF page {page_index + 1} - OCR]\n{page_text or '[OCR found no readable text]'}"
+            text = "\n".join(extracted_pages)
         elif name.endswith(".docx"):
             from docx import Document
             doc = Document(io.BytesIO(data))
-            text = "\n".join(p.text for p in doc.paragraphs)
+            text = "\n".join(
+                f"[DOCX paragraph {index + 1}] {paragraph.text}"
+                for index, paragraph in enumerate(doc.paragraphs) if paragraph.text.strip()
+            )
         else:
             raise HTTPException(415, "Supported formats: PDF, DOCX, TXT and MD.")
     except HTTPException:
@@ -2559,10 +2757,26 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
     except Exception as exc:
         raise HTTPException(422, f"Could not read document: {str(exc)[:180]}")
     if not text.strip():
-        raise HTTPException(422, "No readable text found. Scanned PDFs require OCR, which is not included in this MVP.")
+        raise HTTPException(422, "No readable text could be extracted. For scanned PDFs, check OCR runtime support and installed language packs.")
+    original_characters = len(text)
+    was_truncated = original_characters > 60000
     text = text[:60000]
-    prompt = f"User's requested analysis: {question}\n\nDOCUMENT TEXT (may be incomplete):\n{text}\n\nProvide a structured analysis. Quote short snippets only when useful. Separate facts stated in the document from your interpretation. Identify missing clauses/facts and do not invent legal authorities."
-    return {"filename": file.filename, "characters_reviewed": len(text), "analysis": ask_model(prompt, language)}
+    prompt = f"""User's requested analysis: {question}
+
+DOCUMENT TEXT (may be incomplete; page/paragraph labels are extraction locations, not legal citations):
+{text}
+
+Return a structured document review with these sections:\n1. Document identity: document type, document date, issuing authority or author, court/tribunal, case number and jurisdiction.\n2. Parties and roles: each named party, stated role, and source page/paragraph.\n3. Important dates and deadlines: date, what it relates to, any stated trigger or deadline, and source page/paragraph. Do not calculate a deadline unless the triggering date and applicable period are both explicit; otherwise mark it 'Not stated / needs verification'.\n4. Obligations, rights and requested relief: responsible party, action or right, amount/currency if stated, due date or condition, and source page/paragraph.\n5. Legal references: reproduce statutory sections, rules, case citations and contract clauses exactly as written, with source page/paragraph. Do not claim a cited provision is current, applicable or correctly interpreted unless independently verified.\n6. Evidence and disputed assertions: distinguish document statements, allegations, admissions, denials and supporting references.\n7. Missing, inconsistent or unreadable information: identify the gap and its source location where possible.\n8. Review notes: concise risks and practical questions for a qualified lawyer to verify.\n\nFor every extracted item, include a source page or paragraph label. If no source location is available, say so. Use 'Not stated' for absent fields; never fill gaps by inference. Separate verbatim document facts from allegations and your interpretation. Flag OCR uncertainty and truncated input. Quote only short snippets when useful. Never infer guilt, invent legal provisions or authorities, or present an allegation as an established fact. This is an extraction aid, not a legal opinion."""
+    return {
+        "filename": file.filename,
+        "characters_reviewed": len(text),
+        "source_page_count": page_count,
+        "pages_extracted": min(page_count, 200) if page_count is not None else None,
+        "pages_omitted": max(0, page_count - 200) if page_count is not None else 0,
+        "ocr": ocr_metadata,
+        "extraction_truncated": was_truncated,
+        "analysis": ask_model(prompt, language),
+    }
 
 @app.post("/api/draft")
 def draft(body: DraftRequest, request: Request):
