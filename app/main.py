@@ -160,7 +160,8 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         result = search_fn()
         for url in result.get("source_urls", []):
             source_urls.add(url)
-        for key in ("source_url", "source", "org_source_url", "phone_source_url"):
+        for key in ("source_url", "source", "org_source_url", "phone_source_url",
+                    "additional_source_url", "approved_source_url", "jurisdiction_update_source_url"):
             value = result.get(key)
             if isinstance(value, str) and value.startswith("https://"):
                 source_urls.add(value)
