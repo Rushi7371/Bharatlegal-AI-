@@ -77,7 +77,7 @@ class DocumentOCRTests(unittest.TestCase):
                 {
                     "fitz": types.SimpleNamespace(),
                     "pytesseract": fake_pytesseract,
-                    "PIL": types.ModuleType("PIL"),
+                    "PIL": types.SimpleNamespace(Image=types.SimpleNamespace()),
                 },
             ),
         ):
