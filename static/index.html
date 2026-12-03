@@ -326,7 +326,7 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    const params=new URLSearchParams();if(q)params.set('q',q);
    const response=await fetch('/api/police-fir/pune-city-station-references?'+params.toString());
    const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Pune City station references.');
-   puneCityReferenceOut.innerHTML='<strong>'+data.count+' references · '+data.historical_reference_count+' historical / '+data.media_reported_inaugurated_count+' reported inaugurated in 2024</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><small>Historical smart-city facility reference</small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+   puneCityReferenceOut.innerHTML='<strong>'+data.count+' references · '+data.historical_reference_count+' historical / '+data.media_reported_inaugurated_count+' reported inaugurated in 2024 / '+data.government_approved_pending_demarcation_count+' approved pending demarcation</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.record_type.replaceAll('_',' '))+'</small><small><a href="'+escapeHtml(x.source_url)+'" target="_blank" rel="noopener">View source</a></small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
   }catch(error){puneCityReferenceOut.textContent=error.message||'Could not load Pune City station references.';}
  }
  puneCityReferenceForm?.addEventListener('submit',e=>{e.preventDefault();loadPuneCityStationReferences(puneCityReferenceInput?.value.trim()||'');});
