@@ -172,6 +172,22 @@ class DocumentAnalysisTests(unittest.TestCase):
         self.assertEqual(upload.file.tell(), 0)
         model.assert_not_called()
 
+    def test_analysis_question_and_language_are_validated_before_file_read(self):
+        cases = [
+            ({"question": "x" * 2001}, 413),
+            ({"language": "Klingon"}, 400),
+        ]
+        for kwargs, expected_status in cases:
+            upload = UploadFile(filename="notice.txt", file=io.BytesIO(b"private text"))
+            with self.subTest(kwargs=kwargs), patch(
+                "app.main._require_privacy_consent", return_value={"id": "test"}
+            ), patch("app.main.ask_model") as model:
+                with self.assertRaises(HTTPException) as caught:
+                    asyncio.run(analyze(FakeRequest(), upload, **kwargs))
+            self.assertEqual(caught.exception.status_code, expected_status)
+            self.assertEqual(upload.file.tell(), 0)
+            model.assert_not_called()
+
     def test_oversized_document_is_rejected_before_ai_analysis(self):
         upload = UploadFile(filename="large.txt", file=io.BytesIO(b"x" * (12 * 1024 * 1024 + 1)))
         with patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
