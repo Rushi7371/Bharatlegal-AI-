@@ -40,6 +40,7 @@ from app.nagpur_city_police_stations import search_nagpur_city_police_stations
 from app.bhandara_police_stations import search_bhandara_police_stations
 from app.gadchiroli_police_directory import search_gadchiroli_police_directory
 from app.ratnagiri_police_stations import search_ratnagiri_police_stations
+from app.raigad_police_stations import search_raigad_police_stations
 from app.sindhudurg_police_stations import search_sindhudurg_police_stations
 from app.palghar_police_stations import search_palghar_police_stations
 from app.mumbai_suburban_police_stations import search_mumbai_suburban_police_stations
@@ -136,6 +137,7 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Nagpur City", lambda: search_nagpur_city_police_stations(query)),
         ("Gadchiroli", lambda: search_gadchiroli_police_directory(query)),
         ("Ratnagiri", lambda: search_ratnagiri_police_stations(query)),
+        ("Raigad", lambda: search_raigad_police_stations(query)),
         ("Sindhudurg", lambda: search_sindhudurg_police_stations(query)),
         ("Palghar", lambda: search_palghar_police_stations(query)),
         ("Mumbai Suburban", lambda: search_mumbai_suburban_police_stations(query)),
