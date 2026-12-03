@@ -59,6 +59,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_chhatrapati_sambhajinagar_rural_stations.py" -v
       - name: Test Solapur City station references
         run: python -m unittest discover -s tests -p "test_solapur_city_station_references.py" -v
+      - name: Test Pune and Solapur City unified search
+        run: python -m unittest discover -s tests -p "test_maharashtra_city_unified_search.py" -v
       - name: Test Maharashtra district coverage register
         run: python -m unittest discover -s tests -p "test_maharashtra_police_coverage.py" -v
       - name: Test unified Maharashtra directory
