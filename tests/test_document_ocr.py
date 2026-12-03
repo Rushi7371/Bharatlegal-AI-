@@ -64,7 +64,8 @@ class DocumentOCRTests(unittest.TestCase):
             result = ocr_pdf_pages(b"pdf", [0], languages="eng+hin+mar")
         self.assertEqual(result["pages"], {0: "Recognised legal text"})
         self.assertEqual(result["metadata"]["pages_processed"], 1)
-        self.assertEqual(result["metadata"]["languages"], ["eng", "hin", "mar"])\n        self.assertEqual(result["metadata"]["pages_skipped"], 0)
+        self.assertEqual(result["metadata"]["languages"], ["eng", "hin", "mar"])
+        self.assertEqual(result["metadata"]["pages_skipped"], 0)
 
     def test_missing_language_pack_fails_closed(self):
         fake_pytesseract = types.SimpleNamespace(get_languages=lambda **_kwargs: ["eng"])
