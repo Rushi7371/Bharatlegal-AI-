@@ -51,6 +51,7 @@ from app.solapur_rural_cctns_status import get_solapur_rural_cctns_status
 from app.chhatrapati_sambhajinagar_police_units import get_chhatrapati_sambhajinagar_police_units
 from app.chhatrapati_sambhajinagar_city_stations import search_chhatrapati_sambhajinagar_city_stations
 from app.mumbai_city_police_stations import search_mumbai_city_police_stations
+from app.chhatrapati_sambhajinagar_rural_stations import search_chhatrapati_sambhajinagar_rural_stations
 
 BASE = Path(__file__).resolve().parent.parent
 _TRANSLATION_MODELS = {}
@@ -128,6 +129,7 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Satara", lambda: search_satara_police_stations(query)),
         ("Chhatrapati Sambhajinagar City", lambda: search_chhatrapati_sambhajinagar_city_stations(query)),
         ("Mumbai City", lambda: search_mumbai_city_police_stations(query)),
+        ("Chhatrapati Sambhajinagar Rural", lambda: search_chhatrapati_sambhajinagar_rural_stations(query)),
     ]
     records = []
     source_urls = set()
