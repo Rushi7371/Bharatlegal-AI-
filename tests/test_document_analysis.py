@@ -25,6 +25,10 @@ class DocumentAnalysisTests(unittest.TestCase):
         self.assertEqual(result["filename"], "notice.txt")
         self.assertEqual(result["ocr"]["attempted"], False)
         self.assertIn("Notice dated 1 December 2026", model.call_args.args[0])
+        self.assertIn("Parties and roles", model.call_args.args[0])
+        self.assertIn("Obligations, rights and requested relief", model.call_args.args[0])
+        self.assertIn("Legal references", model.call_args.args[0])
+        self.assertIn("Not stated", model.call_args.args[0])
 
     def test_text_pdf_is_extracted_without_invoking_ocr(self):
         class Page:
