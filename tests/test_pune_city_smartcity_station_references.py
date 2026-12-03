@@ -8,7 +8,8 @@ class PuneCitySmartCityStationReferenceTests(unittest.TestCase):
         result = search_pune_city_smartcity_station_references()
         self.assertEqual(result["historical_reference_count"], 24)
         self.assertEqual(result["media_reported_inaugurated_count"], 7)
-        self.assertEqual(result["government_approved_pending_demarcation_count"], 0)\n        self.assertEqual(result["government_approved_jurisdiction_updated_count"], 5)
+        self.assertEqual(result["government_approved_pending_demarcation_count"], 0)
+        self.assertEqual(result["government_approved_jurisdiction_updated_count"], 5)
         self.assertEqual(result["total_reference_entries"], 36)
         self.assertEqual(result["count"], 36)
         self.assertFalse(result["is_complete_directory"])
@@ -30,8 +31,8 @@ class PuneCitySmartCityStationReferenceTests(unittest.TestCase):
 
     def test_government_approved_stations_are_not_misrepresented_as_operational(self):
         result = search_pune_city_smartcity_station_references("lohegaon")
-        self.assertEqual(result["stations"][0]["record_type"], "government_approved_pending_demarcation_2025")
-        self.assertIn("do not treat them as operational", result["notice"])
+        self.assertEqual(result["stations"][0]["record_type"], "government_approved_jurisdiction_updated_2026")
+        self.assertIn("Current opening/operational status is not independently confirmed", result["notice"])
 
     def test_search_does_not_mutate_source_data(self):
         search_pune_city_smartcity_station_references()
