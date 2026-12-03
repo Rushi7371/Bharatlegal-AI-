@@ -137,6 +137,16 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">The district administration separately reports 16 police stations and 8 chowkis. The 19 selector entries are shown with this discrepancy disclosed; confirm contacts before operational use.</small>
  </div>
  <div class="panel">
+  <div class="panelhead"><div><h2>Unified Maharashtra police directory</h2><div class="muted">Search published police-station and unit snapshots across 36 district/unit datasets directly inside BharatLegal AI.</div></div><span class="tag">36 DATASETS</span></div>
+  <form id="maharashtraUnifiedPoliceForm" class="row">
+   <input id="maharashtraUnifiedPoliceQuery" class="field" style="flex:1;min-width:180px" type="search" maxlength="100" placeholder="Search station, unit or contact">
+   <input id="maharashtraUnifiedPoliceDistrict" class="field" style="flex:1;min-width:160px" maxlength="100" placeholder="Filter district (e.g. Solapur Rural)">
+   <button class="btn" type="submit">Search all districts</button>
+  </form>
+  <div id="maharashtraUnifiedPoliceResults" class="result" aria-live="polite">Loading published Maharashtra police directory…</div>
+  <small class="muted">Source-specific public snapshots only. Coverage varies by district; this is not a complete station census or a live FIR/CCTNS search. Null contact fields mean not verified.</small>
+ </div>
+ <div class="panel">
   <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
@@ -491,6 +501,24 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   catch(err){out.textContent=err.message||'Delete failed.'}
  });
  function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+ const unifiedPoliceForm=document.getElementById('maharashtraUnifiedPoliceForm');
+ unifiedPoliceForm?.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const out=document.getElementById('maharashtraUnifiedPoliceResults');
+  const q=document.getElementById('maharashtraUnifiedPoliceQuery')?.value.trim()||'';
+  const district=document.getElementById('maharashtraUnifiedPoliceDistrict')?.value.trim()||'';
+  out.textContent='Searching published records across Maharashtra…';
+  try{
+   const params=new URLSearchParams();if(q)params.set('q',q);if(district)params.set('district',district);
+   const r=await fetch('/api/police-fir/maharashtra-directory?'+params.toString());
+   const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Directory search failed.');
+   const records=d.records||[];
+   const cards=records.map(x=>'<div class="source"><strong>'+escapeHtml(x.name||x.station||'Unnamed entry')+'</strong><p>'+escapeHtml(x.district||x.dataset||'')+' · '+escapeHtml(x.record_type||'directory entry')+'</p>'+(x.phone?'<p>☎ '+escapeHtml(x.phone)+'</p>':'')+(x.email?'<p>✉ '+escapeHtml(x.email)+'</p>':'')+'<small>'+escapeHtml(x.verification_status||x.completeness||'Source snapshot')+'</small></div>').join('');
+   out.innerHTML='<strong>'+escapeHtml(d.count)+' matching record(s) · '+escapeHtml(d.datasets_searched)+' datasets searched</strong>'+(records.length?'<div class="stack" style="margin-top:10px">'+cards+'</div>':'<p>No matching entries in the available snapshots.</p>')+'<small>'+escapeHtml(d.notice||'')+'</small>';
+  }catch(err){out.textContent=err.message||'Could not search the Maharashtra directory.'}
+ });
+ const unifiedPoliceOut=document.getElementById('maharashtraUnifiedPoliceResults');
+ if(unifiedPoliceOut)unifiedPoliceForm?.requestSubmit();
  document.getElementById('firSearchForm')?.addEventListener('submit',e=>{
   e.preventDefault();const result=document.getElementById('firSearchResult');
   result.textContent='No authorised live FIR index is connected yet. Search fields are captured in this workspace, but BharatLegal will not fabricate results or bypass the police portal. The in-app document analysis tool is available below.';
