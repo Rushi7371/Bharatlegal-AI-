@@ -1,0 +1,63 @@
+"""Regression coverage for in-app document analysis extraction and page provenance."""
+import io
+import sys
+import types
+import unittest
+from unittest.mock import patch
+from starlette.datastructures import UploadFile
+
+from app.main import analyze
+
+
+class FakeRequest:
+    pass
+
+
+class DocumentAnalysisTests(unittest.TestCase):
+    def test_text_file_is_analyzed_without_ocr(self):
+        upload = UploadFile(filename="notice.txt", file=io.BytesIO(b"Notice dated 1 December 2026"))
+        with patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
+            "app.main.ask_model", return_value={"answer": "summary"}
+        ) as model:
+            result = __import__("asyncio").run(analyze(FakeRequest(), upload))
+        self.assertEqual(result["filename"], "notice.txt")
+        self.assertEqual(result["ocr"]["attempted"], False)
+        self.assertIn("Notice dated 1 December 2026", model.call_args.args[0])
+
+    def test_scanned_pdf_ocr_text_keeps_original_page_number_and_skip_metadata(self):
+        class Page:
+            def __init__(self, value):
+                self.value = value
+
+            def extract_text(self):
+                return self.value
+
+        class Reader:
+            def __init__(self, _stream):
+                self.pages = [Page("Selectable page one"), Page(""), Page("")]
+
+        fake_pypdf = types.SimpleNamespace(PdfReader=Reader)
+        ocr_result = {
+            "pages": {1: "OCR page two"},
+            "metadata": {
+                "attempted": True, "pages_processed": 1, "pages_skipped": 1,
+                "languages": ["eng", "hin", "mar"]
+            }
+        }
+        upload = UploadFile(filename="petition.pdf", file=io.BytesIO(b"pdf bytes"))
+        with patch.dict(sys.modules, {"pypdf": fake_pypdf}), patch(
+            "app.document_ocr.ocr_pdf_pages", return_value=ocr_result
+        ), patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
+            "app.main.ask_model", return_value={"answer": "summary"}
+        ) as model:
+            result = __import__("asyncio").run(analyze(FakeRequest(), upload))
+        prompt = model.call_args.args[0]
+        self.assertIn("[PDF page 1]", prompt)
+        self.assertIn("[PDF page 2 - OCR]", prompt)
+        self.assertIn("OCR page two", prompt)
+        self.assertEqual(result["source_page_count"], 3)
+        self.assertEqual(result["ocr"]["pages_skipped"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
