@@ -555,25 +555,7 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  });
  const unifiedPoliceOut=document.getElementById('maharashtraUnifiedPoliceResults');
  if(unifiedPoliceOut)unifiedPoliceForm?.requestSubmit();
- async function loadFirProviderLocations(){
-  try{
-   const response=await fetch('/api/police-fir/provider/catalog');
-   const payload=await response.json();
-   if(!response.ok)throw new Error(payload.detail||'FIR location catalogue unavailable.');
-   const state=(payload.data?.states||[]).find(x=>x.stateCode==='MH');
-   if(!state)return;
-   const districts=state.districts||[];
-   document.getElementById('firDistrictOptions').innerHTML=districts.map(d=>'<option value="'+escapeHtml(d.districtName)+'"></option>').join('');
-   const stationOptions=document.getElementById('firStationOptions');
-   const updateStations=()=>{
-    const selected=districts.find(d=>String(d.districtName).toLowerCase()===document.getElementById('firDistrict').value.trim().toLowerCase());
-    stationOptions.innerHTML=(selected?.stations||[]).map(s=>'<option value="'+escapeHtml(s.stationName)+'"></option>').join('');
-   };
-   document.getElementById('firDistrict').addEventListener('input',updateStations);
-   updateStations();
-  }catch(err){console.warn('FIR provider catalogue:',err.message)}
- }
- loadFirProviderLocations();
+ // Catalogue retrieval is intentionally user-triggered: uncached provider requests may incur a fee.
  document.getElementById('firLoadCatalog')?.addEventListener('click',async e=>{
   const btn=e.currentTarget;loading(btn,true,'Load Maharashtra station list');
   const out=document.getElementById('firSearchResult');
