@@ -21,7 +21,7 @@ class DocumentAnalysisTests(unittest.TestCase):
         with patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
             "app.main.ask_model", return_value={"answer": "summary"}
         ) as model:
-            result = asyncio.run(analyze(FakeRequest(), upload))
+            result = asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         self.assertEqual(result["filename"], "notice.txt")
         self.assertEqual(result["ocr"]["attempted"], False)
         self.assertIn("Notice dated 1 December 2026", model.call_args.args[0])
@@ -45,7 +45,7 @@ class DocumentAnalysisTests(unittest.TestCase):
         ) as ocr, patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
             "app.main.ask_model", return_value={"answer": "summary"}
         ) as model:
-            result = asyncio.run(analyze(FakeRequest(), upload))
+            result = asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         ocr.assert_not_called()
         self.assertFalse(result["ocr"]["attempted"])
         self.assertEqual(result["source_page_count"], 1)
@@ -65,7 +65,7 @@ class DocumentAnalysisTests(unittest.TestCase):
         with patch.dict(sys.modules, {"docx": types.SimpleNamespace(Document=Document)}), patch(
             "app.main._require_privacy_consent", return_value={"id": "test"}
         ), patch("app.main.ask_model", return_value={"answer": "summary"}) as model:
-            result = asyncio.run(analyze(FakeRequest(), upload))
+            result = asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         prompt = model.call_args.args[0]
         self.assertIn("[DOCX paragraph 1]", prompt)
         self.assertIn("[DOCX paragraph 2]", prompt)
@@ -98,7 +98,7 @@ class DocumentAnalysisTests(unittest.TestCase):
         ), patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
             "app.main.ask_model", return_value={"answer": "summary"}
         ) as model:
-            result = asyncio.run(analyze(FakeRequest(), upload))
+            result = asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         prompt = model.call_args.args[0]
         self.assertIn("[PDF page 1]", prompt)
         self.assertIn("[PDF page 2 - OCR]", prompt)
@@ -131,7 +131,7 @@ class DocumentAnalysisTests(unittest.TestCase):
         ) as ocr, patch("app.main._require_privacy_consent", return_value={"id": "test"}), patch(
             "app.main.ask_model", return_value={"answer": "summary"}
         ) as model:
-            result = asyncio.run(analyze(FakeRequest(), upload))
+            result = asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         self.assertEqual(ocr.call_args.args[1], list(range(22)))
         prompt = model.call_args.args[0]
         self.assertIn("[PDF page 20 - OCR]", prompt)
@@ -153,7 +153,7 @@ class DocumentAnalysisTests(unittest.TestCase):
         with patch.dict(sys.modules, {"pypdf": types.SimpleNamespace(PdfReader=Reader)}), patch(
             "app.main._require_privacy_consent", return_value={"id": "test"}
         ), patch("app.main.ask_model", return_value={"answer": "summary"}) as model:
-            result = asyncio.run(analyze(FakeRequest(), upload))
+            result = asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         prompt = model.call_args.args[0]
         self.assertEqual(result["source_page_count"], 205)
         self.assertEqual(result["pages_extracted"], 200)
@@ -167,7 +167,7 @@ class DocumentAnalysisTests(unittest.TestCase):
             "app.main.ask_model"
         ) as model:
             with self.assertRaises(HTTPException) as caught:
-                asyncio.run(analyze(FakeRequest(), upload))
+                asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         self.assertEqual(caught.exception.status_code, 403)
         self.assertEqual(upload.file.tell(), 0)
         model.assert_not_called()
@@ -183,7 +183,7 @@ class DocumentAnalysisTests(unittest.TestCase):
                 "app.main._require_privacy_consent", return_value={"id": "test"}
             ), patch("app.main.ask_model") as model:
                 with self.assertRaises(HTTPException) as caught:
-                    asyncio.run(analyze(FakeRequest(), upload, **kwargs))
+                    asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English", **kwargs))
             self.assertEqual(caught.exception.status_code, expected_status)
             self.assertEqual(upload.file.tell(), 0)
             model.assert_not_called()
@@ -194,7 +194,7 @@ class DocumentAnalysisTests(unittest.TestCase):
             "app.main.ask_model"
         ) as model:
             with self.assertRaises(HTTPException) as caught:
-                asyncio.run(analyze(FakeRequest(), upload))
+                asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         self.assertEqual(caught.exception.status_code, 413)
         self.assertEqual(upload.file.tell(), 12 * 1024 * 1024 + 1)
         model.assert_not_called()
@@ -213,7 +213,7 @@ class DocumentAnalysisTests(unittest.TestCase):
         upload = UploadFile(filename="evidence.exe", file=io.BytesIO(b"data"))
         with patch("app.main._require_privacy_consent", return_value={"id": "test"}):
             with self.assertRaises(HTTPException) as caught:
-                asyncio.run(analyze(FakeRequest(), upload))
+                asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English"))
         self.assertEqual(caught.exception.status_code, 415)
 
 
