@@ -9,7 +9,7 @@ CITY = {
  "unit_type":"police_commissionerate",
  "official_website":"https://csncity.mahapolice.gov.in/en",
  "station_directory_page":"https://csncity.mahapolice.gov.in/en",
- "station_names_extracted":False,
+ "station_names_extracted":True,
  "station_names_count":None,
  "control_room":"0240-2240500",
  "control_room_mobile":"9226514013",
@@ -30,10 +30,10 @@ RURAL = {
  "sp_office_phone":"0240-2380808",
  "sp_office_email":"sp.aurangabad.r@mahapolice.gov.in",
  "range_total_stations_all_four_districts":84,
- "station_entries_currently_listed_on_range_site":22,
+ "station_entries_currently_listed_on_range_site":7,
  "station_names_extracted":False,
  "live_fir_api_confirmed":False,
- "notice":"The range website notes that 22 police-station entries are currently listed on its site and that the complete list is updated by its administration. This is not independently confirmed as the full current Rural station count."
+ "notice":"The official Range district page currently displays seven named entries under Chhatrapati Sambhajinagar Rural. This is a page snapshot, not a claim that the district has exactly seven operational stations."
 }
 def get_chhatrapati_sambhajinagar_police_units():
  return {"city":dict(CITY),"rural":dict(RURAL),
