@@ -4,8 +4,10 @@ SOURCE_NAME = "Pune Smart City Development Corporation — Smart City Facilitati
 SOURCE_DATE = "2022 (historical facility report)"
 NEW_STATIONS_SOURCE_URL = "https://indianexpress.com/article/cities/pune/fadnavis-inaugurates-seven-new-police-stations-for-pune-4-for-pimpri-chinchwad-9615931/"
 NEW_STATIONS_SOURCE_NAME = "The Indian Express — Pune City station inaugurations, 11 October 2024"
-APPROVED_STATIONS_SOURCE_URL = "https://timesofindia.indiatimes.com/city/pune/state-govt-approves-new-police-stations-and-zones-in-pune-and-pimpri-chinchwad/articleshow/125964749.cms"
-APPROVED_STATIONS_SOURCE_NAME = "Maharashtra Government Home Department GR, 14 December 2025"\nJURISDICTION_UPDATE_SOURCE_URL = "https://www.thebridgechronicle.com/amp/story/pune/maharashtra-approves-new-police-stations-pune-agn97"\nJURISDICTION_UPDATE_SOURCE_NAME = "The Bridge Chronicle — report on 25 March 2026 jurisdiction notification"
+APPROVED_STATIONS_SOURCE_URL = "https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/English/202512141513276329.pdf"
+APPROVED_STATIONS_SOURCE_NAME = "Maharashtra Government Home Department GR, 14 December 2025"
+JURISDICTION_UPDATE_SOURCE_URL = "https://www.thebridgechronicle.com/amp/story/pune/maharashtra-approves-new-police-stations-pune-agn97"
+JURISDICTION_UPDATE_SOURCE_NAME = "The Bridge Chronicle — report on 25 March 2026 jurisdiction notification"
 
 STATIONS = [
     "Swargate Police Station", "Bibewadi Police Station", "Bharti Vidyapeeth Police Station",
@@ -17,13 +19,11 @@ STATIONS = [
     "Vishrambaug Police Station", "Bund Garden Police Station", "Market Yard Police Station",
     "Khadakmal Police Station", "Samarth Police Station", "Lashkar Police Station",
 ]
-
 NEWLY_REPORTED_OPERATIONAL = [
     "Nanded City Police Station", "Baner Police Station", "Kalepadal Police Station",
     "Phursungi Police Station", "Kharadi Police Station", "Ambegaon Police Station",
     "Wagholi Police Station",
 ]
-
 GOVERNMENT_APPROVED_STATIONS = [
     "Narhe Police Station", "Laxminagar Police Station", "Yewalewadi Police Station",
     "Manjari Police Station", "Lohegaon Police Station",
@@ -49,19 +49,22 @@ def search_pune_city_smartcity_station_references(query: str = "") -> dict:
         "additional_source_name": NEW_STATIONS_SOURCE_NAME,
         "additional_source_url": NEW_STATIONS_SOURCE_URL,
         "approved_source_name": APPROVED_STATIONS_SOURCE_NAME,
-        "approved_source_url": APPROVED_STATIONS_SOURCE_URL,\n        "jurisdiction_update_source_name": JURISDICTION_UPDATE_SOURCE_NAME,\n        "jurisdiction_update_source_url": JURISDICTION_UPDATE_SOURCE_URL,
+        "approved_source_url": APPROVED_STATIONS_SOURCE_URL,
+        "jurisdiction_update_source_name": JURISDICTION_UPDATE_SOURCE_NAME,
+        "jurisdiction_update_source_url": JURISDICTION_UPDATE_SOURCE_URL,
         "count": len(stations),
         "total_reference_entries": len(STATIONS) + len(NEWLY_REPORTED_OPERATIONAL) + len(GOVERNMENT_APPROVED_STATIONS),
         "historical_reference_count": len(historical),
         "media_reported_inaugurated_count": len(inaugurated),
-        "government_approved_pending_demarcation_count": len(approved),\n        "government_approved_jurisdiction_updated_count": len(approved),
+        "government_approved_pending_demarcation_count": 0,
+        "government_approved_jurisdiction_updated_count": len(approved),
         "is_complete_directory": False,
         "stations": stations,
         "notice": (
-            "Combined 2022 historical facility references, seven stations reported inaugurated in "
-            "2024, and five stations approved by the Maharashtra government in December 2025. "
-            "The five approved stations were awaiting final jurisdiction demarcation in the cited "
-            "report; do not treat them as operational. This is not a complete current jurisdiction "
-            "directory; verify current station status and boundaries with Pune City Police."
+            "Combined 2022 historical facility references, seven station openings reported in 2024, "
+            "and five stations approved by Maharashtra Government GR dated 14 December 2025. "
+            "A 25 March 2026 report says a Home Department notification set out their jurisdictions. "
+            "Current opening/operational status is not independently confirmed here. This is not a "
+            "complete current jurisdiction directory; verify with Pune City Police."
         ),
     }
