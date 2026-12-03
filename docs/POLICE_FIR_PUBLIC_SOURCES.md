@@ -13,10 +13,15 @@ less than 90 days. Users complete the search on the official portal.
 
 ## Deliberate access boundary
 
-This release is a portal directory, not an automated FIR ingestion connector.
-It does not scrape pages, download FIRs, access internal CCTNS systems, collect
-complainant/victim/witness/accused personal data, or expose investigation
-records. The public CCTNS-facing service boundary is not treated as an open API.
+The official Maharashtra portal remains a user-operated source; BharatLegal AI
+does not scrape it or access internal CCTNS systems. A separate, optional
+server-side lookup adapter is available at
+GET /api/police-fir/provider/lookup when an eCourtsIndia Partner API token is
+configured. This is a third-party, non-government index lookup (availability
+only), not a direct Maharashtra Police API or a complete FIR search. The lookup
+is documented as free by the provider. BharatLegal AI does not yet download or
+persist FIR PDFs through this adapter. Provider availability and coverage can
+differ from official police records.
 
 Before automated ingestion is considered, obtain written source-authority
 permission, document the permitted fields and purposes, establish a privacy and
@@ -30,3 +35,17 @@ allegations and must never be represented as proof of guilt.
 - Maharashtra Police citizen services: https://citizen.mahapolice.gov.in/
 - Maharashtra Police: https://www.mahapolice.gov.in/
 - National Digital Police: https://digitalpolice.gov.in/
+
+
+## Optional partner FIR availability lookup
+
+- Endpoint: `GET /api/police-fir/provider/lookup`
+- Required: FIR number and exactly one police station name (with district) or
+  station code. State defaults to `MH`; year is optional when included in
+  the printed FIR number.
+- Configure `ECOURTSINDIA_PARTNER_API_KEY` as a server-side Railway variable.
+  Never put the token in browser code or commit it to Git.
+- The provider documents FIR lookup as free. FIR PDF retrieval is a separate
+  paid operation and is deliberately not exposed by this endpoint.
+- Provider: eCourtsIndia, an independent non-government service. Its data is
+  not an official police certification and an FIR is not proof of guilt.
