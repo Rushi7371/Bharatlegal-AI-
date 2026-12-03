@@ -5,5 +5,6 @@ class SindhudurgTests(unittest.TestCase):
         self.assertEqual(search_sindhudurg_police_stations()["count"],13)
     def test_search(self):
         r=search_sindhudurg_police_stations("Sawantwadi")
-        self.assertEqual(r["records"][0]["phone"],"02363272064")
+        station = next(row for row in r["records"] if row["name"] == "Sawantwadi")
+        self.assertEqual(station["phone"],"02363272064")
 if __name__=="__main__": unittest.main()
