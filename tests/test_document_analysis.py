@@ -79,6 +79,7 @@ class DocumentAnalysisTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as caught:
                 asyncio.run(analyze(FakeRequest(), upload))
         self.assertEqual(caught.exception.status_code, 413)
+        self.assertEqual(upload.file.tell(), 12 * 1024 * 1024 + 1)
         model.assert_not_called()
 
     def test_unsupported_file_extension_is_rejected(self):
