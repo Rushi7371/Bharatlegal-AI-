@@ -63,7 +63,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
   <small class="muted">Source: Pune City Police official website. Station-level directory is not yet verified from a machine-readable official source.</small>
  </div>
  <div class="panel">
-  <div class="panelhead"><div><h2>Pune City station references</h2><div class="muted">Search 24 police-station facilities named in a Pune Smart City report. Historical reference only, not a complete current jurisdiction directory.</div></div><span class="tag">HISTORICAL SOURCE</span></div>
+  <div class="panelhead"><div><h2>Pune City station references</h2><div class="muted">Search 24 historical facility references plus seven stations reported inaugurated in Pune City in October 2024. Not a complete current jurisdiction directory.</div></div><span class="tag">HISTORICAL SOURCE</span></div>
   <form id="puneCityStationReferenceForm" class="row">
    <input id="puneCityStationReferenceQuery" type="search" placeholder="Search e.g. Hadapsar, Kothrud, Swargate">
    <button class="btn" type="submit">Search Pune City references</button>
@@ -326,7 +326,7 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    const params=new URLSearchParams();if(q)params.set('q',q);
    const response=await fetch('/api/police-fir/pune-city-station-references?'+params.toString());
    const data=await response.json();if(!response.ok)throw new Error(data.detail||'Could not load Pune City station references.');
-   puneCityReferenceOut.innerHTML='<strong>'+data.count+' of '+data.total_reference_entries+' historical references</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><small>Historical smart-city facility reference</small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
+   puneCityReferenceOut.innerHTML='<strong>'+data.count+' references · '+data.historical_reference_count+' historical / '+data.media_reported_inaugurated_count+' reported inaugurated in 2024</strong><div class="stack" style="margin-top:10px">'+data.stations.map(x=>'<div class="source"><strong>'+escapeHtml(x.name)+'</strong><small>Historical smart-city facility reference</small></div>').join('')+'</div><small>'+escapeHtml(data.notice)+'</small>';
   }catch(error){puneCityReferenceOut.textContent=error.message||'Could not load Pune City station references.';}
  }
  puneCityReferenceForm?.addEventListener('submit',e=>{e.preventDefault();loadPuneCityStationReferences(puneCityReferenceInput?.value.trim()||'');});
