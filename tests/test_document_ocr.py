@@ -3,7 +3,7 @@ import types
 import unittest
 from unittest.mock import patch
 
-from app.document_ocr import ocr_pdf_pages
+from app.document_ocr import _bounded_page_indexes, ocr_pdf_pages
 
 
 class DocumentOCRTests(unittest.TestCase):
