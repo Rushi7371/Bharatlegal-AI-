@@ -5,6 +5,7 @@ on:
     paths:
       - "app/**"
       - "tests/**"
+      - "static/**"
       - ".github/workflows/police-directory-tests.yml"
   push:
     branches:
