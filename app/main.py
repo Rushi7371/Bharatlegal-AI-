@@ -2621,6 +2621,7 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
         raise HTTPException(413, "Maximum upload size is 12 MB.")
     text = ""
     page_count = None
+    ocr_metadata = {"attempted": False, "pages_processed": 0, "pages_skipped": 0, "languages": []}
     try:
         if name.endswith(".txt") or name.endswith(".md"):
             text = data.decode("utf-8", errors="replace")
@@ -2673,6 +2674,7 @@ Provide a structured analysis. For each material fact or extracted field, cite t
         "filename": file.filename,
         "characters_reviewed": len(text),
         "source_page_count": page_count,
+        "ocr": ocr_metadata,
         "extraction_truncated": was_truncated,
         "analysis": ask_model(prompt, language),
     }
