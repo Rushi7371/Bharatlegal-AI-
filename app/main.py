@@ -150,6 +150,8 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Mumbai City", lambda: search_mumbai_city_police_stations(query)),
         ("Chhatrapati Sambhajinagar Rural", lambda: search_chhatrapati_sambhajinagar_rural_stations(query)),
         ("Solapur Rural", lambda: search_solapur_rural_police_stations(query)),
+        ("Pune City", lambda: search_pune_city_smartcity_station_references(query)),
+        ("Solapur City", lambda: search_solapur_city_station_references(query)),
     ]
     records = []
     source_urls = set()
@@ -162,13 +164,23 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
             value = result.get(key)
             if isinstance(value, str) and value.startswith("https://"):
                 source_urls.add(value)
+        for source in result.get("sources", []):
+            source_url = source.get("url") if isinstance(source, dict) else None
+            if isinstance(source_url, str) and source_url.startswith("https://"):
+                source_urls.add(source_url)
         if result.get("notice"):
             notices.append({"dataset": dataset_name, "notice": result["notice"]})
-        for record in result.get("records", []):
+        source_records = result.get("records")
+        if source_records is None:
+            # City reference modules use a `stations` field and retain their
+            # source-specific record_type; adapt them without merging sources.
+            source_records = result.get("stations", [])
+        for record in source_records:
             row = dict(record)
             row.setdefault("dataset", dataset_name)
             row.setdefault("record_type", "public_police_directory_entry")
             row.setdefault("completeness", "source_specific_snapshot")
+            row.setdefault("district", result.get("district", dataset_name))
             row_district = str(row.get("district", dataset_name))
             if district_filter and district_filter not in row_district.casefold() and district_filter not in dataset_name.casefold():
                 continue
