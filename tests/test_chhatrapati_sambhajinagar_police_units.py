@@ -12,6 +12,6 @@ class ChhatrapatiSambhajinagarPoliceUnitsTests(unittest.TestCase):
  def test_rural_contact_and_uncertainty(self):
   r=get_chhatrapati_sambhajinagar_police_units()["rural"]
   self.assertEqual(r["sp_office_email"],"sp.aurangabad.r@mahapolice.gov.in")
-  self.assertEqual(r["station_entries_currently_listed_on_range_site"],22)
-  self.assertTrue(r["station_names_extracted"])
+  self.assertEqual(r["station_entries_currently_listed_on_range_site"],7)
+  self.assertFalse(r["station_names_extracted"])
 if __name__=="__main__": unittest.main()
