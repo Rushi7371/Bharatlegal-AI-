@@ -48,6 +48,7 @@ from app.kolhapur_range_summary import get_kolhapur_range_summary
 from app.kolhapur_police_stations import search_kolhapur_police_stations
 from app.satara_police_stations import search_satara_police_stations
 from app.solapur_rural_cctns_status import get_solapur_rural_cctns_status
+from app.solapur_rural_police_stations import search_solapur_rural_police_stations
 from app.chhatrapati_sambhajinagar_police_units import get_chhatrapati_sambhajinagar_police_units
 from app.chhatrapati_sambhajinagar_city_stations import search_chhatrapati_sambhajinagar_city_stations
 from app.mumbai_city_police_stations import search_mumbai_city_police_stations
@@ -79,6 +80,13 @@ def chhatrapati_sambhajinagar_rural_stations(q: str = ""):
 @app.get("/api/police-fir/chhatrapati-sambhajinagar-units")
 def chhatrapati_sambhajinagar_police_units():
     return get_chhatrapati_sambhajinagar_police_units()
+
+
+@app.get("/api/police-fir/solapur-rural-stations")
+def solapur_rural_police_stations(q: str = ""):
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_solapur_rural_police_stations(q)
 
 
 @app.get("/api/police-fir/solapur-rural-cctns-status")
@@ -137,6 +145,7 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
         ("Chhatrapati Sambhajinagar City", lambda: search_chhatrapati_sambhajinagar_city_stations(query)),
         ("Mumbai City", lambda: search_mumbai_city_police_stations(query)),
         ("Chhatrapati Sambhajinagar Rural", lambda: search_chhatrapati_sambhajinagar_rural_stations(query)),
+        ("Solapur Rural", lambda: search_solapur_rural_police_stations(query)),
     ]
     records = []
     source_urls = set()
