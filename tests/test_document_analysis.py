@@ -183,7 +183,7 @@ class DocumentAnalysisTests(unittest.TestCase):
                 "app.main._require_privacy_consent", return_value={"id": "test"}
             ), patch("app.main.ask_model") as model:
                 with self.assertRaises(HTTPException) as caught:
-                    asyncio.run(analyze(FakeRequest(), upload, question="Summarise this document.", language="English", **kwargs))
+                    asyncio.run(analyze(FakeRequest(), upload, **({"question": "Summarise this document.", "language": "English"} | kwargs)))
             self.assertEqual(caught.exception.status_code, expected_status)
             self.assertEqual(upload.file.tell(), 0)
             model.assert_not_called()
