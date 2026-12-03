@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException
-from app.main import police_fir_provider_lookup
+from app.main import police_fir_provider_lookup, police_fir_provider_catalog
 
 
 class PoliceFirProviderLookupTests(unittest.TestCase):
@@ -28,6 +28,30 @@ class PoliceFirProviderLookupTests(unittest.TestCase):
             fir_number="45", year=2024, station_code="19372021"
         )
         self.assertEqual(result["result"]["data"]["status"], "NOT_FOUND")
+
+
+    @patch("app.main._ecourtsindia_data_get")
+    def test_catalogue_is_cached_for_one_hour(self, provider_get):
+        from types import SimpleNamespace
+        class State:
+            pass
+        request = SimpleNamespace(app=SimpleNamespace(state=State()))
+        provider_get.return_value = {"data": {"states": [{"stateCode": "MH"}]}}
+        first = police_fir_provider_catalog(request)
+        second = police_fir_provider_catalog(request)
+        self.assertEqual(first["cache"], "miss")
+        self.assertEqual(second["cache"], "hit")
+        self.assertEqual(provider_get.call_count, 1)
+
+    @patch("app.main._ecourtsindia_data_get")
+    def test_catalogue_rejects_unexpected_provider_shape(self, provider_get):
+        from types import SimpleNamespace
+        class State:
+            pass
+        request = SimpleNamespace(app=SimpleNamespace(state=State()))
+        provider_get.return_value = {"unexpected": []}
+        with self.assertRaises(HTTPException):
+            police_fir_provider_catalog(request)
 
     def test_requires_exactly_one_station_identifier(self):
         with self.assertRaises(HTTPException):
