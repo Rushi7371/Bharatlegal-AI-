@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from pathlib import Path
 import os, io, json, base64, tempfile, threading, urllib.request, urllib.error
 from app.maharashtra_sources import load_catalogue, check_source
+from app.maharashtra_police_coverage import maharashtra_police_coverage
 from app.newsroom import router as newsroom_router
 from app.bhashini import router as bhashini_router
 from app.matter_sharing import router as matter_sharing_router, ensure_schema as _matter_share_schema, access as _matter_access
@@ -189,6 +190,12 @@ def police_fir_maharashtra_directory(q: str = "", district: str = ""):
             "station census, live station-status feed or live FIR/CCTNS search."
         ),
     }
+
+
+@app.get("/api/police-fir/maharashtra-coverage")
+def police_fir_maharashtra_coverage():
+    """Return transparent 36-district police directory coverage and known gaps."""
+    return maharashtra_police_coverage()
 
 
 @app.get("/api/police-fir/sources")
