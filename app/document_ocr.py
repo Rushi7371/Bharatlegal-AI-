@@ -59,10 +59,13 @@ def ocr_pdf_pages(
             if index < 0 or index >= document.page_count:
                 raise ValueError("OCR page index is outside the uploaded PDF.")
             page = document.load_page(index)
-            pixmap = page.get_pixmap(dpi=OCR_DPI, alpha=False)
-            if pixmap.width * pixmap.height > MAX_RENDER_PIXELS:
-                scale = (MAX_RENDER_PIXELS / (pixmap.width * pixmap.height)) ** 0.5
-                pixmap = page.get_pixmap(matrix=fitz.Matrix(scale * OCR_DPI / 72, scale * OCR_DPI / 72), alpha=False)
+            rect = page.rect
+            estimated_pixels = (rect.width * OCR_DPI / 72) * (rect.height * OCR_DPI / 72)
+            scale = min(1.0, (MAX_RENDER_PIXELS / estimated_pixels) ** 0.5)
+            matrix_scale = (OCR_DPI / 72) * scale
+            pixmap = page.get_pixmap(
+                matrix=fitz.Matrix(matrix_scale, matrix_scale), alpha=False
+            )
             image = Image.open(io.BytesIO(pixmap.tobytes("png")))
             try:
                 result[index] = pytesseract.image_to_string(
