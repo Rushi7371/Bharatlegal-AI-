@@ -2636,21 +2636,21 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
             for index, page in enumerate(reader.pages):
                 page_text = (page.extract_text() or "").strip()
                 if page_text:
-                    extracted_pages.append(f"[PDF page {index + 1}]\\n{page_text}")
+                    extracted_pages.append(f"[PDF page {index + 1}]\n{page_text}")
                 else:
                     missing_page_indexes.append(index)
-                    extracted_pages.append(f"[PDF page {index + 1}]\\n[No selectable text on this page]")
+                    extracted_pages.append(f"[PDF page {index + 1}]\n[No selectable text on this page]")
             ocr_metadata = {"attempted": False, "pages_processed": 0, "pages_skipped": 0, "languages": []}
             if missing_page_indexes:
                 ocr_result = ocr_pdf_pages(data, missing_page_indexes, languages="eng+hin+mar")
                 ocr_metadata = ocr_result["metadata"]
                 for page_index, page_text in ocr_result["pages"].items():
-                    extracted_pages[page_index] = f"[PDF page {page_index + 1} - OCR]\\n{page_text or '[OCR found no readable text]'}"
-            text = "\\n".join(extracted_pages)
+                    extracted_pages[page_index] = f"[PDF page {page_index + 1} - OCR]\n{page_text or '[OCR found no readable text]'}"
+            text = "\n".join(extracted_pages)
         elif name.endswith(".docx"):
             from docx import Document
             doc = Document(io.BytesIO(data))
-            text = "\\n".join(
+            text = "\n".join(
                 f"[DOCX paragraph {index + 1}] {paragraph.text}"
                 for index, paragraph in enumerate(doc.paragraphs) if paragraph.text.strip()
             )
