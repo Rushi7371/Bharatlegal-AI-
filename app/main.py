@@ -2620,17 +2620,25 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
     if len(data) > 12 * 1024 * 1024:
         raise HTTPException(413, "Maximum upload size is 12 MB.")
     text = ""
+    page_count = None
     try:
         if name.endswith(".txt") or name.endswith(".md"):
             text = data.decode("utf-8", errors="replace")
         elif name.endswith(".pdf"):
             from pypdf import PdfReader
             reader = PdfReader(io.BytesIO(data))
-            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+            page_count = len(reader.pages)
+            text = "\\n".join(
+                f"[PDF page {index + 1}]\\n{page.extract_text() or '[No selectable text on this page]'}"
+                for index, page in enumerate(reader.pages)
+            )
         elif name.endswith(".docx"):
             from docx import Document
             doc = Document(io.BytesIO(data))
-            text = "\n".join(p.text for p in doc.paragraphs)
+            text = "\\n".join(
+                f"[DOCX paragraph {index + 1}] {paragraph.text}"
+                for index, paragraph in enumerate(doc.paragraphs) if paragraph.text.strip()
+            )
         else:
             raise HTTPException(415, "Supported formats: PDF, DOCX, TXT and MD.")
     except HTTPException:
@@ -2639,9 +2647,22 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
         raise HTTPException(422, f"Could not read document: {str(exc)[:180]}")
     if not text.strip():
         raise HTTPException(422, "No readable text found. Scanned PDFs require OCR, which is not included in this MVP.")
+    original_characters = len(text)
+    was_truncated = original_characters > 60000
     text = text[:60000]
-    prompt = f"User's requested analysis: {question}\n\nDOCUMENT TEXT (may be incomplete):\n{text}\n\nProvide a structured analysis. Quote short snippets only when useful. Separate facts stated in the document from your interpretation. Identify missing clauses/facts and do not invent legal authorities."
-    return {"filename": file.filename, "characters_reviewed": len(text), "analysis": ask_model(prompt, language)}
+    prompt = f"""User's requested analysis: {question}
+
+DOCUMENT TEXT (may be incomplete; page/paragraph labels are extraction locations, not legal citations):
+{text}
+
+Provide a structured analysis. For each material fact or extracted field, cite the PDF page or DOCX paragraph label where available. Mark information as 'Not stated' rather than guessing. Separate verbatim document facts, allegations, and your interpretation. Flag unreadable, missing, inconsistent, or truncated material. Quote short snippets only when useful. Never infer guilt, invent legal provisions or authorities, or present an allegation as an established fact."""
+    return {
+        "filename": file.filename,
+        "characters_reviewed": len(text),
+        "source_page_count": page_count,
+        "extraction_truncated": was_truncated,
+        "analysis": ask_model(prompt, language),
+    }
 
 @app.post("/api/draft")
 def draft(body: DraftRequest, request: Request):
