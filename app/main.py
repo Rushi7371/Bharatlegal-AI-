@@ -69,6 +69,13 @@ _ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqli
 _PERSISTENT_DATA_DIR = Path("/app/data")
 
 
+@app.get("/api/police-fir/chhatrapati-sambhajinagar-rural-stations")
+def chhatrapati_sambhajinagar_rural_stations(q: str = ""):
+    if len(q) > 100:
+        raise HTTPException(422, "Search query is too long.")
+    return search_chhatrapati_sambhajinagar_rural_stations(q)
+
+
 @app.get("/api/police-fir/chhatrapati-sambhajinagar-units")
 def chhatrapati_sambhajinagar_police_units():
     return get_chhatrapati_sambhajinagar_police_units()
