@@ -188,6 +188,8 @@ class DocumentAnalysisTests(unittest.TestCase):
         html = (Path(__file__).resolve().parents[1] / "static" / "index.html").read_text()
         self.assertIn("OCR pages processed:", html)
         self.assertIn("OCR pages skipped:", html)
+        self.assertIn("PDF pages omitted:", html)
+        self.assertIn("PDF page extraction was capped at 200 pages", html)
         self.assertIn("analysis covers only the beginning of the document", html)
         self.assertIn("Review the original document before relying on this analysis", html)
 
