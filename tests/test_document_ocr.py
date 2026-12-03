@@ -12,9 +12,10 @@ class DocumentOCRTests(unittest.TestCase):
         self.assertEqual(result["pages"], {})
         self.assertFalse(result["metadata"]["attempted"])
 
-    def test_page_limit_is_enforced_before_engine_access(self):
-        with self.assertRaisesRegex(ValueError, "limited to 20"):
-            ocr_pdf_pages(b"", range(21))
+    def test_page_selection_is_bounded_and_reports_omitted_pages(self):
+        selected, skipped = _bounded_page_indexes(range(25))
+        self.assertEqual(selected, list(range(20)))
+        self.assertEqual(skipped, 5)
 
     def test_only_supported_languages_are_accepted(self):
         with self.assertRaisesRegex(ValueError, "eng, hin and mar"):
