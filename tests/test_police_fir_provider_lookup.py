@@ -61,6 +61,18 @@ class PoliceFirProviderLookupTests(unittest.TestCase):
         with self.assertRaises(HTTPException):
             police_fir_provider_lookup(fir_number="45", year=2024, station="Shivajinagar")
 
+
+    def test_year_is_required_when_number_does_not_include_it(self):
+        with self.assertRaises(HTTPException):
+            police_fir_provider_lookup(fir_number="45", station_code="19372021")
+
+    @patch("app.main._ecourtsindia_data_get")
+    def test_rejects_provider_payload_without_availability_status(self, provider_get):
+        provider_get.return_value = {"data": {"fir": {}}}
+        with self.assertRaises(HTTPException) as context:
+            police_fir_provider_lookup(fir_number="0045/2026", station_code="19372021")
+        self.assertEqual(context.exception.status_code, 502)
+
     def test_rejects_invalid_fir_number_and_year(self):
         with self.assertRaises(HTTPException):
             police_fir_provider_lookup(fir_number="*", year=2024, station_code="19372021")
