@@ -104,6 +104,8 @@ class DocumentAnalysisTests(unittest.TestCase):
         self.assertIn("[PDF page 2 - OCR]", prompt)
         self.assertIn("OCR page two", prompt)
         self.assertEqual(result["source_page_count"], 3)
+        self.assertEqual(result["pages_extracted"], 3)
+        self.assertEqual(result["pages_omitted"], 0)
         self.assertEqual(result["ocr"]["pages_skipped"], 1)
 
     def test_scanned_pdf_only_ocr_processes_first_twenty_missing_pages(self):
@@ -137,6 +139,27 @@ class DocumentAnalysisTests(unittest.TestCase):
         self.assertIn("[PDF page 22]\n[No selectable text on this page]", prompt)
         self.assertEqual(result["ocr"]["pages_processed"], 20)
         self.assertEqual(result["ocr"]["pages_skipped"], 2)
+
+    def test_pdf_text_extraction_is_capped_and_omitted_pages_are_reported(self):
+        class Page:
+            def extract_text(self):
+                return "Page content"
+
+        class Reader:
+            def __init__(self, _stream):
+                self.pages = [Page() for _ in range(205)]
+
+        upload = UploadFile(filename="large-page-count.pdf", file=io.BytesIO(b"pdf bytes"))
+        with patch.dict(sys.modules, {"pypdf": types.SimpleNamespace(PdfReader=Reader)}), patch(
+            "app.main._require_privacy_consent", return_value={"id": "test"}
+        ), patch("app.main.ask_model", return_value={"answer": "summary"}) as model:
+            result = asyncio.run(analyze(FakeRequest(), upload))
+        prompt = model.call_args.args[0]
+        self.assertEqual(result["source_page_count"], 205)
+        self.assertEqual(result["pages_extracted"], 200)
+        self.assertEqual(result["pages_omitted"], 5)
+        self.assertIn("[PDF page 200]", prompt)
+        self.assertNotIn("[PDF page 201]", prompt)
 
     def test_ai_processing_consent_is_checked_before_file_read_or_model_call(self):
         upload = UploadFile(filename="notice.txt", file=io.BytesIO(b"private text"))
