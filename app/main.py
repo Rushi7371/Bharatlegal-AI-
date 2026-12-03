@@ -2631,9 +2631,14 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
             from app.document_ocr import ocr_pdf_pages
             reader = PdfReader(io.BytesIO(data))
             page_count = len(reader.pages)
+            # Bound parser work for PDFs with extreme page counts, even when the
+            # upload itself is below the byte limit. Report omitted pages explicitly.
+            max_pdf_pages = 200
+            pages_to_extract = min(page_count, max_pdf_pages)
             extracted_pages = []
             missing_page_indexes = []
-            for index, page in enumerate(reader.pages):
+            for index in range(pages_to_extract):
+                page = reader.pages[index]
                 page_text = (page.extract_text() or "").strip()
                 if page_text:
                     extracted_pages.append(f"[PDF page {index + 1}]\n{page_text}")
@@ -2675,6 +2680,8 @@ Return a structured document review with these sections:\n1. Document identity: 
         "filename": file.filename,
         "characters_reviewed": len(text),
         "source_page_count": page_count,
+        "pages_extracted": min(page_count, 200) if page_count is not None else None,
+        "pages_omitted": max(0, page_count - 200) if page_count is not None else 0,
         "ocr": ocr_metadata,
         "extraction_truncated": was_truncated,
         "analysis": ask_model(prompt, language),
