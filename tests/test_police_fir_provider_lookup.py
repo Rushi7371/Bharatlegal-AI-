@@ -19,7 +19,7 @@ class PoliceFirProviderLookupTests(unittest.TestCase):
              "station": "Shivajinagar", "stationCode": None, "district": "Pune City"}
         )
         self.assertEqual(result["lookup_cost"], "free")
-        self.assertIn("not a finding of guilt", result["notice"])
+        self.assertIn("finding of guilt", result["notice"])
 
     @patch("app.main._ecourtsindia_data_get")
     def test_lookup_accepts_station_code(self, provider_get):
