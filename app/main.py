@@ -2194,6 +2194,7 @@ def _ecourtsindia_data_get(path: str, query: dict | None = None, method: str = "
         "/api/partner/v2/facets/search",
         "/api/partner/causelist/",
         "/api/partner/acts/",
+        "/api/partner/fir/lookup",
         "/api/partner/enums",
     )
     if not path.startswith(allowed):
@@ -2360,6 +2361,46 @@ def court_case_search(
     if state:
         params["stateCodes"] = state[:12]
     return _ecourtsindia_data_get("/api/partner/search", params)
+
+
+@app.get("/api/police-fir/provider/lookup")
+def police_fir_provider_lookup(
+    state: str = "MH",
+    fir_number: str = "",
+    year: int = 0,
+    station: str = "",
+    station_code: str = "",
+    district: str = "",
+):
+    """Free FIR availability lookup through the configured third-party partner API."""
+    import re
+    state = state.strip().upper()
+    fir_number = fir_number.strip()
+    station = station.strip()
+    station_code = station_code.strip()
+    district = district.strip()
+    if not re.fullmatch(r"[A-Z]{2,3}", state):
+        raise HTTPException(422, "Enter a valid state code, such as MH.")
+    if not fir_number or len(fir_number) > 40 or not re.fullmatch(r"[A-Za-z0-9()/ .-]+", fir_number):
+        raise HTTPException(422, "Enter a valid FIR number.")
+    if year and not 1900 <= year <= 2100:
+        raise HTTPException(422, "Enter a valid four-digit FIR year.")
+    if bool(station) == bool(station_code):
+        raise HTTPException(422, "Provide exactly one police station name or station code.")
+    if station and (len(station) > 120 or not district or len(district) > 80):
+        raise HTTPException(422, "Station-name lookup requires a district; keep both within the allowed length.")
+    if station_code and not re.fullmatch(r"[A-Za-z0-9_-]{2,32}", station_code):
+        raise HTTPException(422, "Invalid police station code.")
+    params = {"state": state, "firNumber": fir_number, "year": year or None,
+              "station": station or None, "stationCode": station_code or None,
+              "district": district or None}
+    result = _ecourtsindia_data_get("/api/partner/fir/lookup", params)
+    return {
+        "provider": "eCourtsIndia (independent, non-government data provider)",
+        "lookup_cost": "free",
+        "result": result,
+        "notice": "Availability means the provider reports a published FIR copy. It is not a finding of guilt, an official police certification, or a complete FIR search of all records."
+    }
 
 
 @app.get("/api/courts/advanced-search")
