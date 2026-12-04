@@ -36,6 +36,16 @@ class AdvocateNetworkReadinessTests(unittest.TestCase):
         self.assertIn("State Bar Council source", page)
         self.assertNotIn("<form", page.lower())
 
+    def test_staff_roles_are_server_allowlisted_and_staff_route_is_gated(self):
+        main = (ROOT / "app" / "main.py").read_text()
+        self.assertIn("BHARATLEGAL_ADMIN_EMAILS", main)
+        self.assertIn("BHARATLEGAL_ADVOCATE_REVIEWER_EMAILS", main)
+        self.assertIn("def _require_staff", main)
+        self.assertIn('@app.get("/api/advocate/verification/staff")', main)
+        self.assertIn('staff = _require_staff(request)', main)
+        self.assertIn('"records_enabled": False', main)
+        self.assertNotIn("role: str =", main)
+
 
 if __name__ == "__main__":
     unittest.main()
