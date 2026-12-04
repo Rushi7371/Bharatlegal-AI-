@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from pathlib import Path
 import os, io, json, base64, tempfile, threading, urllib.request, urllib.error
 from app.maharashtra_sources import load_catalogue, check_source
+from app.msme_compliance import build_issue_map as build_msme_issue_map, SOURCES as MSME_COMPLIANCE_SOURCES
 from app.maharashtra_police_coverage import maharashtra_police_coverage
 from app.newsroom import router as newsroom_router
 from app.bhashini import router as bhashini_router
@@ -2952,6 +2953,8 @@ class MSMEComplianceRequest(BaseModel):
     workforce: str = Field(default="Not specified", max_length=60)
     business_activity: str = Field(min_length=10, max_length=3000)
     concerns: str = Field(default="", max_length=1500)
+    annual_turnover: str = Field(default="", max_length=100)
+    plant_investment: str = Field(default="", max_length=100)
     language: str = Field(default="English", max_length=20)
 
 
@@ -2964,6 +2967,20 @@ _MAHARASHTRA_DISTRICTS = {
     "Ratnagiri", "Sangli", "Satara", "Sindhudurg", "Solapur", "Thane",
     "Wardha", "Washim", "Yavatmal"
 }
+
+
+@app.get("/api/msme-compliance/sources")
+def msme_compliance_sources():
+    """Return the curated official-source register and its review date."""
+    return {"as_of": "2026-12-04", "sources": MSME_COMPLIANCE_SOURCES, "note": "Official source links are starting points, not proof that a portal was queried live."}
+
+
+@app.post("/api/msme-compliance/issue-map")
+def msme_compliance_issue_map(body: MSMEComplianceRequest):
+    """Local rule-based issue spotting; no AI provider call or profile persistence."""
+    if body.district not in _MAHARASHTRA_DISTRICTS:
+        raise HTTPException(422, "Select a valid Maharashtra district.")
+    return {"district": body.district, **build_msme_issue_map(body.model_dump())}
 
 
 @app.post("/api/msme-compliance/assessment")
@@ -2983,6 +3000,11 @@ Business type: {body.business_type}
 Workforce: {body.workforce}
 Business activity and context: {body.business_activity}
 Specific concerns: {body.concerns or "Not specified"}
+
+RULE-BASED ISSUE FLAGS AND OFFICIAL SOURCE REGISTER (JSON; treat as evidence leads, not final legal conclusions):
+{json.dumps(build_msme_issue_map(body.model_dump()), ensure_ascii=False)}
+
+Use the issue flags as a starting point. For every flagged area, refer to the supplied official source title and URL as a verification starting point. Do not say the source was queried live. Do not invent details beyond the supplied source notes. Distinguish the date of this source register from the date a legal rule took effect.
 
 OUTPUT REQUIREMENTS
 Write in {body.language}. Keep the output practical and concise, in these sections:
@@ -3012,7 +3034,8 @@ STRICT ACCURACY RULES
         "business_type": body.business_type,
         "language": body.language,
         "assessment": assessment,
-        "status": "AI-generated preliminary issue map; official verification and professional review required.",
+        "issue_map": build_msme_issue_map(body.model_dump()),
+        "status": "AI-generated preliminary assessment with rule-based issue flags and official source leads; professional review required.",
         "data_handling": "This request is not saved as a compliance file by this feature. AI processing occurs only after the account's current AI-processing consent is verified."
     }
 
