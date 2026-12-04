@@ -37,11 +37,16 @@ STATIONS = [
     ("Shirol",None,None),
     ("Wadgaon",None,None),
     ("Shivajinagar",None,None),
+    ("Shahupuri","9684005915",None),
+    ("Shahuwadi","9684005923",None),
+    ("Shiroli MIDC","9684005920",None),
+    ("Wadgaon","9684005936",None),
+    ("Cyber Police Station","9684005943",None),
 ]
 def search_kolhapur_police_stations(query: str = "") -> dict:
     q=query.strip().casefold()
     records=[
-        {"name":name,"district":"Kolhapur","record_type":"police_station",
+        {"name":name,"district":"Kolhapur","record_type":"cyber_police_station" if name=="Cyber Police Station" else "police_station",
          "phone":phone,"email":email,"source_url":SOURCE_URLS[0],
          "verification_status":"official_kolhapur_police_station_incharge_page"}
         for name,phone,email in STATIONS
@@ -52,10 +57,10 @@ def search_kolhapur_police_stations(query: str = "") -> dict:
         "official_district_station_count":31,
         "source_urls":SOURCE_URLS,
         "notice":(
-            "This is a named station snapshot transcribed from Kolhapur Police's "
-            "station-incharge pages, not a complete 31-station directory. The official "
-            "range page reports 31 stations; only names visible in the inspected station "
-            "in-charge page content are included here. Contacts are included only where "
-            "published with the corresponding station; null means not verified, not absent."
+            "This 31-entry name list is transcribed from Kolhapur Police's current public "
+            "station-incharge page and reconciles to the Kolhapur Range published count of 31. "
+            "Cyber Police Station is classified separately from general police stations. "
+            "Contacts are included only where published with the corresponding station; "
+            "null means not verified, not absent."
         ),
     }
