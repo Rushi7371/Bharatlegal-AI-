@@ -28,13 +28,22 @@
 const KEY="bharatlegal_compliance_calendar_v1";
 const $=id=>document.getElementById(id);
 let items=[],editing=null;
+
+const DB_NAME="bharatlegal_evidence_v1",STORE="files";
+function dbOpen(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE,{keyPath:"id"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function dbPut(record){const db=await dbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).put(record);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
+async function dbGet(id){const db=await dbOpen();return new Promise((resolve,reject)=>{const req=db.transaction(STORE).objectStore(STORE).get(id);req.onsuccess=()=>{db.close();resolve(req.result)};req.onerror=()=>{db.close();reject(req.error)}})}
+async function dbDelete(id){const db=await dbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).delete(id);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
+async function dbClear(){const db=await dbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).clear();tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
+const fileId=()=>"file_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,9);
+
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"[]");items=Array.isArray(x)?x.filter(v=>v&&typeof v==="object"&&typeof v.id==="string"&&typeof v.title==="string"&&typeof v.date==="string"):[]}catch(e){items=[]}}
 function save(){localStorage.setItem(KEY,JSON.stringify(items))}
 function day(s){const a=s.split("-").map(Number);return Date.UTC(a[0],a[1]-1,a[2])}
 function today(){const d=new Date();return new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))}
 function delta(date){return Math.round((day(date)-today().getTime())/86400000)}
 function esc(s){return String(s||"")}
-function reset(){editing=null;$("eventForm").reset();$("eventReminder").value="7";$("formTitle").textContent="Add a reminder";$("saveBtn").textContent="Save reminder";$("cancelEdit").hidden=true}
+function reset(){editing=null;$("eventForm").reset();$("eventFiles").value="";$("eventReminder").value="7";$("formTitle").textContent="Add a reminder";$("saveBtn").textContent="Save reminder";$("cancelEdit").hidden=true}
 function create(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
 function render(){
  const open=items.filter(x=>!x.done),over=open.filter(x=>delta(x.date)<0),soon=open.filter(x=>delta(x.date)>=0&&delta(x.date)<=30);
@@ -49,6 +58,18 @@ function render(){
   if(item.authority)left.appendChild(create("div","meta","Confirmed by: "+item.authority));
   if(item.source){const a=create("a","meta","Open reference ↗");a.href=item.source;a.target="_blank";a.rel="noopener noreferrer";left.appendChild(a)}
   if(item.notes)left.appendChild(create("div","meta",item.notes));
+
+  if(Array.isArray(item.evidence)&&item.evidence.length){
+   const evidenceBox=create("div","meta","Supporting evidence · "+item.evidence.length+" file(s)");
+   item.evidence.forEach(meta=>{
+    const line=create("div","actions"),download=create("button","","↧ "+meta.name),removeFile=create("button","danger","Remove");
+    download.type="button";download.addEventListener("click",()=>downloadEvidence(meta));
+    removeFile.type="button";removeFile.addEventListener("click",()=>removeEvidence(item.id,meta.id));
+    line.append(download,removeFile);evidenceBox.appendChild(line);
+   });
+   left.appendChild(evidenceBox);
+  }
+
   let status=item.done?"Completed":delta(item.date)<0?"Overdue":delta(item.date)===0?"Due today":delta(item.date)<=30?"Due in "+delta(item.date)+" days":"Upcoming";
   left.appendChild(create("span","tag"+(!item.done&&delta(item.date)<0?" overdue":!item.done&&delta(item.date)<=30?" soon":""),status));
   if(item.repeat&&item.repeat!=="none")left.appendChild(create("span","tag","Repeats "+item.repeat+" after completion"));
@@ -81,7 +102,11 @@ function complete(id){
  }
  save();render();showAlerts();
 }
-function remove(id){if(!confirm("Delete this reminder?"))return;items=items.filter(x=>x.id!==id);save();render();if(editing===id)reset()}
+async function remove(id){if(!confirm("Delete this reminder and its local evidence files?"))return;const old=items.find(x=>x.id===id);for(const f of (old?.evidence||[])){try{await dbDelete(f.id)}catch(e){}}items=items.filter(x=>x.id!==id);save();render();if(editing===id)reset()}
+
+async function downloadEvidence(meta){try{const row=await dbGet(meta.id);if(!row){alert("This local file is no longer available. It may have been cleared by the browser.");return}const url=URL.createObjectURL(row.blob),a=create("a");a.href=url;a.download=meta.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){alert("Could not open the local evidence file.")}}
+async function removeEvidence(eventId,fileIdValue){const item=items.find(x=>x.id===eventId);if(!item)return;if(!confirm("Remove this evidence file from this reminder?"))return;item.evidence=(item.evidence||[]).filter(f=>f.id!==fileIdValue);try{await dbDelete(fileIdValue)}catch(e){}save();render()}
+
 function startEdit(x){editing=x.id;$("eventTitle").value=x.title;$("eventDate").value=x.date;$("eventCategory").value=x.category;$("eventAuthority").value=x.authority||"";$("eventSource").value=x.source||"";$("eventReminder").value=String(x.reminder??7);$("eventRepeat").value=x.repeat||"none";$("eventNotes").value=x.notes||"";$("formTitle").textContent="Edit reminder";$("saveBtn").textContent="Update reminder";$("cancelEdit").hidden=false;window.scrollTo({top:0,behavior:"smooth"})}
 $("eventForm").addEventListener("submit",async e=>{
  e.preventDefault();const title=$("eventTitle").value.trim(),date=$("eventDate").value;
@@ -104,7 +129,7 @@ $("eventForm").addEventListener("submit",async e=>{
 });
 $("cancelEdit").addEventListener("click",reset);
 $("filterStatus").addEventListener("change",render);$("filterCategory").addEventListener("change",render);
-$("clearBtn").addEventListener("click",()=>{if(!items.length)return;if(!confirm("Permanently clear all reminders stored in this browser? Export a backup first if needed."))return;items=[];save();try{await dbClear()}catch(e){}reset();render()});
+$("clearBtn").addEventListener("click",async()=>{if(!items.length)return;if(!confirm("Permanently clear all reminders stored in this browser? Export a backup first if needed."))return;items=[];save();try{await dbClear()}catch(e){}reset();render()});
 $("exportBtn").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),items},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=create("a");a.href=url;a.download="bharatlegal-compliance-calendar-backup.json";a.click();URL.revokeObjectURL(url)});
 function showAlerts(){
  const due=items.filter(x=>!x.done&&delta(x.date)<=Number(x.reminder??7));
