@@ -119,3 +119,13 @@ python -m unittest tests.test_compliance_calendar -v
 - Client-initiated booking, engagement, payment, escrow and fee negotiation remain disabled until the legal model is reviewed and approved.
 - Official reference: Ministry of Law and Justice / PIB, "Regulation for Online Legal Services", 9 August 2024: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2043470&lang=2&reg=3
 - Official reference: Bar Council of India Rules: https://www.barcouncilofindia.org/info/bci-rules
+
+
+## Advocate Network — pre-launch design
+- A separate `/advocate-network` page explains the proposed professional network and its regulatory gate.
+- The page is informational only. It does not collect advocate applications, publish profiles, match clients, sell leads, accept bookings or process payments.
+- A future verification workflow must distinguish user-submitted evidence from independent confirmation by the issuing State Bar Council. A self-declaration or uploaded Sanad image alone is not independent verification.
+- Proposed verification evidence may include enrolment details and Certificate of Practice / verification status where applicable; the exact checks and profile fields require counsel and Bar Council review.
+- Rule 36 restricts direct or indirect solicitation and advertising. The Ministry of Law and Justice's Lok Sabha answer of 9 August 2024 says the prohibition remained in force and notes BCI directions for cease-and-desist notices to online platforms.
+- Primary references: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2043470&lang=2&reg=3 ; https://www.barcouncilofindia.org/info/bci-rules ; Maharashtra & Goa advocate portal: https://app.barcouncilmahgoa.org/
+- No assumption is made that a generic lawyer marketplace, paid placement, referral commission, lead sale or booking flow is permitted.
