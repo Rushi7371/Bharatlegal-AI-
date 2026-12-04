@@ -24,6 +24,18 @@ class AdvocateNetworkReadinessTests(unittest.TestCase):
         self.assertNotIn("<form", page.lower())
         self.assertNotIn('type="submit"', page.lower())
 
+    def test_verification_desk_is_non_persistent_demo_only(self):
+        page = (ROOT / "static" / "advocate-verification-desk.html").read_text()
+        workspace = (ROOT / "static" / "workspace.html").read_text()
+        main = (ROOT / "app" / "main.py").read_text()
+        self.assertIn('href="/advocate-verification-desk"', workspace)
+        self.assertIn('@app.get("/advocate-verification-desk"', main)
+        self.assertIn("does not accept applications", page)
+        self.assertIn("not saved or transmitted", page)
+        self.assertIn("do not enter names, enrolment numbers", page)
+        self.assertIn("State Bar Council source", page)
+        self.assertNotIn("<form", page.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

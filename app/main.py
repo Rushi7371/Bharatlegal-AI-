@@ -3072,6 +3072,10 @@ def msme_compliance_page():
 def compliance_calendar_page():
     return FileResponse(BASE / "static" / "compliance-calendar.html", headers={"Cache-Control": "no-store"})
 
+@app.get("/advocate-verification-desk", include_in_schema=False)
+def advocate_verification_desk_page():
+    return FileResponse(BASE / "static" / "advocate-verification-desk.html", headers={"Cache-Control": "no-store"})
+
 @app.get("/advocate-network", include_in_schema=False)
 def advocate_network_page():
     return FileResponse(BASE / "static" / "advocate-network.html", headers={"Cache-Control": "no-store"})
