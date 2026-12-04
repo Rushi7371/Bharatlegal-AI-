@@ -70,3 +70,33 @@ python -m unittest tests.test_msme_compliance tests.test_msme_compliance_page te
 The MSME page now uses the public `POST /api/msme-compliance/issue-map` endpoint to provide an on-screen, deterministic preliminary issue map without account authentication, AI-provider calls or profile persistence. The guest output includes the supplied business profile, rule-based review flags, facts to confirm, official source links and limitations. It must not be described as an AI-generated legal opinion or a verified compliance result.
 
 The separate `POST /api/msme-compliance/assessment` endpoint remains account-authenticated and consent-gated for any future AI-generated explanation. Guest mode does not bypass that privacy boundary.
+
+
+# Compliance Calendar — Guest Mode
+
+## Purpose
+A separate, optional BharatLegal AI module for users to track dates that they have independently confirmed with a qualified professional or official authority.
+
+## Guest-mode behaviour
+- No sign-in required.
+- Records are stored in browser localStorage on the current device only.
+- No business profile or reminder data is sent to BharatLegal AI servers.
+- Users can add, edit, complete, reopen, delete, filter and export a JSON backup of reminders.
+- Optional monthly/yearly recurrence creates the next reminder only after the user marks the current one complete.
+- The page shows overdue and due-soon alerts when opened.
+
+## Date and legal safeguards
+- Users enter the due date; the product does not calculate, infer or prescribe statutory filing dates.
+- The optional authority and reference fields help the user record who confirmed the date and where it came from.
+- Recurrence is a user-selected personal reminder pattern, not a statement of statutory frequency.
+- No live government portal, filing status, licence register, email, push or background notification is checked or sent.
+- Clearing browser storage may erase reminders. Users should export a backup if they need a copy.
+
+## Route
+- `/compliance-calendar`
+
+## Verification
+Run:
+```bash
+python -m unittest tests.test_compliance_calendar -v
+```

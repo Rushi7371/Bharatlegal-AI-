@@ -3068,6 +3068,10 @@ def newsroom_page():
 def msme_compliance_page():
     return FileResponse(BASE / "static" / "msme-compliance.html", headers={"Cache-Control": "no-store"})
 
+@app.get("/compliance-calendar", include_in_schema=False)
+def compliance_calendar_page():
+    return FileResponse(BASE / "static" / "compliance-calendar.html", headers={"Cache-Control": "no-store"})
+
 @app.get("/exams", include_in_schema=False)
 def exams_page():
     return FileResponse(BASE / "static" / "exams.html")
