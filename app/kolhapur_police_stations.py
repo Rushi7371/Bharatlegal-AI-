@@ -35,12 +35,11 @@ STATIONS = [
     ("Gadhinglaj",None,"gadhinglajps.kop@mahapolice.gov.in"),
     ("Shahapur","0231-2440533",None),
     ("Shirol",None,None),
-    ("Wadgaon",None,None),
+    ("Wadgaon","9684005936",None),
     ("Shivajinagar",None,None),
     ("Shahupuri","9684005915",None),
     ("Shahuwadi","9684005923",None),
     ("Shiroli MIDC","9684005920",None),
-    ("Wadgaon","9684005936",None),
     ("Cyber Police Station","9684005943",None),
 ]
 def search_kolhapur_police_stations(query: str = "") -> dict:
