@@ -19,7 +19,7 @@ class ComplianceCalendarPageTests(unittest.TestCase):
             'id="eventTitle"', 'id="eventDate"', 'id="eventCategory"',
             'id="eventReminder"', 'id="eventRepeat"', 'id="eventList"',
             'id="exportBtn"', 'localStorage', 'bharatlegal_compliance_calendar_v1',
-            'No background, email or push notifications',
+            'does not send background, email or push notifications',
         ):
             self.assertIn(marker, page)
         self.assertNotIn('fetch("/api/', page)
