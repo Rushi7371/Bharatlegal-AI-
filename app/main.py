@@ -631,6 +631,24 @@ def _current_user(request: Request):
         raise HTTPException(401, "Your session has expired. Please sign in again.")
     return {"id": row["id"], "email": row["email"]}
 
+def _configured_account_role(email: str) -> str:
+    """Resolve staff roles only from server-side deployment allowlists; never from client input."""
+    normalized = email.strip().lower()
+    admins = {x.strip().lower() for x in os.getenv("BHARATLEGAL_ADMIN_EMAILS", "").split(",") if x.strip()}
+    reviewers = {x.strip().lower() for x in os.getenv("BHARATLEGAL_ADVOCATE_REVIEWER_EMAILS", "").split(",") if x.strip()}
+    if normalized in admins:
+        return "admin"
+    if normalized in reviewers:
+        return "advocate_reviewer"
+    return "user"
+
+def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer")):
+    user = _current_user(request)
+    role = _configured_account_role(user["email"])
+    if role not in allowed_roles:
+        raise HTTPException(403, "This workspace is restricted to authorised BharatLegal operations staff.")
+    return {**user, "role": role}
+
 class AccountCredentials(BaseModel):
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=12, max_length=256)
@@ -695,7 +713,32 @@ def account_login(body: AccountCredentials, request: Request, response: Response
 
 @app.get("/api/account/me")
 def account_me(request: Request):
-    return {"user": _current_user(request)}
+    user = _current_user(request)
+    return {"user": {**user, "role": _configured_account_role(user["email"])}}
+
+@app.get("/api/advocate/verification/staff")
+def advocate_verification_staff_workspace(request: Request):
+    staff = _require_staff(request)
+    return {
+        "ok": True,
+        "role": staff["role"],
+        "workspace": "advocate_verification",
+        "records_enabled": False,
+        "message": "Authorised staff access confirmed. Real advocate records remain disabled until secure storage, audit logging and approved verification procedures are deployed."
+    }
+
+@app.get("/api/advocate/verification/access")
+def advocate_verification_access(request: Request):
+    """Expose the signed-in user's server-resolved staff access; no applicant data is returned."""
+    user = _current_user(request)
+    role = _configured_account_role(user["email"])
+    return {
+        "authenticated": True,
+        "authorised": role in ("admin", "advocate_reviewer"),
+        "role": role,
+        "operational_records_enabled": False,
+        "message": "Staff role is resolved from server-side deployment configuration. Applicant records remain disabled until secure storage, audit logging and approved verification procedures are implemented."
+    }
 
 @app.post("/api/account/logout")
 def account_logout(request: Request, response: Response):
