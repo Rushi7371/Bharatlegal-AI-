@@ -11,10 +11,11 @@ class MSMECompliancePageContractTests(unittest.TestCase):
     def test_demo_page_has_simple_business_profile_and_consent_notice(self):
         page = (Path(__file__).resolve().parents[1] / "static" / "msme-compliance.html").read_text()
         for marker in ('id="district"', 'id="businessType"', 'id="activity"',
-                       'id="generate"', 'AI-processing preference',
-                       '/api/msme-compliance/assessment', 'id="copy"', 'id="print"'):
+                       'id="generate"', 'Guest mode', 'No external AI processing',
+                       '/api/msme-compliance/issue-map', 'id="copy"', 'id="print"'):
             self.assertIn(marker, page)
         self.assertIn('credentials:"same-origin"', page)
+        self.assertNotIn('/api/msme-compliance/assessment', page)
 
 
 if __name__ == "__main__":
