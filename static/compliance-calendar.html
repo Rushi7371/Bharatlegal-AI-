@@ -19,7 +19,7 @@
 <div class="grid2"><div class="field"><label for="eventReminder">Reminder lead time</label><select id="eventReminder"><option value="0">On due date</option><option value="1">1 day before</option><option value="7" selected>7 days before</option><option value="15">15 days before</option><option value="30">30 days before</option></select></div><div class="field"><label for="eventRepeat">Repeat</label><select id="eventRepeat"><option value="none">No repeat</option><option value="monthly">Monthly after completion</option><option value="yearly">Yearly after completion</option></select></div></div>
 <div class="field"><label for="eventNotes">Notes (optional)</label><textarea id="eventNotes" maxlength="1000" placeholder="What needs to be prepared or checked?"></textarea><div class="hint">Do not enter passwords, personal identifiers or confidential client details.</div></div>
 <div class="actions"><button class="btn primary" id="saveBtn" type="submit">Save reminder</button><button class="btn" id="cancelEdit" type="button" hidden>Cancel edit</button></div></form>
-<div class="storage">Reminders are stored only in this browser using local device storage.</div></section>
+<div class="storage">Reminders and evidence files are stored only in this browser on this device. Exported JSON includes reminder details, not file contents.</div></section>
 <section class="panel"><div class="listhead"><h2>Your reminders</h2><div class="filters"><select id="filterStatus"><option value="open">Open</option><option value="all">All</option><option value="done">Completed</option></select><select id="filterCategory"><option value="all">All categories</option><option>GST / Tax</option><option>Labour / Payroll</option><option>Licence / Renewal</option><option>Factory / Safety</option><option>Environment / MPCB</option><option>Corporate filing</option><option>Court / Case</option><option>Other</option></select></div></div><div id="alertBanner" class="notice hidden" role="status" aria-live="polite"></div><div id="eventList" aria-live="polite"></div><div class="actions"><button class="btn" id="exportBtn" type="button">Export backup</button><button class="btn danger" id="clearBtn" type="button">Clear all</button></div><div class="storage">Reminder alerts appear when you open this calendar. This first version does not send background, email or push notifications.</div></section></div>
 </div></main></div>
 <script>
@@ -83,19 +83,28 @@ function complete(id){
 }
 function remove(id){if(!confirm("Delete this reminder?"))return;items=items.filter(x=>x.id!==id);save();render();if(editing===id)reset()}
 function startEdit(x){editing=x.id;$("eventTitle").value=x.title;$("eventDate").value=x.date;$("eventCategory").value=x.category;$("eventAuthority").value=x.authority||"";$("eventSource").value=x.source||"";$("eventReminder").value=String(x.reminder??7);$("eventRepeat").value=x.repeat||"none";$("eventNotes").value=x.notes||"";$("formTitle").textContent="Edit reminder";$("saveBtn").textContent="Update reminder";$("cancelEdit").hidden=false;window.scrollTo({top:0,behavior:"smooth"})}
-$("eventForm").addEventListener("submit",e=>{
+$("eventForm").addEventListener("submit",async e=>{
  e.preventDefault();const title=$("eventTitle").value.trim(),date=$("eventDate").value;
  if(!title||!date){return}
  const source=$("eventSource").value.trim();
  if(source&&!/^https:\/\//i.test(source)){alert("Please enter a full HTTPS reference link, or leave it blank.");return}
  const prev=items.find(x=>x.id===editing);
- const value={id:editing||("ev_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8)),title,date,category:$("eventCategory").value,authority:$("eventAuthority").value.trim(),source,reminder:Number($("eventReminder").value),repeat:$("eventRepeat").value,notes:$("eventNotes").value.trim(),done:prev?prev.done:false,createdAt:prev?prev.createdAt:new Date().toISOString()};
+ const chosen=Array.from($("eventFiles").files||[]);
+ if(chosen.length>5){alert("Please attach no more than 5 files to one reminder.");return}
+ if(chosen.some(file=>file.size>8*1024*1024)){alert("Each evidence file must be 8 MB or smaller.");return}
+ const allowed=/\.(pdf|png|jpe?g|webp|doc|docx)$/i;
+ if(chosen.some(file=>!allowed.test(file.name))){alert("Allowed file types: PDF, PNG, JPG, WEBP, DOC and DOCX.");return}
+ const id=editing||("ev_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8));
+ const evidence=[...(prev?.evidence||[])];
+ try{for(const file of chosen){const fid=fileId();await dbPut({id:fid,eventId:id,name:file.name,type:file.type,size:file.size,blob:file,addedAt:new Date().toISOString()});evidence.push({id:fid,name:file.name,type:file.type,size:file.size})}}
+ catch(err){alert("Could not store the evidence file in this browser. Check available storage and try again.");return}
+ const value={id,title,date,category:$("eventCategory").value,authority:$("eventAuthority").value.trim(),source,reminder:Number($("eventReminder").value),repeat:$("eventRepeat").value,notes:$("eventNotes").value.trim(),evidence,done:prev?prev.done:false,createdAt:prev?prev.createdAt:new Date().toISOString()};
  if(editing)items=items.map(x=>x.id===editing?value:x);else items.push(value);
  save();reset();render();
 });
 $("cancelEdit").addEventListener("click",reset);
 $("filterStatus").addEventListener("change",render);$("filterCategory").addEventListener("change",render);
-$("clearBtn").addEventListener("click",()=>{if(!items.length)return;if(!confirm("Permanently clear all reminders stored in this browser? Export a backup first if needed."))return;items=[];save();reset();render()});
+$("clearBtn").addEventListener("click",()=>{if(!items.length)return;if(!confirm("Permanently clear all reminders stored in this browser? Export a backup first if needed."))return;items=[];save();try{await dbClear()}catch(e){}reset();render()});
 $("exportBtn").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),items},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=create("a");a.href=url;a.download="bharatlegal-compliance-calendar-backup.json";a.click();URL.revokeObjectURL(url)});
 function showAlerts(){
  const due=items.filter(x=>!x.done&&delta(x.date)<=Number(x.reminder??7));
