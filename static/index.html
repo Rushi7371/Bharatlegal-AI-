@@ -22,11 +22,10 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
  <div class="panel" id="policeDirectory">
   <div class="panelhead"><div><h2>Find a police station</h2><div class="muted">Search the published Maharashtra police directory. Results are shown here; no need to browse separate district websites.</div></div><span class="tag">ONE SEARCH</span></div>
   <form id="maharashtraUnifiedPoliceForm" class="row">
-   <input id="maharashtraUnifiedPoliceQuery" class="field" style="flex:2;min-width:190px" type="search" maxlength="100" placeholder="Station, area, unit or contact">
-   <input id="maharashtraUnifiedPoliceDistrict" class="field" style="flex:1;min-width:145px" maxlength="100" placeholder="District (optional)">
+   <input id="maharashtraUnifiedPoliceQuery" class="field" style="flex:1;min-width:190px" type="search" maxlength="100" required placeholder="Enter station, area or district">
    <button class="btn" type="submit">Search</button>
   </form>
-  <div id="maharashtraUnifiedPoliceResults" class="result" aria-live="polite">Enter a station, area or district to search.</div>
+  <div id="maharashtraUnifiedPoliceResults" class="result" aria-live="polite">Search by police station, locality or district to see matching entries.</div>
   <small class="muted">Directory coverage varies by district. Listings are published-source records, not a live police dispatch or CCTNS connection.</small>
  </div>
  <div class="panel" id="policeEmergency" style="margin-top:16px">
@@ -413,10 +412,10 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   e.preventDefault();
   const out=document.getElementById('maharashtraUnifiedPoliceResults');
   const q=document.getElementById('maharashtraUnifiedPoliceQuery')?.value.trim()||'';
-  const district=document.getElementById('maharashtraUnifiedPoliceDistrict')?.value.trim()||'';
+  if(q.length<2){out.textContent='Enter at least 2 characters to search.';return}
   out.textContent='Searching published records across Maharashtra…';
   try{
-   const params=new URLSearchParams();if(q)params.set('q',q);if(district)params.set('district',district);
+   const params=new URLSearchParams({q});
    const r=await fetch('/api/police-fir/maharashtra-directory?'+params.toString());
    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Directory search failed.');
    const records=d.records||[];
@@ -426,8 +425,6 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    out.innerHTML='<strong>'+escapeHtml(d.count)+' matching record(s) · '+escapeHtml(d.datasets_searched)+' datasets searched</strong>'+(records.length?'<div class="stack" style="margin-top:10px">'+cards+'</div>':'<p>No matching entries in the available snapshots.</p>')+'<small>'+escapeHtml(d.notice||'')+'</small>'+(notices?'<details style="margin-top:10px"><summary>Dataset coverage notes ('+(d.dataset_notices||[]).length+')</summary><ul>'+notices+'</ul></details>':'')+(sources?'<details style="margin-top:10px"><summary>Official source references ('+(d.source_urls||[]).length+')</summary><ul>'+sources+'</ul></details>':'');
   }catch(err){out.textContent=err.message||'Could not search the Maharashtra directory.'}
  });
- const unifiedPoliceOut=document.getElementById('maharashtraUnifiedPoliceResults');
- if(unifiedPoliceOut)unifiedPoliceForm?.requestSubmit();
  // Catalogue retrieval is intentionally user-triggered: uncached provider requests may incur a fee.
  document.getElementById('firLoadCatalog')?.addEventListener('click',async e=>{
   const btn=e.currentTarget;loading(btn,true,'Load Maharashtra station list');
