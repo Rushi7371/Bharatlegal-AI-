@@ -10,7 +10,7 @@ class AdvocateNetworkReadinessTests(unittest.TestCase):
         page = (ROOT / "static" / "advocate-network.html").read_text()
         index = (ROOT / "static" / "index.html").read_text()
         main = (ROOT / "app" / "main.py").read_text()
-        self.assertIn('href=\'/advocate-network\'', index)
+        self.assertIn("location.href='/advocate-network'", index)
         self.assertIn('@app.get("/advocate-network"', main)
         self.assertIn("Not open for public listings or hiring yet", page)
         self.assertIn("Verification before any profile can go live", page)
