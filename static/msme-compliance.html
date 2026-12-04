@@ -14,6 +14,8 @@
 <div class="fieldwrap"><label for="businessType">Business type</label><select class="field" id="businessType"><option value="">Select business type</option><option>Manufacturing / factory</option><option>Food processing</option><option>Retail / wholesale trade</option><option>IT / professional services</option><option>Logistics / transport</option><option>Construction / contractor</option><option>Healthcare / clinic</option><option>Hospitality / restaurant</option><option>Other MSME</option></select></div>
 <div class="fieldwrap"><label for="workforce">Approximate workforce</label><select class="field" id="workforce"><option>Not specified</option><option>Owner only</option><option>1–9 workers</option><option>10–19 workers</option><option>20–49 workers</option><option>50–99 workers</option><option>100–249 workers</option><option>250+ workers</option></select></div>
 <div class="fieldwrap"><label for="language">Output language</label><select class="field" id="language"><option>English</option><option>Marathi</option><option>Hindi</option></select></div>
+<div class="fieldwrap"><label for="turnover">Approximate annual turnover (optional)</label><input class="field" id="turnover" maxlength="100" placeholder="e.g. ₹80 lakh"></div>
+<div class="fieldwrap"><label for="investment">Plant / equipment investment (optional)</label><input class="field" id="investment" maxlength="100" placeholder="e.g. ₹35 lakh"></div>
 </div>
 <div class="fieldwrap" style="margin-top:14px"><label for="activity">What does the business do?</label><textarea class="field" id="activity" maxlength="3000" placeholder="Example: We manufacture metal components in Pune, operate one workshop, sell to other businesses and employ around 18 workers."></textarea><div class="hint">Do not enter customer names, personal identifiers, trade secrets or confidential client information.</div></div>
 <div class="fieldwrap" style="margin-top:14px"><label for="concerns">Specific concern (optional)</label><textarea class="field" id="concerns" maxlength="1500" style="min-height:75px" placeholder="Example: factory licence, worker records, contractor agreements, pollution permissions, GST or contract review."></textarea></div>
@@ -21,6 +23,7 @@
 <div class="row"><button class="btn" id="generate">Generate compliance assessment</button><button class="btn ghost" id="clear">Clear form</button><span class="status" id="status" role="status"></span></div>
 </div>
 <section class="panel hidden" id="outputPanel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><div><div class="kicker">Preliminary assessment</div><strong>Business compliance issue map</strong></div><div class="row"><button class="btn ghost" id="copy">Copy</button><button class="btn ghost" id="print">Print</button></div></div><div class="result" id="result" aria-live="polite"></div><p class="hint" id="resultNote"></p></section>
+<section class="panel hidden" id="issuePanel"><div class="kicker">Rule-based issue spotting</div><h2 style="font:400 22px Georgia,serif;margin:5px 0 8px">Why these topics were flagged</h2><p class="hint">Flags are based on the business facts supplied. They are not a legal determination or a finding of non-compliance.</p><div id="issuesList"></div><div class="divider" style="border-top:1px solid var(--line);margin:16px 0"></div><strong style="font-size:12px">Official source register</strong><div id="sourcesList" style="display:grid;gap:8px;margin-top:10px"></div><p class="hint" id="sourceDate"></p></section>
 <p class="fine">BharatLegal AI is an independent software service, not a government portal. AI output is informational and may be incomplete or outdated. Verify current law, applicability, deadlines and forms with official authorities and qualified professionals before acting.</p>
 </div></main></div>
 <script>
@@ -28,15 +31,40 @@ const districts=["Ahilyanagar","Akola","Amravati","Beed","Bhandara","Buldhana","
 const $=id=>document.getElementById(id);
 districts.forEach(d=>{const o=document.createElement("option");o.value=d;o.textContent=d;$("district").appendChild(o)});
 let latest="";
+function renderIssueMap(data){
+ const issues=$("issuesList"),sources=$("sourcesList");issues.replaceChildren();sources.replaceChildren();
+ const byId=Object.fromEntries(data.source_registry.map(s=>[s.id,s]));
+ data.issues.forEach(item=>{
+  const card=document.createElement("div");card.style.cssText="border:1px solid var(--line);border-radius:8px;padding:13px;margin-top:10px";
+  const title=document.createElement("strong");title.textContent=item.title;title.style.fontSize="13px";
+  const status=document.createElement("div");status.textContent=item.status+" · "+item.priority;status.style.cssText="font-size:10px;color:var(--green);margin:4px 0";
+  const why=document.createElement("p");why.textContent=item.why_flagged;why.style.cssText="font-size:12px;margin:6px 0";
+  const facts=document.createElement("ul");facts.style.cssText="font-size:11px;color:#626963;padding-left:18px;margin:6px 0";
+  item.facts_to_confirm.forEach(f=>{const li=document.createElement("li");li.textContent=f;facts.appendChild(li)});
+  const refs=document.createElement("div");refs.style.cssText="font-size:10px;color:#737b74;margin-top:7px";refs.textContent="Evidence: "+item.source_ids.map(id=>byId[id]?.title||id).join(" · ");
+  card.append(title,status,why,facts,refs);issues.appendChild(card);
+ });
+ data.source_registry.forEach(s=>{
+  const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:12px;align-items:start;border-bottom:1px solid var(--line);padding:7px 0";
+  const label=document.createElement("div");label.style.fontSize="11px";label.textContent=s.title+" — "+s.authority;
+  const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Official source ↗";a.style.cssText="font-size:10px;color:var(--green);white-space:nowrap";
+  row.append(label,a);sources.appendChild(row);
+ });
+ $("sourceDate").textContent="Source register reviewed "+data.as_of+". Official links are starting points; this feature does not claim a live portal check.";
+}
 $("generate").addEventListener("click",async()=>{
  const district=$("district").value,business_type=$("businessType").value,business_activity=$("activity").value.trim();
  if(!district||!business_type||business_activity.length<10){$("status").textContent="Select a district, business type and describe the business in at least 10 characters.";return}
  const btn=$("generate");btn.disabled=true;btn.textContent="Preparing assessment…";$("status").textContent="";$("outputPanel").classList.add("hidden");
  try{
-  const res=await fetch("/api/msme-compliance/assessment",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({district,business_type,workforce:$("workforce").value,business_activity,concerns:$("concerns").value.trim(),language:$("language").value})});
+  const payload={district,business_type,workforce:$("workforce").value,business_activity,concerns:$("concerns").value.trim(),annual_turnover:$("turnover").value.trim(),plant_investment:$("investment").value.trim(),language:$("language").value};
+  const mapRes=await fetch("/api/msme-compliance/issue-map",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(payload)});
+  const mapData=await mapRes.json();if(!mapRes.ok)throw new Error(typeof mapData.detail==="string"?mapData.detail:"Could not build the rule-based issue map.");
+  renderIssueMap(mapData);$("issuePanel").classList.remove("hidden");
+  const res=await fetch("/api/msme-compliance/assessment",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(payload)});
   const data=await res.json();
-  if(!res.ok){const d=data.detail;if(res.status===401){throw new Error("Please sign in to BharatLegal AI, then try again.")}if(res.status===403){throw new Error((typeof d==="object"&&d.message?d.message:"AI-processing consent is required.")+" Open Privacy & Data Rights to review and enable it.")}throw new Error(typeof d==="string"?d:"Assessment could not be generated. Please retry.")}
-  latest=data.assessment;$("result").textContent=latest;$("resultNote").textContent=data.status+" "+data.data_handling;$("outputPanel").classList.remove("hidden");$("status").textContent="Assessment generated. Review every item before relying on it."; $("outputPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  if(!res.ok){const d=data.detail;if(res.status===401){throw new Error("Rule-based flags are ready. Sign in to generate the AI explanation.")}if(res.status===403){throw new Error((typeof d==="object"&&d.message?d.message:"AI-processing consent is required.")+" Rule-based flags are ready; open Privacy & Data Rights to review and enable it.")}throw new Error(typeof d==="string"?d:"AI assessment could not be generated.")}
+  latest=data.assessment;$("result").textContent=latest;$("resultNote").textContent=data.status+" "+data.data_handling;$("outputPanel").classList.remove("hidden");$("status").textContent="Source-backed issue flags and AI explanation are ready for review."; $("issuePanel").scrollIntoView({behavior:"smooth",block:"start"});
  }catch(e){$("status").textContent=e.message||"Something went wrong. Please retry."}
  finally{btn.disabled=false;btn.textContent="Generate compliance assessment"}
 });
