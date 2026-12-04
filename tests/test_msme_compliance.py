@@ -3,7 +3,7 @@ from unittest.mock import patch
 from starlette.requests import Request
 from fastapi import HTTPException
 
-from app.main import MSMEComplianceRequest, msme_compliance_assessment
+from app.main import MSMEComplianceRequest, msme_compliance_assessment, msme_compliance_issue_map
 
 
 def request():
@@ -24,6 +24,16 @@ class MSMEComplianceAssessmentTests(unittest.TestCase):
             concerns="Factory and worker compliance",
             language="English",
         )
+
+    def test_guest_issue_map_requires_no_login_or_ai_consent(self):
+        with patch("app.main._require_privacy_consent") as consent, \
+             patch("app.main.ask_model") as model:
+            result = msme_compliance_issue_map(self.body)
+        self.assertEqual(result["district"], "Pune")
+        self.assertTrue(result["issues"])
+        self.assertTrue(result["source_registry"])
+        consent.assert_not_called()
+        model.assert_not_called()
 
     def test_assessment_requires_ai_processing_consent_before_model_call(self):
         with patch("app.main._require_privacy_consent", side_effect=HTTPException(403, "consent required")) as consent, \
