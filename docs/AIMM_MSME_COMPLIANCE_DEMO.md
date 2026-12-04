@@ -32,3 +32,34 @@ python -m unittest tests.test_msme_compliance tests.test_msme_compliance_page -v
 ```
 
 The demo should be evaluated with representative MSME scenarios and professional review before being described as validated or production-ready.
+
+
+## Evidence-linked issue engine — next milestone
+
+The source-backed extension adds:
+- `app/msme_compliance.py`: a deterministic first-pass issue map and a curated official-source register.
+- `POST /api/msme-compliance/issue-map`: local rule-based flags; no AI provider call and no profile persistence.
+- `GET /api/msme-compliance/sources`: source register with a review date and scope notes.
+- The AI assessment receives the same issue map and source notes as context. It is instructed not to claim live source retrieval or invent legal details.
+- The UI displays each flag, why it was raised, missing facts to confirm, and links to official sources.
+
+### Current source coverage
+- Ministry of Labour & Employment: Labour Codes and Central Rules index.
+- Maharashtra DISH: industrial safety and factory oversight.
+- MPCB: Consent to Establish / Consent to Operate and application-document guidance.
+- Udyam portal: MSME classification.
+- CBIC: GST law and registration guidance.
+
+### Legal-status safeguards
+- The source register is dated 2026-12-04; that is a review date, not a commencement date for any law.
+- Labour-code applicability and Maharashtra-specific rules/notifications must be reconciled before the system states a definite obligation. The official Maharashtra DISH page still describes legacy Factories Act / Maharashtra Factories Rules functions; the engine flags this as a source-reconciliation task rather than silently choosing one regime.
+- GST is not reduced to a turnover-only test; the issue map asks for supply type, aggregate turnover, inter-State/e-commerce activity, exemptions and compulsory-registration factors.
+- MPCB flags are only review triggers; actual category and consent applicability are to be confirmed with MPCB.
+- Udyam classification requires both investment and turnover measures; the engine does not certify a category.
+- A missing flag does not mean exempt or compliant. No live portal, account, licence register or filing status is checked.
+
+### Verification
+Run:
+```bash
+python -m unittest tests.test_msme_compliance tests.test_msme_compliance_page tests.test_msme_compliance_engine -v
+```
