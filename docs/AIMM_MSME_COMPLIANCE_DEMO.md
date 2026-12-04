@@ -138,3 +138,11 @@ python -m unittest tests.test_compliance_calendar -v
 - No real advocate applications, identity data, enrolment numbers, certificates, contact details or client information are accepted or stored.
 - No independent verification is performed and no verification decision or public profile is issued by this prototype.
 - Before any operational rollout, implement authenticated role-based staff access, secure data storage, consent and retention controls, audit logging, source-specific verification procedures, and counsel-approved profile/display rules. The current account system does not expose an established staff-role/administrator authorization model, so this prototype deliberately does not pretend to be an access-controlled back office.
+
+
+## Advocate operations staff access foundation
+- Account role is derived server-side from deployment allowlists: `BHARATLEGAL_ADMIN_EMAILS` and `BHARATLEGAL_ADVOCATE_REVIEWER_EMAILS` (comma-separated exact email addresses).
+- Client-supplied role values are not accepted. Existing accounts default to `user`; no public self-service role assignment or registration path is introduced.
+- `GET /api/account/me` returns the resolved role. `GET /api/advocate/verification/access` reports whether the signed-in user is allowlisted. `GET /api/advocate/verification/staff` is gated by the server-side reviewer/admin allowlist.
+- The staff endpoint deliberately returns no applicant records and reports `records_enabled: false`. No real advocate data should be collected until secure records storage, audit trails, retention/deletion controls, consent, and approved verification procedures are implemented.
+- Railway environment allowlists are not configured by this code change. An authorised deployment operator must add exact staff emails in Railway Variables before any staff account can pass the gate.
