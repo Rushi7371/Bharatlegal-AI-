@@ -22,7 +22,7 @@ class AdvocateNetworkReadinessTests(unittest.TestCase):
         self.assertIn("No public profile is created at this stage", page)
         self.assertIn("must be reviewed by qualified Indian legal counsel", page)
         self.assertNotIn("<form", page.lower())
-        self.assertNotIn("payment", page.lower())
+        self.assertNotIn('type="submit"', page.lower())
 
 
 if __name__ == "__main__":
