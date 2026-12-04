@@ -100,3 +100,22 @@ Run:
 ```bash
 python -m unittest tests.test_compliance_calendar -v
 ```
+
+
+
+## Evidence register (local-only)
+- Each calendar reminder can hold up to five supporting files (PDF, PNG, JPG/JPEG, WEBP, DOC and DOCX), each limited to 8 MB.
+- File bytes are stored in the browser's IndexedDB; reminder metadata is stored in localStorage. Nothing is uploaded to BharatLegal AI servers.
+- Users can download or remove an attachment, and deleting a reminder removes its associated local evidence files.
+- JSON backup exports reminder metadata but not the file bytes. Users should retain separate copies of original documents.
+- Browser storage may be cleared by the user, browser settings or device cleanup. This is not a secure document vault or substitute for an encrypted case-management repository.
+- Do not upload confidential client papers unless the device/browser is appropriately protected and the user is authorised to store them.
+
+## Lawyer discovery concept — regulatory gate
+- The proposed India lawyer marketplace must not launch as an advertising, solicitation, paid-ranking, lead-selling or commission-based marketplace without a written opinion from qualified Indian legal counsel and confirmation of any applicable Bar Council of India / State Bar Council requirements.
+- BCI Rule 36 prohibits advocates from soliciting work or advertising directly or indirectly. The Ministry of Law and Justice's Lok Sabha answer dated 9 August 2024 states that the prohibition remained in force and notes BCI directions for cease-and-desist notices to online platforms.
+- A conservative discovery pilot, only after legal review, may be limited to factual advocate information and verification. Do not add star ratings, testimonials, "best lawyer" claims, sponsored placement, bid/lead auctions, referral commissions or promotional profile copy.
+- The 2008 Rule 36 website-information exception and its precise scope must be confirmed against the current authoritative rules and applicable BCI/State Bar Council directions before publishing advocate profiles. Do not assume a general marketplace is covered by that exception.
+- Client-initiated booking, engagement, payment, escrow and fee negotiation remain disabled until the legal model is reviewed and approved.
+- Official reference: Ministry of Law and Justice / PIB, "Regulation for Online Legal Services", 9 August 2024: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2043470&lang=2&reg=3
+- Official reference: Bar Council of India Rules: https://www.barcouncilofindia.org/info/bci-rules
