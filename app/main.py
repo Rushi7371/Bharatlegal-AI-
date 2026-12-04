@@ -716,6 +716,17 @@ def account_me(request: Request):
     user = _current_user(request)
     return {"user": {**user, "role": _configured_account_role(user["email"])}}
 
+@app.get("/api/advocate/verification/staff")
+def advocate_verification_staff_workspace(request: Request):
+    staff = _require_staff(request)
+    return {
+        "ok": True,
+        "role": staff["role"],
+        "workspace": "advocate_verification",
+        "records_enabled": False,
+        "message": "Authorised staff access confirmed. Real advocate records remain disabled until secure storage, audit logging and approved verification procedures are deployed."
+    }
+
 @app.get("/api/advocate/verification/access")
 def advocate_verification_access(request: Request):
     """Expose the signed-in user's server-resolved staff access; no applicant data is returned."""
