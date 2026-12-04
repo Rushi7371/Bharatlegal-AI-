@@ -129,3 +129,12 @@ python -m unittest tests.test_compliance_calendar -v
 - Rule 36 restricts direct or indirect solicitation and advertising. The Ministry of Law and Justice's Lok Sabha answer of 9 August 2024 says the prohibition remained in force and notes BCI directions for cease-and-desist notices to online platforms.
 - Primary references: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2043470&lang=2&reg=3 ; https://www.barcouncilofindia.org/info/bci-rules ; Maharashtra & Goa advocate portal: https://app.barcouncilmahgoa.org/
 - No assumption is made that a generic lawyer marketplace, paid placement, referral commission, lead sale or booking flow is permitted.
+
+
+## Advocate Verification Desk prototype
+- Separate route: `/advocate-verification-desk`, linked from the primary workspace.
+- Provides a six-stage proposed review sequence and an eight-item demo checklist.
+- Checklist state exists only in page memory for the current browser tab; it is not saved or transmitted.
+- No real advocate applications, identity data, enrolment numbers, certificates, contact details or client information are accepted or stored.
+- No independent verification is performed and no verification decision or public profile is issued by this prototype.
+- Before any operational rollout, implement authenticated role-based staff access, secure data storage, consent and retention controls, audit logging, source-specific verification procedures, and counsel-approved profile/display rules. The current account system does not expose an established staff-role/administrator authorization model, so this prototype deliberately does not pretend to be an access-controlled back office.
