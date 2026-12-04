@@ -63,3 +63,10 @@ Run:
 ```bash
 python -m unittest tests.test_msme_compliance tests.test_msme_compliance_page tests.test_msme_compliance_engine -v
 ```
+
+
+## Guest mode (no sign-in)
+
+The MSME page now uses the public `POST /api/msme-compliance/issue-map` endpoint to provide an on-screen, deterministic preliminary issue map without account authentication, AI-provider calls or profile persistence. The guest output includes the supplied business profile, rule-based review flags, facts to confirm, official source links and limitations. It must not be described as an AI-generated legal opinion or a verified compliance result.
+
+The separate `POST /api/msme-compliance/assessment` endpoint remains account-authenticated and consent-gated for any future AI-generated explanation. Guest mode does not bypass that privacy boundary.
