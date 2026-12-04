@@ -68,7 +68,7 @@ $("generate").addEventListener("click",async()=>{
  }catch(e){$("status").textContent=e.message||"Something went wrong. Please retry."}
  finally{btn.disabled=false;btn.textContent="Generate compliance assessment"}
 });
-$("clear").addEventListener("click",()=>{["district","businessType","activity","concerns"].forEach(id=>$(id).value="");$("workforce").value="Not specified";$("language").value="English";$("status").textContent="Form cleared.";$("outputPanel").classList.add("hidden");latest=""});
+$("clear").addEventListener("click",()=>{["district","businessType","activity","concerns","turnover","investment"].forEach(id=>$(id).value="");$("workforce").value="Not specified";$("issuePanel").classList.add("hidden");$("language").value="English";$("status").textContent="Form cleared.";$("outputPanel").classList.add("hidden");latest=""});
 $("copy").addEventListener("click",async()=>{if(!latest)return;try{await navigator.clipboard.writeText(latest);$("status").textContent="Assessment copied."}catch{$("status").textContent="Copy is unavailable in this browser."}});
 $("print").addEventListener("click",()=>{if(!latest)return;const w=window.open("","_blank");if(!w){$("status").textContent="Allow pop-ups to print this assessment.";return}const safe=latest.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));w.document.write("<!doctype html><meta charset='utf-8'><title>BharatLegal AI — MSME assessment</title><h1>BharatLegal AI — MSME compliance assessment</h1><pre style='white-space:pre-wrap;font:12pt/1.6 Arial'>"+safe+"</pre><p>Preliminary AI-generated information. Verify with official authorities and a qualified professional.</p>");w.document.close();w.print()});
 </script></body></html>
