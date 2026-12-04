@@ -2944,6 +2944,79 @@ Return ONLY valid JSON with exactly the same keys and structure. Translate all u
         raise HTTPException(502, "Could not parse the translation. Please retry or use English.")
     return {"translation": translated}
 
+
+
+class MSMEComplianceRequest(BaseModel):
+    district: str = Field(min_length=2, max_length=80)
+    business_type: str = Field(min_length=2, max_length=100)
+    workforce: str = Field(default="Not specified", max_length=60)
+    business_activity: str = Field(min_length=10, max_length=3000)
+    concerns: str = Field(default="", max_length=1500)
+    language: str = Field(default="English", max_length=20)
+
+
+_MAHARASHTRA_DISTRICTS = {
+    "Ahilyanagar", "Akola", "Amravati", "Beed", "Bhandara", "Buldhana",
+    "Chandrapur", "Chhatrapati Sambhajinagar", "Dharashiv", "Dhule",
+    "Gadchiroli", "Gondia", "Hingoli", "Jalgaon", "Jalna", "Kolhapur",
+    "Latur", "Mumbai City", "Mumbai Suburban", "Nagpur", "Nanded",
+    "Nandurbar", "Nashik", "Palghar", "Parbhani", "Pune", "Raigad",
+    "Ratnagiri", "Sangli", "Satara", "Sindhudurg", "Solapur", "Thane",
+    "Wardha", "Washim", "Yavatmal"
+}
+
+
+@app.post("/api/msme-compliance/assessment")
+def msme_compliance_assessment(body: MSMEComplianceRequest, request: Request):
+    """Generate a preliminary, non-authoritative MSME legal issue map; AI processing requires consent."""
+    _require_privacy_consent(request, "ai_processing")
+    if body.district not in _MAHARASHTRA_DISTRICTS:
+        raise HTTPException(422, "Select a valid Maharashtra district.")
+    if body.language not in {"English", "Hindi", "Marathi"}:
+        raise HTTPException(422, "Select English, Hindi or Marathi.")
+    prompt = f"""You are BharatLegal AI's preliminary Indian MSME legal-issue spotting assistant.
+Prepare an initial compliance orientation for a business. This is NOT legal advice, NOT a compliance certificate, and NOT a substitute for an advocate, chartered accountant, company secretary, labour-law professional or government authority.
+
+BUSINESS PROFILE
+District: {body.district}, Maharashtra
+Business type: {body.business_type}
+Workforce: {body.workforce}
+Business activity and context: {body.business_activity}
+Specific concerns: {body.concerns or "Not specified"}
+
+OUTPUT REQUIREMENTS
+Write in {body.language}. Keep the output practical and concise, in these sections:
+1. Business profile understood (repeat only supplied facts; flag missing context).
+2. Potential compliance areas to assess (prioritised table/list; for each explain why it may be relevant and what facts decide applicability).
+3. Documents and records the business may need to organise (label as indicative, not a definitive statutory list).
+4. Questions to ask the business owner before determining applicability.
+5. Verification plan: identify the type of official authority/source that must be checked for each issue (for example, Maharashtra Labour Department, DISH Maharashtra / factory inspectorate, MPCB, local municipal authority, GST portal/CBIC, MCA, EPFO or ESIC, as relevant). Do not invent URLs, notifications, circular numbers, form numbers, section numbers, fees, deadlines or legal citations.
+6. First 5 practical next steps, distinguishing urgent safety/worker-protection issues from routine administration.
+7. Advocate / compliance professional review checklist.
+
+STRICT ACCURACY RULES
+- Do not assume a registration, licence, labour threshold, exemption, deadline or filing applies without the missing facts and current official verification.
+- Do not present a generic checklist as a complete list of all legal obligations.
+- Do not invent statutes, provisions, judgments, government schemes, official links or citations. If you cannot verify an exact legal provision from reliable context, say "official verification required" and name the relevant authority only.
+- Distinguish central requirements from Maharashtra state and local requirements.
+- Mention that rules can change and the business must verify the current position as of the date of use.
+- Do not claim that BharatLegal AI has connected to a live government database or checked a live government portal.
+- Never recommend evading or concealing a legal obligation.
+- Use clear headings and bullets. No sales language. End with a short disclaimer.
+"""
+    assessment = ask_model(prompt, body.language)
+    if not assessment or len(assessment.strip()) < 300:
+        raise HTTPException(502, "The compliance assessment could not be generated. Please retry.")
+    return {
+        "district": body.district,
+        "business_type": body.business_type,
+        "language": body.language,
+        "assessment": assessment,
+        "status": "AI-generated preliminary issue map; official verification and professional review required.",
+        "data_handling": "This request is not saved as a compliance file by this feature. AI processing occurs only after the account's current AI-processing consent is verified."
+    }
+
+
 @app.get("/", include_in_schema=False)
 def workspace_home():
     # Serve the current workspace directly and prevent stale mobile/browser caches.
