@@ -20,7 +20,7 @@
 <div class="field"><label for="eventNotes">Notes (optional)</label><textarea id="eventNotes" maxlength="1000" placeholder="What needs to be prepared or checked?"></textarea><div class="hint">Do not enter passwords, personal identifiers or confidential client details.</div></div>
 <div class="actions"><button class="btn primary" id="saveBtn" type="submit">Save reminder</button><button class="btn" id="cancelEdit" type="button" hidden>Cancel edit</button></div></form>
 <div class="storage">Reminders are stored only in this browser using local device storage.</div></section>
-<section class="panel"><div class="listhead"><h2>Your reminders</h2><div class="filters"><select id="filterStatus"><option value="open">Open</option><option value="all">All</option><option value="done">Completed</option></select><select id="filterCategory"><option value="all">All categories</option><option>GST / Tax</option><option>Labour / Payroll</option><option>Licence / Renewal</option><option>Factory / Safety</option><option>Environment / MPCB</option><option>Corporate filing</option><option>Court / Case</option><option>Other</option></select></div></div><div id="eventList" aria-live="polite"></div><div class="actions"><button class="btn" id="exportBtn" type="button">Export backup</button><button class="btn danger" id="clearBtn" type="button">Clear all</button></div><div class="storage">Reminder alerts appear when you open this calendar. This first version does not send background, email or push notifications.</div></section></div>
+<section class="panel"><div class="listhead"><h2>Your reminders</h2><div class="filters"><select id="filterStatus"><option value="open">Open</option><option value="all">All</option><option value="done">Completed</option></select><select id="filterCategory"><option value="all">All categories</option><option>GST / Tax</option><option>Labour / Payroll</option><option>Licence / Renewal</option><option>Factory / Safety</option><option>Environment / MPCB</option><option>Corporate filing</option><option>Court / Case</option><option>Other</option></select></div></div><div id="alertBanner" class="notice hidden" role="status" aria-live="polite"></div><div id="eventList" aria-live="polite"></div><div class="actions"><button class="btn" id="exportBtn" type="button">Export backup</button><button class="btn danger" id="clearBtn" type="button">Clear all</button></div><div class="storage">Reminder alerts appear when you open this calendar. This first version does not send background, email or push notifications.</div></section></div>
 </div></main></div>
 <script>
 (function(){
@@ -59,7 +59,28 @@ function render(){
   card.append(left,buttons);root.appendChild(card);
  });
 }
-function complete(id){const x=items.find(v=>v.id===id);if(!x)return;if(!x.done){x.done=true;x.completedAt=new Date().toISOString()}else{x.done=false;delete x.completedAt}save();render()}
+function nextDueDate(value,repeat){
+ const p=value.split("-").map(Number),y=p[0],m=p[1]-1,d=p[2];
+ const target=new Date(Date.UTC(y,m+(repeat==="monthly"?1:0),1));
+ if(repeat==="yearly")target.setUTCFullYear(y+1);
+ const last=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate();
+ target.setUTCDate(Math.min(d,last));
+ return target.toISOString().slice(0,10);
+}
+function complete(id){
+ const x=items.find(v=>v.id===id);if(!x)return;
+ if(!x.done){
+  x.done=true;x.completedAt=new Date().toISOString();
+  if(x.repeat&&x.repeat!=="none"&&!items.some(v=>v.generatedFrom===x.id&&!v.done)){
+   const next={...x,id:"ev_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8),date:nextDueDate(x.date,x.repeat),done:false,createdAt:new Date().toISOString(),generatedFrom:x.id};
+   delete next.completedAt;items.push(next);
+  }
+ }else{
+  x.done=false;delete x.completedAt;
+  items=items.filter(v=>v.generatedFrom!==x.id);
+ }
+ save();render();showAlerts();
+}
 function remove(id){if(!confirm("Delete this reminder?"))return;items=items.filter(x=>x.id!==id);save();render();if(editing===id)reset()}
 function startEdit(x){editing=x.id;$("eventTitle").value=x.title;$("eventDate").value=x.date;$("eventCategory").value=x.category;$("eventAuthority").value=x.authority||"";$("eventSource").value=x.source||"";$("eventReminder").value=String(x.reminder??7);$("eventRepeat").value=x.repeat||"none";$("eventNotes").value=x.notes||"";$("formTitle").textContent="Edit reminder";$("saveBtn").textContent="Update reminder";$("cancelEdit").hidden=false;window.scrollTo({top:0,behavior:"smooth"})}
 $("eventForm").addEventListener("submit",e=>{
@@ -76,7 +97,14 @@ $("cancelEdit").addEventListener("click",reset);
 $("filterStatus").addEventListener("change",render);$("filterCategory").addEventListener("change",render);
 $("clearBtn").addEventListener("click",()=>{if(!items.length)return;if(!confirm("Permanently clear all reminders stored in this browser? Export a backup first if needed."))return;items=[];save();reset();render()});
 $("exportBtn").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),items},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=create("a");a.href=url;a.download="bharatlegal-compliance-calendar-backup.json";a.click();URL.revokeObjectURL(url)});
-function showAlerts(){const due=items.filter(x=>!x.done&&delta(x.date)<=Number(x.reminder??7));if(due.length){$("eventList").setAttribute("aria-label",due.length+" reminders due or within their reminder window");}}
+function showAlerts(){
+ const due=items.filter(x=>!x.done&&delta(x.date)<=Number(x.reminder??7));
+ const banner=$("alertBanner");
+ if(!due.length){banner.classList.add("hidden");banner.textContent="";return}
+ const overdue=due.filter(x=>delta(x.date)<0).length;
+ banner.textContent=(overdue?overdue+" overdue · ":"")+due.length+" reminder"+(due.length===1?"":"s")+" are due or within their reminder window. Review the dates below.";
+ banner.classList.remove("hidden");
+}
 load();render();showAlerts();
 })();
 </script></body></html>
