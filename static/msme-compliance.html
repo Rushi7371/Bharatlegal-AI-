@@ -19,7 +19,7 @@
 </div>
 <div class="fieldwrap" style="margin-top:14px"><label for="activity">What does the business do?</label><textarea class="field" id="activity" maxlength="3000" placeholder="Example: We manufacture metal components in Pune, operate one workshop, sell to other businesses and employ around 18 workers."></textarea><div class="hint">Do not enter customer names, personal identifiers, trade secrets or confidential client information.</div></div>
 <div class="fieldwrap" style="margin-top:14px"><label for="concerns">Specific concern (optional)</label><textarea class="field" id="concerns" maxlength="1500" style="min-height:75px" placeholder="Example: factory licence, worker records, contractor agreements, pollution permissions, GST or contract review."></textarea></div>
-<div class="notice">AI processing is used to generate this assessment. You must sign in and enable the current AI-processing preference in Privacy &amp; Data Rights. This feature does not check live government portals and does not issue a compliance certificate.</div>
+<div class="notice"><strong>Guest mode — no sign-in required.</strong> Your business details are processed only to create an on-screen, rule-based preliminary issue map. This demo does not send your details to an AI provider, save your profile, check live government portals or issue a compliance certificate.</div>
 <div class="row"><button class="btn" id="generate">Generate compliance assessment</button><button class="btn ghost" id="clear">Clear form</button><span class="status" id="status" role="status"></span></div>
 </div>
 <section class="panel hidden" id="outputPanel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><div><div class="kicker">Preliminary assessment</div><strong>Business compliance issue map</strong></div><div class="row"><button class="btn ghost" id="copy">Copy</button><button class="btn ghost" id="print">Print</button></div></div><div class="result" id="result" aria-live="polite"></div><p class="hint" id="resultNote"></p></section>
@@ -31,6 +31,40 @@ const districts=["Ahilyanagar","Akola","Amravati","Beed","Bhandara","Buldhana","
 const $=id=>document.getElementById(id);
 districts.forEach(d=>{const o=document.createElement("option");o.value=d;o.textContent=d;$("district").appendChild(o)});
 let latest="";
+function buildGuestAssessment(payload,data){
+ const lines=[
+  "BHARATLEGAL AI — GUEST MSME ISSUE MAP",
+  "PRELIMINARY INFORMATION ONLY · NOT LEGAL ADVICE OR A COMPLIANCE CERTIFICATE",
+  "",
+  "BUSINESS PROFILE",
+  "District: "+payload.district+", Maharashtra",
+  "Business type: "+payload.business_type,
+  "Workforce: "+payload.workforce,
+  "Business activity: "+payload.business_activity,
+  "Specific concerns: "+(payload.concerns||"Not specified"),
+  "Annual turnover: "+(payload.annual_turnover||"Not provided"),
+  "Plant / equipment investment: "+(payload.plant_investment||"Not provided"),
+  "",
+  "POTENTIAL ISSUES TO REVIEW"
+ ];
+ data.issues.forEach((item,index)=>{
+  lines.push("",(index+1)+". "+item.title+" ["+item.priority+"]");
+  lines.push("Status: "+item.status);
+  lines.push("Why flagged: "+item.why_flagged);
+  lines.push("Facts to confirm:");
+  item.facts_to_confirm.forEach(f=>lines.push(" • "+f));
+  const names=item.source_ids.map(id=>data.source_registry.find(s=>s.id===id)?.title||id);
+  lines.push("Evidence leads: "+names.join("; "));
+ });
+ lines.push("","OFFICIAL SOURCE REGISTER");
+ data.source_registry.forEach(s=>lines.push("• "+s.title+" — "+s.authority+"\n  "+s.url+"\n  Scope: "+s.scope));
+ lines.push("","LIMITATIONS");
+ data.limitations.forEach(x=>lines.push("• "+x));
+ lines.push("","Source register review date: "+data.as_of,
+  "Guest mode: rule-based issue spotting only. No external AI processing, no account sign-in, no profile persistence and no live portal verification.",
+  "Verify current law, applicability, deadlines and forms with the official authority and a qualified professional before acting.");
+ return lines.join("\n");
+}
 function renderIssueMap(data){
  const issues=$("issuesList"),sources=$("sourcesList");issues.replaceChildren();sources.replaceChildren();
  const byId=Object.fromEntries(data.source_registry.map(s=>[s.id,s]));
@@ -61,10 +95,12 @@ $("generate").addEventListener("click",async()=>{
   const mapRes=await fetch("/api/msme-compliance/issue-map",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(payload)});
   const mapData=await mapRes.json();if(!mapRes.ok)throw new Error(typeof mapData.detail==="string"?mapData.detail:"Could not build the rule-based issue map.");
   renderIssueMap(mapData);$("issuePanel").classList.remove("hidden");
-  const res=await fetch("/api/msme-compliance/assessment",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(payload)});
-  const data=await res.json();
-  if(!res.ok){const d=data.detail;if(res.status===401){throw new Error("Rule-based flags are ready. Sign in to generate the AI explanation.")}if(res.status===403){throw new Error((typeof d==="object"&&d.message?d.message:"AI-processing consent is required.")+" Rule-based flags are ready; open Privacy & Data Rights to review and enable it.")}throw new Error(typeof d==="string"?d:"AI assessment could not be generated.")}
-  latest=data.assessment;$("result").textContent=latest;$("resultNote").textContent=data.status+" "+data.data_handling;$("outputPanel").classList.remove("hidden");$("status").textContent="Source-backed issue flags and AI explanation are ready for review."; $("issuePanel").scrollIntoView({behavior:"smooth",block:"start"});
+  latest=buildGuestAssessment(payload,mapData);
+  $("result").textContent=latest;
+  $("resultNote").textContent="Guest-mode rule-based assessment. No AI provider was called and this request was not saved. For a fuller AI explanation, sign-in and separate AI-processing consent can be added later.";
+  $("outputPanel").classList.remove("hidden");
+  $("status").textContent="Guest assessment ready. Review the flagged issues and official sources.";
+  $("issuePanel").scrollIntoView({behavior:"smooth",block:"start"});
  }catch(e){$("status").textContent=e.message||"Something went wrong. Please retry."}
  finally{btn.disabled=false;btn.textContent="Generate compliance assessment"}
 });
