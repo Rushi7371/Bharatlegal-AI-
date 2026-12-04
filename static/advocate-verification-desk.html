@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Advocate Verification Desk | BharatLegal AI</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#202923;background:#faf9f6;--green:#285c4d;--line:#e7e8e2;--muted:#6f7771}*{box-sizing:border-box}body{margin:0}.wrap{max-width:1000px;margin:auto;padding:22px 16px 44px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.brand{font-weight:750;color:#285c4d}.back{color:#285c4d;text-decoration:none;background:white;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px}.hero,.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:15px}.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#285c4d;font-weight:700}h1{font-size:clamp(26px,4vw,36px);margin:8px 0}h2{font-size:19px;margin:0 0 12px}.muted{color:var(--muted);line-height:1.6;font-size:14px}.notice{background:#f5f7f4;border-left:3px solid #285c4d;border-radius:8px;padding:13px 15px;font-size:14px;line-height:1.6;margin-top:14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.step{border:1px solid var(--line);border-radius:12px;padding:14px}.step strong{display:block;margin-bottom:5px}.step p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}.checks{display:grid;gap:10px}.check{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;line-height:1.5}.check input{margin-top:3px;accent-color:#285c4d}.progress{height:7px;border-radius:8px;background:#edf0eb;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:#285c4d;transition:width .15s}.state{font-size:13px;color:#536057}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 13px;color:#285c4d;font-weight:600;cursor:pointer}.foot{text-align:center;color:#929a93;font-size:12px;margin-top:20px}@media(max-width:620px){.grid{grid-template-columns:1fr}.hero,.panel{padding:17px}.top{align-items:flex-start}}
+</style></head><body><main class="wrap">
+<header class="top"><div class="brand">BharatLegal AI · Operations</div><a class="back" href="/advocate-network">← Advocate Network</a></header>
+<section class="hero"><div class="eyebrow">Verification workflow prototype</div><h1>Advocate Verification Desk</h1><p class="muted">A structured review checklist for a future authorised operations team. This prototype uses no real advocate records, does not accept applications, and does not issue verification decisions.</p><div class="notice"><strong>Prototype mode:</strong> Checklist ticks below exist only in this browser tab and are not saved or transmitted. Do not enter names, enrolment numbers, contact details, upload certificates or client information here. Real verification requires authorised access to official records and a documented privacy/security process.</div></section>
+<section class="panel"><h2>Review sequence</h2><div class="grid">
+<div class="step"><strong>1 · Identity & consent</strong><p>Confirm the applicant's identity through an approved process and record their consent and purpose limitation before collecting any personal information.</p></div>
+<div class="step"><strong>2 · Enrolment source check</strong><p>Verify name, enrolment number, State Bar Council and enrolment status directly with the issuing authority or its authorised service.</p></div>
+<div class="step"><strong>3 · Practice status</strong><p>Check Certificate of Practice and applicable verification status where required. Record the exact source and date of confirmation.</p></div>
+<div class="step"><strong>4 · Human review</strong><p>Have an authorised reviewer resolve discrepancies, document evidence provenance and approve or reject under a written policy.</p></div>
+<div class="step"><strong>5 · Display permission</strong><p>Obtain legal clearance for every public field and the proposed search/contact flow before any profile is published.</p></div>
+<div class="step"><strong>6 · Re-check & appeals</strong><p>Define periodic re-verification, correction requests, complaints, suspension and appeal handling before launch.</p></div>
+</div></section>
+<section class="panel"><h2>Demo review checklist</h2><p class="muted">Use this only to understand the review sequence. No real case can be created or submitted here.</p><div class="progress"><div class="bar" id="bar"></div></div><div class="state" id="state" aria-live="polite">0 of 8 demo checks completed</div>
+<div class="checks" id="checks">
+<label class="check"><input type="checkbox"> Applicant consent and purpose recorded in an approved secure workflow</label>
+<label class="check"><input type="checkbox"> Identity check completed using an approved process</label>
+<label class="check"><input type="checkbox"> Enrolment details matched against issuing State Bar Council source</label>
+<label class="check"><input type="checkbox"> Source name, reference and check date recorded</label>
+<label class="check"><input type="checkbox"> Certificate of Practice / verification status checked where applicable</label>
+<label class="check"><input type="checkbox"> Discrepancies escalated and resolved by authorised reviewer</label>
+<label class="check"><input type="checkbox"> Public profile fields and display model legally approved</label>
+<label class="check"><input type="checkbox"> Reviewer decision and re-check date recorded in approved system</label>
+</div><div class="actions"><button type="button" id="reset">Reset demo checklist</button></div></section>
+<section class="panel"><h2>Decision states to implement later</h2><div class="grid">
+<div class="step"><strong>Pending source check</strong><p>Evidence received but not independently confirmed.</p></div>
+<div class="step"><strong>Needs clarification</strong><p>Missing, inconsistent or expired information; no public claim.</p></div>
+<div class="step"><strong>Verified for approved purpose</strong><p>Only after an authoritative check and approval of the permitted display scope.</p></div>
+<div class="step"><strong>Rejected / suspended</strong><p>Reason recorded, applicant notified through a secure process, and correction or appeal path defined.</p></div>
+</div></section>
+<p class="foot">BharatLegal AI is an independent technology platform. This checklist is not a Bar Council verification or legal opinion.</p>
+</main><script>
+(()=>{const boxes=[...document.querySelectorAll('#checks input')],bar=document.getElementById('bar'),state=document.getElementById('state');function update(){const n=boxes.filter(x=>x.checked).length;bar.style.width=(n/boxes.length*100)+'%';state.textContent=n+' of '+boxes.length+' demo checks completed';}boxes.forEach(x=>x.addEventListener('change',update));document.getElementById('reset').addEventListener('click',()=>{boxes.forEach(x=>x.checked=false);update();});})();
+</script></body></html>
