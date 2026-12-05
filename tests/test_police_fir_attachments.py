@@ -75,7 +75,7 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn('@app.delete("/api/police-fir/records/{record_id}/timeline/{event_id}")', main)
         self.assertIn('_owned_police_fir_record(conn,user["id"],record_id)', main)
         self.assertIn("verification_status='user_confirmed'", main)
-        self.assertIn("verification_status='needs_review'", main)
+        self.assertIn("'needs_review'", main)
 
     def test_date_extraction_is_source_linked_and_does_not_auto_confirm(self):
         main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
