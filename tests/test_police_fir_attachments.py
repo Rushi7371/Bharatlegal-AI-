@@ -65,6 +65,38 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn('parent_record_deleted', delete_route)
         self.assertIn('_police_fir_audit(conn,user["id"],record_id,"deleted")', delete_route)
 
+    def test_private_case_timeline_routes_are_account_scoped(self):
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('CREATE TABLE IF NOT EXISTS police_fir_timeline_events', main)
+        self.assertIn('@app.get("/api/police-fir/records/{record_id}/timeline")', main)
+        self.assertIn('@app.post("/api/police-fir/records/{record_id}/timeline")', main)
+        self.assertIn('@app.post("/api/police-fir/records/{record_id}/timeline/extract")', main)
+        self.assertIn('@app.post("/api/police-fir/records/{record_id}/timeline/{event_id}/confirm")', main)
+        self.assertIn('@app.delete("/api/police-fir/records/{record_id}/timeline/{event_id}")', main)
+        self.assertIn('_owned_police_fir_record(conn,user["id"],record_id)', main)
+        self.assertIn("verification_status='user_confirmed'", main)
+        self.assertIn("verification_status='needs_review'", main)
+
+    def test_date_extraction_is_source_linked_and_does_not_auto_confirm(self):
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        start = main.index('@app.post("/api/police-fir/records/{record_id}/timeline/extract")')
+        end = main.index('@app.post("/api/police-fir/records/{record_id}/timeline/{event_id}/confirm")', start)
+        route = main[start:end]
+        self.assertIn('FROM police_fir_briefs', route)
+        self.assertIn("source_brief_id", route)
+        self.assertIn("'needs_review'", route)
+        self.assertIn("not verified facts", route)
+        self.assertIn('re.compile(r"(?<!\\\\d)', route)
+
+    def test_workspace_has_case_timeline_review_controls(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('data-fir-timeline=', page)
+        self.assertIn('data-fir-timeline-extract=', page)
+        self.assertIn('data-fir-timeline-save=', page)
+        self.assertIn('data-fir-timeline-confirm=', page)
+        self.assertIn('data-fir-timeline-delete=', page)
+        self.assertIn("'/timeline/extract'", page)
+
 
 if __name__ == "__main__":
     unittest.main()
