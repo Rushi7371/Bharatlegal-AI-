@@ -573,6 +573,13 @@ def _police_fir_document_schema(conn):
         id INTEGER PRIMARY KEY AUTOINCREMENT, document_id TEXT NOT NULL, user_id TEXT NOT NULL,
         record_id TEXT NOT NULL, action TEXT NOT NULL, created_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS police_fir_briefs(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        record_id TEXT NOT NULL, source_document_id TEXT NOT NULL,
+        analysis TEXT NOT NULL, metadata TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_briefs_owner
+        ON police_fir_briefs(user_id,record_id,created_at);
       CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_update
         BEFORE UPDATE ON police_fir_document_audit BEGIN SELECT RAISE(ABORT,'FIR document audit is append-only'); END;
       CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_delete
