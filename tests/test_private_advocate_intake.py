@@ -22,7 +22,7 @@ class PrivateAdvocateIntakeTests(unittest.TestCase):
         self.assertIn('id="advocateApplicationForm"', page)
         self.assertIn("consent:f.get('consent')==='on'", page)
         self.assertIn("credentials:'same-origin'", page)
-        self.assertIn("not a public listing", page.lower())
+        self.assertIn("Open private verification application", page)
 
     def test_no_public_directory_or_hiring_claims_are_added(self):
         page = (ROOT / "static" / "advocate-network.html").read_text(encoding="utf-8")
