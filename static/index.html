@@ -104,11 +104,11 @@ const $=id=>document.getElementById(id);let lastDraft='';function show(view){doc
  out.appendChild(addText('div',kind==='acts'?'Legislation search results':'Judgment search results','research-heading'));
  const meta=payload.meta&&typeof payload.meta==='object'?payload.meta:{};
  const data=payload.data;
- let rows=[];
+ let rows=[],rowsCollectionFound=false;
  const preferred=['results','items','records','acts','judgments','documents'];
  const findRows=(node,depth)=>{
   if(depth>3||!node||typeof node!=='object')return;
-  if(Array.isArray(node)){if(node.some(x=>x&&typeof x==='object'&&!Array.isArray(x))){rows=node;return true;}return false;}
+  if(Array.isArray(node)){rowsCollectionFound=true;rows=node.filter(x=>x&&typeof x==='object'&&!Array.isArray(x));return true;}
   for(const key of preferred){if(node[key]&&findRows(node[key],depth+1))return true;}
   if(node.data&&findRows(node.data,depth+1))return true;
   return false;
@@ -137,7 +137,7 @@ const $=id=>document.getElementById(id);let lastDraft='';function show(view){doc
   if(!shown)card.appendChild(addText('p','Provider returned a record without recognised display fields. Open the official record to verify its contents.','muted'));
   out.appendChild(card);
  };
- if(rows.length){rows.slice(0,20).forEach(appendRecord);}
+ if(rowsCollectionFound){if(rows.length)rows.slice(0,20).forEach(appendRecord);else out.appendChild(addText('p','No matching records were returned.','muted'));}
  else if(data&&typeof data==='object'){
   const card=document.createElement('article');card.className='research-record';
   let shown=0;for(const [key,value] of Object.entries(data)){
