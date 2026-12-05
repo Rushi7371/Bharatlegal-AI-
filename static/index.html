@@ -517,7 +517,7 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    lastPrivateFirRecords=d.records;
    if(exportFirButton)exportFirButton.disabled=!lastPrivateFirRecords.length;
    if(!d.records.length){out.textContent='No matching records in your private account.';return}
-   out.innerHTML='<strong>'+d.count+' matching private record(s)</strong><div class="stack" style="margin-top:10px">'+d.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.fir_number)+' / '+escapeHtml(String(x.year))+'</strong><p>'+escapeHtml(x.jurisdiction)+' · '+escapeHtml(x.district)+' · '+escapeHtml(x.police_station||'Station not entered')+'</p><p>'+escapeHtml(x.acts_sections||'No sections entered')+'</p><small>Source: '+escapeHtml(x.source_name)+'</small><p>'+escapeHtml(x.allegation_summary||'No summary entered')+'</p><div class="row"><button class="btn ghost" type="button" data-fir-documents="'+escapeHtml(x.id)+'">Attachments</button><label class="btn ghost" style="display:inline-flex;align-items:center;gap:6px">Attach file<input type="file" data-fir-attachment="'+escapeHtml(x.id)+'" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" style="max-width:150px"></label><button class="btn ghost" type="button" data-fir-audit="'+escapeHtml(x.id)+'">Audit history</button><button class="btn ghost" type="button" data-fir-delete="'+escapeHtml(x.id)+'">Delete record</button></div><div class="muted" data-fir-docs-output="'+escapeHtml(x.id)+'" aria-live="polite"></div></div>').join('')+'</div><small>FIR contents are allegations, not proof of guilt.</small>';
+   out.innerHTML='<strong>'+d.count+' matching private record(s)</strong><div class="stack" style="margin-top:10px">'+d.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.fir_number)+' / '+escapeHtml(String(x.year))+'</strong><p>'+escapeHtml(x.jurisdiction)+' · '+escapeHtml(x.district)+' · '+escapeHtml(x.police_station||'Station not entered')+'</p><p>'+escapeHtml(x.acts_sections||'No sections entered')+'</p><small>Source: '+escapeHtml(x.source_name)+'</small><p>'+escapeHtml(x.allegation_summary||'No summary entered')+'</p><div class="row"><button class="btn ghost" type="button" data-fir-documents="'+escapeHtml(x.id)+'">Attachments</button><button class="btn ghost" type="button" data-fir-timeline="'+escapeHtml(x.id)+'">Case timeline</button><label class="btn ghost" style="display:inline-flex;align-items:center;gap:6px">Attach file<input type="file" data-fir-attachment="'+escapeHtml(x.id)+'" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" style="max-width:150px"></label><button class="btn ghost" type="button" data-fir-audit="'+escapeHtml(x.id)+'">Audit history</button><button class="btn ghost" type="button" data-fir-delete="'+escapeHtml(x.id)+'">Delete record</button></div><div class="muted" data-fir-docs-output="'+escapeHtml(x.id)+'" aria-live="polite"></div></div>').join('')+'</div><small>FIR contents are allegations, not proof of guilt.</small>';
   }catch(err){out.textContent=err.message||'Search failed.'}
  });
  document.getElementById('firPrivateResults')?.addEventListener('change',async e=>{
@@ -548,6 +548,70 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
     if(!d.documents?.length){if(target)target.textContent='No attachments saved for this FIR.';return;}
     if(target)target.innerHTML='<strong>Private attachments</strong><div class="stack" style="margin-top:8px">'+d.documents.map(doc=>'<div class="row" style="justify-content:space-between"><span>'+escapeHtml(doc.filename)+' · '+Math.ceil(doc.size_bytes/1024)+' KB</span><a class="btn ghost" href="/api/police-fir/records/'+encodeURIComponent(docsId)+'/documents/'+encodeURIComponent(doc.id)+'/download">Download</a><button class="btn ghost" type="button" data-fir-doc-analyze="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'" data-fir-doc-name="'+escapeHtml(doc.filename)+'">Generate brief</button><button class="btn ghost" type="button" data-fir-brief-history="'+escapeHtml(docsId)+'">Brief history</button><button class="btn ghost" type="button" data-fir-doc-delete="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'">Remove</button></div>').join('')+'</div>';
    }catch(err){if(target)target.textContent=err.message||'Could not load attachments.';}
+   return;
+  }
+  const timelineRecord=e.target?.dataset?.firTimeline;
+  if(timelineRecord){
+   const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   if(target)target.textContent='Loading case chronology…';
+   try{
+    const r=await fetch('/api/police-fir/records/'+encodeURIComponent(timelineRecord)+'/timeline');
+    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not load chronology.');
+    const events=d.events||[];
+    if(target)target.innerHTML='<strong>Case chronology</strong><p class="muted">Document-derived dates are unverified until checked against the original source.</p><div class="row"><button class="btn ghost" type="button" data-fir-timeline-extract="'+escapeHtml(timelineRecord)+'">Extract date candidates from saved briefs</button></div><div class="stack" style="margin-top:10px"><label>Event date<input type="date" data-fir-timeline-date="'+escapeHtml(timelineRecord)+'"></label><label>Event / procedural step<textarea rows="2" maxlength="2000" data-fir-timeline-description="'+escapeHtml(timelineRecord)+'" placeholder="Describe what happened; do not infer missing facts"></textarea></label><label>Source check note (optional; required to mark as confirmed)<input type="text" maxlength="1000" data-fir-timeline-note="'+escapeHtml(timelineRecord)+'" placeholder="e.g. Checked against order dated…"></label><button class="btn" type="button" data-fir-timeline-save="'+escapeHtml(timelineRecord)+'">Add timeline event</button></div><div class="stack" style="margin-top:12px">'+(events.length?events.map(ev=>'<div class="source"><strong>'+escapeHtml(ev.event_date)+'</strong> · <span>'+escapeHtml(ev.verification_status==='user_confirmed'?'User confirmed':'Needs review')+'</span><p>'+escapeHtml(ev.description)+'</p><small>Source: '+escapeHtml(ev.source_filename||'Manual entry / saved brief')+'</small>'+(ev.verification_status!=='user_confirmed'?'<button class="btn ghost" type="button" data-fir-timeline-confirm="'+escapeHtml(timelineRecord)+'" data-fir-event-id="'+escapeHtml(ev.id)+'">Confirm after checking source</button>':'')+'<button class="btn ghost" type="button" data-fir-timeline-delete="'+escapeHtml(timelineRecord)+'" data-fir-event-id="'+escapeHtml(ev.id)+'">Remove</button></div>').join(''):'<p>No timeline events yet.</p>')+'</div>';
+   }catch(err){if(target)target.textContent=err.message||'Could not load chronology.';}
+   return;
+  }
+  const extractTimelineRecord=e.target?.dataset?.firTimelineExtract;
+  if(extractTimelineRecord){
+   const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   e.target.disabled=true;
+   try{
+    const r=await fetch('/api/police-fir/records/'+encodeURIComponent(extractTimelineRecord)+'/timeline/extract',{method:'POST'});
+    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not extract date candidates.');
+    if(target)target.textContent=d.candidates_added+' date candidate(s) added. Reloading chronology…';
+    const button=card?.querySelector('[data-fir-timeline]');
+    if(button)button.click();
+   }catch(err){if(target)target.textContent=err.message||'Date extraction failed.';}
+   finally{e.target.disabled=false;}
+   return;
+  }
+  const saveTimelineRecord=e.target?.dataset?.firTimelineSave;
+  if(saveTimelineRecord){
+   const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   const date=card?.querySelector('[data-fir-timeline-date]')?.value||'';
+   const description=card?.querySelector('[data-fir-timeline-description]')?.value||'';
+   const note=card?.querySelector('[data-fir-timeline-note]')?.value||'';
+   try{
+    const r=await fetch('/api/police-fir/records/'+encodeURIComponent(saveTimelineRecord)+'/timeline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event_date:date,description,confirmation_note:note})});
+    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not save timeline event.');
+    if(target)target.textContent=d.message;
+    const button=card?.querySelector('[data-fir-timeline]');
+    if(button)button.click();
+   }catch(err){if(target)target.textContent=err.message||'Could not save timeline event.';}
+   return;
+  }
+  const confirmTimelineRecord=e.target?.dataset?.firTimelineConfirm;
+  if(confirmTimelineRecord){
+   const note=prompt('What original source did you check? Enter a brief verification note (at least 8 characters).');
+   if(!note||note.trim().length<8)return;
+   const eventId=e.target.dataset.firEventId,card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   try{
+    const r=await fetch('/api/police-fir/records/'+encodeURIComponent(confirmTimelineRecord)+'/timeline/'+encodeURIComponent(eventId)+'/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation_note:note})});
+    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not confirm event.');
+    const button=card?.querySelector('[data-fir-timeline]');if(button)button.click();
+   }catch(err){if(target)target.textContent=err.message||'Could not confirm event.';}
+   return;
+  }
+  const deleteTimelineRecord=e.target?.dataset?.firTimelineDelete;
+  if(deleteTimelineRecord){
+   if(!confirm('Remove this timeline event?'))return;
+   const eventId=e.target.dataset.firEventId,card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   try{
+    const r=await fetch('/api/police-fir/records/'+encodeURIComponent(deleteTimelineRecord)+'/timeline/'+encodeURIComponent(eventId),{method:'DELETE'});
+    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not remove event.');
+    const button=card?.querySelector('[data-fir-timeline]');if(button)button.click();
+   }catch(err){if(target)target.textContent=err.message||'Could not remove event.';}
    return;
   }
   const briefHistoryRecord=e.target?.dataset?.firBriefHistory;
