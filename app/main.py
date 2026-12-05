@@ -1607,8 +1607,9 @@ def get_my_advocate_application(request: Request):
 
 
 def _is_advocate_verification_admin(user):
-    allowed = {item.strip().casefold() for item in os.getenv("BHARATLEGAL_VERIFICATION_ADMIN_EMAILS", "").split(",") if item.strip()}
-    return bool(allowed and user.get("email", "").casefold() in allowed)
+    """Require an immutable account ID allowlist; email-only checks are unsafe without verified email."""
+    allowed_ids = {item.strip() for item in os.getenv("BHARATLEGAL_VERIFICATION_ADMIN_USER_IDS", "").split(",") if item.strip()}
+    return bool(allowed_ids and user.get("id") in allowed_ids)
 
 
 @app.get("/api/advocate/applications/review")
