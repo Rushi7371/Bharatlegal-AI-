@@ -102,5 +102,38 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn("'/timeline/extract'", page)
 
 
+    def test_private_document_checklist_is_account_scoped_and_source_linked(self):
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("CREATE TABLE IF NOT EXISTS police_fir_document_checklist", main)
+        self.assertIn('@app.get("/api/police-fir/records/{record_id}/checklist")', main)
+        self.assertIn('@app.post("/api/police-fir/records/{record_id}/checklist")', main)
+        self.assertIn('@app.put("/api/police-fir/records/{record_id}/checklist/{item_id}")', main)
+        self.assertIn('@app.delete("/api/police-fir/records/{record_id}/checklist/{item_id}")', main)
+        self.assertIn('_require_privacy_consent(request,"police_fir_storage")', main)
+        self.assertIn('_owned_police_fir_record(conn,user["id"],record_id)', main)
+        self.assertIn('_validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)', main)
+        self.assertIn('{"required","received","missing","not_applicable"}', main)
+
+    def test_checklist_is_soft_deleted_with_parent_fir_and_audited(self):
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        delete_start = main.index('@app.delete("/api/police-fir/records/{record_id}")')
+        delete_end = main.index('@app.get("/api/police-fir/records/{record_id}/audit")', delete_start)
+        delete_route = main[delete_start:delete_end]
+        self.assertIn('UPDATE police_fir_document_checklist SET deleted_at', delete_route)
+        self.assertIn('document_checklist_item_added', main)
+        self.assertIn('document_checklist_item_updated', main)
+        self.assertIn('document_checklist_item_deleted', main)
+
+    def test_workspace_exposes_simple_document_checklist_controls(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('data-fir-checklist=', page)
+        self.assertIn('data-fir-checklist-add=', page)
+        self.assertIn('data-fir-checklist-update=', page)
+        self.assertIn('data-fir-checklist-delete=', page)
+        self.assertIn('data-fir-checklist-edit-source=', page)
+        self.assertIn("'/checklist'", page)
+        self.assertIn('not_applicable', page)
+        self.assertIn('Applicability depends on case type', page)
+
 if __name__ == "__main__":
     unittest.main()
