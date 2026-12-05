@@ -12,7 +12,7 @@ class InAppLegalResearchTests(unittest.TestCase):
         self.assertIn('id="searchActs"', page)
         self.assertIn("runLegalResearch('judgments')", page)
         self.assertIn("runLegalResearch('acts')", page)
-        self.assertIn("out.textContent=JSON.stringify(data,null,2)", page)
+        self.assertIn("renderLegalResearchResults(out,data,kind)", page)
         self.assertNotIn("window.open('https://www.google.com/search", page)
 
     def test_research_discloses_provider_status_and_non_government_source(self):
@@ -36,7 +36,10 @@ class InAppLegalResearchTests(unittest.TestCase):
 
     def test_provider_output_is_rendered_as_text_not_html(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("out.textContent=JSON.stringify(data,null,2)", page)
+        self.assertIn("function renderLegalResearchResults(out,payload,kind)", page)
+        self.assertIn("card.appendChild(addText", page)
+        self.assertIn("textContent=String(value)", page)
+        self.assertIn("research-disclaimer", page)
         self.assertNotIn("out.innerHTML=JSON.stringify(data", page)
 
 
