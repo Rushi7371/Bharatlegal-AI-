@@ -16,6 +16,10 @@ class InAppLegalResearchTests(unittest.TestCase):
         self.assertIn("research-pagination", page)
         self.assertIn("runLegalResearch(kind,currentPage+1)", page)
         self.assertIn("page='+encodeURIComponent(page)+'", page)
+        self.assertIn("payload.retrieved_at", page)
+        self.assertIn("payload.provider_request_id", page)
+        self.assertIn('"verification_status": "not_independently_verified"', main)
+        self.assertIn('"retrieved_at": datetime.now(timezone.utc).isoformat()', main)
         self.assertNotIn("window.open('https://www.google.com/search", page)
 
     def test_research_discloses_provider_status_and_non_government_source(self):
