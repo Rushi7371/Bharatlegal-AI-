@@ -44,30 +44,30 @@ class StaffMFAStoreTests(unittest.TestCase):
         self.assertFalse(status["enabled"])
         self.assertTrue(status["pending"])
         self.assertFalse(confirm_enrollment(
-            self.conn, "staff-1", self.secret, totp_at(self.secret, 1000), now=1600
+            self.conn, "staff-1", totp_at(self.secret, 1000), self.key, now=1600
         ))
 
     def test_confirm_enrollment_and_accept_totp_once(self):
         now = 1_700_000_000
         store_pending_enrollment(self.conn, "staff-1", self.secret, self.key, now=now)
         code = totp_at(self.secret, now)
-        self.assertTrue(confirm_enrollment(self.conn, "staff-1", self.secret, code, now=now))
+        self.assertTrue(confirm_enrollment(self.conn, "staff-1", code, self.key, now=now))
         self.assertTrue(mfa_status(self.conn, "staff-1")["enabled"])
-        self.assertFalse(accept_totp_counter(self.conn, "staff-1", self.secret, code, now=now))
+        self.assertFalse(accept_totp_counter(self.conn, "staff-1", code, self.key, now=now))
         next_now = now + 30
         next_code = totp_at(self.secret, next_now)
         self.assertTrue(accept_totp_counter(
-            self.conn, "staff-1", self.secret, next_code, now=next_now, window=0
+            self.conn, "staff-1", next_code, self.key, now=next_now, window=0
         ))
         self.assertFalse(accept_totp_counter(
-            self.conn, "staff-1", self.secret, next_code, now=next_now, window=0
+            self.conn, "staff-1", next_code, self.key, now=next_now, window=0
         ))
 
     def test_recovery_code_is_consumed_once_and_only_digest_is_stored(self):
         now = 1_700_000_000
         store_pending_enrollment(self.conn, "staff-1", self.secret, self.key, now=now)
         self.assertTrue(confirm_enrollment(
-            self.conn, "staff-1", self.secret, totp_at(self.secret, now), now=now
+            self.conn, "staff-1", totp_at(self.secret, now), self.key, now=now
         ))
         codes = generate_recovery_codes()
         replace_recovery_codes(self.conn, "staff-1", codes)
