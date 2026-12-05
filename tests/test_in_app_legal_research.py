@@ -23,6 +23,21 @@ class InAppLegalResearchTests(unittest.TestCase):
         self.assertIn('"retrieved_at": datetime.now(timezone.utc).isoformat()', main)
         self.assertNotIn("window.open('https://www.google.com/search", page)
 
+    def test_live_case_desk_uses_existing_case_and_cause_list_apis(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="cases"', page)
+        self.assertIn('data-view="cases"', page)
+        self.assertIn("id=\\"caseSearchBtn\\"", page)
+        self.assertIn("id=\\"caseOpenBtn\\"", page)
+        self.assertIn("id=\\"caseRefreshBtn\\"", page)
+        self.assertIn("id=\\"causeSearchBtn\\"", page)
+        self.assertIn("/api/courts/search?", page)
+        self.assertIn("/api/courts/case/'+encodeURIComponent(cnr)", page)
+        self.assertIn("/refresh", page)
+        self.assertIn("/api/courts/causelist?", page)
+        self.assertIn("/api/courts/data-status", page)
+        self.assertIn("independent third-party provider", page)
+
     def test_research_discloses_provider_status_and_non_government_source(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
