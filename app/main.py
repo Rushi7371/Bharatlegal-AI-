@@ -2928,6 +2928,20 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
     data = await file.read(max_upload_bytes + 1)
     if len(data) > max_upload_bytes:
         raise HTTPException(413, "Maximum upload size is 12 MB.")
+    fir_user = None
+    if save_record_id or source_document_id:
+        if not save_record_id or not source_document_id:
+            raise HTTPException(422, "Both the private FIR record and source attachment are required to save a brief.")
+        fir_user = _require_privacy_consent(request, "police_fir_storage")
+        upload_digest = hashlib.sha256(data).hexdigest()
+        with _account_db() as conn:
+            _police_fir_document_schema(conn)
+            _owned_police_fir_record(conn, fir_user["id"], save_record_id)
+            source = conn.execute("""SELECT id,sha256 FROM police_fir_documents
+                WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
+                (source_document_id, save_record_id, fir_user["id"])).fetchone()
+            if not source or not hmac.compare_digest(source["sha256"], upload_digest):
+                raise HTTPException(409, "The uploaded content does not match the selected private FIR attachment.")
     text = ""
     page_count = None
     ocr_metadata = {"attempted": False, "pages_processed": 0, "pages_skipped": 0, "languages": []}
@@ -2986,19 +3000,8 @@ DOCUMENT TEXT (may be incomplete; page/paragraph labels are extraction locations
 Return a structured document review with these sections:\n1. Document identity: document type, document date, issuing authority or author, court/tribunal, case number and jurisdiction.\n2. Parties and roles: each named party, stated role, and source page/paragraph.\n3. Important dates and deadlines: date, what it relates to, any stated trigger or deadline, and source page/paragraph. Do not calculate a deadline unless the triggering date and applicable period are both explicit; otherwise mark it 'Not stated / needs verification'.\n4. Obligations, rights and requested relief: responsible party, action or right, amount/currency if stated, due date or condition, and source page/paragraph.\n5. Legal references: reproduce statutory sections, rules, case citations and contract clauses exactly as written, with source page/paragraph. Do not claim a cited provision is current, applicable or correctly interpreted unless independently verified.\n6. Evidence and disputed assertions: distinguish document statements, allegations, admissions, denials and supporting references.\n7. Missing, inconsistent or unreadable information: identify the gap and its source location where possible.\n8. Review notes: concise risks and practical questions for a qualified lawyer to verify.\n\nFor every extracted item, include a source page or paragraph label. If no source location is available, say so. Use 'Not stated' for absent fields; never fill gaps by inference. Separate verbatim document facts from allegations and your interpretation. Flag OCR uncertainty and truncated input. Quote only short snippets when useful. Never infer guilt, invent legal provisions or authorities, or present an allegation as an established fact. This is an extraction aid, not a legal opinion."""
     analysis_result = ask_model(prompt, language)
     saved_brief_id = None
-    if save_record_id or source_document_id:
-        if not save_record_id or not source_document_id:
-            raise HTTPException(422, "Both the private FIR record and source attachment are required to save a brief.")
-        fir_user = _require_privacy_consent(request, "police_fir_storage")
-        upload_digest = hashlib.sha256(data).hexdigest()
+    if save_record_id and source_document_id and fir_user:
         with _account_db() as conn:
-            _police_fir_document_schema(conn)
-            _owned_police_fir_record(conn, fir_user["id"], save_record_id)
-            source = conn.execute("""SELECT id,sha256 FROM police_fir_documents
-                WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
-                (source_document_id, save_record_id, fir_user["id"])).fetchone()
-            if not source or not hmac.compare_digest(source["sha256"], upload_digest):
-                raise HTTPException(409, "The uploaded content does not match the selected private FIR attachment.")
             saved_brief_id = secrets.token_urlsafe(18)
             now = datetime.now(timezone.utc).isoformat()
             brief_metadata = {
