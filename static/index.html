@@ -89,6 +89,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
     <input id="firPrivateYear" class="field" placeholder="Year" inputmode="numeric" style="max-width:100px">
     <button class="btn" type="submit">Search my records</button>
    </form>
+   <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost" id="firExportCsv" type="button" disabled>Export matching records (CSV)</button></div>
    <div id="firPrivateResults" class="result" aria-live="polite">Sign in and enable private FIR storage to use your account records. This is not a live police database.</div>
   </div>
  </div>
@@ -478,6 +479,31 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    out.textContent='Saved to your private FIR workspace. Record ID: '+d.record_id; e.target.reset();document.getElementById('firStorageConsent').checked=true;
   }catch(err){out.textContent=err.message||'Could not save this record.'}
  });
+
+ let lastPrivateFirRecords=[];
+ const exportFirButton=document.getElementById('firExportCsv');
+ function firCsvCell(value){
+  let text=String(value??'');
+  if(/^[\s]*[=+\-@]/.test(text))text="'"+text;
+  return '"'+text.replace(/"/g,'""')+'"';
+ }
+ exportFirButton?.addEventListener('click',()=>{
+  if(!lastPrivateFirRecords.length)return;
+  const columns=[
+   ['FIR / CR number','fir_number'],['Year','year'],['Jurisdiction','jurisdiction'],
+   ['District','district'],['Police station','police_station'],['Incident date','incident_date'],
+   ['Acts / sections','acts_sections'],['Allegation summary','allegation_summary'],
+   ['Source name','source_name'],['Source reference','source_reference'],
+   ['Created at','created_at'],['Updated at','updated_at']
+  ];
+  const csv=[columns.map(c=>firCsvCell(c[0])).join(','),
+   ...lastPrivateFirRecords.map(row=>columns.map(c=>firCsvCell(row[c[1]])).join(','))].join('\r\n');
+  const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='bharatlegal-private-fir-records.csv';
+  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ });
+
  document.getElementById('firPrivateSearchForm')?.addEventListener('submit',async e=>{
   e.preventDefault();const out=document.getElementById('firPrivateResults');out.textContent='Searching your private records…';
   try{
@@ -488,6 +514,8 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    const year=document.getElementById('firPrivateYear').value.trim();
    if(q)p.set('q',q);if(district)p.set('district',district);if(year)p.set('year',year);
    const r=await fetch('/api/police-fir/records?'+p.toString());const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Search failed.');
+   lastPrivateFirRecords=d.records;
+   if(exportFirButton)exportFirButton.disabled=!lastPrivateFirRecords.length;
    if(!d.records.length){out.textContent='No matching records in your private account.';return}
    out.innerHTML='<strong>'+d.count+' matching private record(s)</strong><div class="stack" style="margin-top:10px">'+d.records.map(x=>'<div class="source"><strong>'+escapeHtml(x.fir_number)+' / '+escapeHtml(String(x.year))+'</strong><p>'+escapeHtml(x.jurisdiction)+' · '+escapeHtml(x.district)+' · '+escapeHtml(x.police_station||'Station not entered')+'</p><p>'+escapeHtml(x.acts_sections||'No sections entered')+'</p><small>Source: '+escapeHtml(x.source_name)+'</small><p>'+escapeHtml(x.allegation_summary||'No summary entered')+'</p><div class="row"><button class="btn ghost" type="button" data-fir-audit="'+escapeHtml(x.id)+'">Audit history</button><button class="btn ghost" type="button" data-fir-delete="'+escapeHtml(x.id)+'">Delete record</button></div></div>').join('')+'</div><small>FIR contents are allegations, not proof of guilt.</small>';
   }catch(err){out.textContent=err.message||'Search failed.'}
