@@ -545,6 +545,142 @@ def police_fir_record_audit(record_id: str, request: Request):
         rows=conn.execute("SELECT action,created_at FROM police_fir_audit WHERE record_id=? AND user_id=? ORDER BY created_at DESC",(record_id,user["id"])).fetchall()
     return {"record_id":record_id,"events":[dict(row) for row in rows]}
 
+
+def _police_fir_document_schema(conn):
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS police_fir_documents(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        record_id TEXT NOT NULL, filename TEXT NOT NULL, content_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL, sha256 TEXT NOT NULL, encrypted_content BLOB NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_documents_owner
+        ON police_fir_documents(user_id,record_id,status,created_at);
+      CREATE TABLE IF NOT EXISTS police_fir_document_audit(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, document_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        record_id TEXT NOT NULL, action TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_update
+        BEFORE UPDATE ON police_fir_document_audit BEGIN SELECT RAISE(ABORT,'FIR document audit is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_delete
+        BEFORE DELETE ON police_fir_document_audit BEGIN SELECT RAISE(ABORT,'FIR document audit is append-only'); END;
+    """)
+
+
+def _owned_police_fir_record(conn, user_id, record_id):
+    row = conn.execute(
+        "SELECT id FROM police_fir_records WHERE id=? AND user_id=?",
+        (record_id,user_id)
+    ).fetchone()
+    if not row:
+        raise HTTPException(404,"FIR record not found in your account.")
+    return row
+
+
+@app.post("/api/police-fir/records/{record_id}/documents")
+async def upload_police_fir_document(record_id: str, request: Request, file: UploadFile = File(...)):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    cipher, _ = _document_cipher()
+    filename = Path(file.filename or "fir-document").name.replace("\\\\","_").replace("/","_")[:180]
+    suffix = Path(filename).suffix.lower()
+    allowed = {
+        ".pdf": ("application/pdf", lambda b: b.startswith(b"%PDF-")),
+        ".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", lambda b: b.startswith(b"PK")),
+        ".txt": ("text/plain", lambda b: True),
+        ".png": ("image/png", lambda b: b.startswith(b"\\x89PNG\\r\\n\\x1a\\n")),
+        ".jpg": ("image/jpeg", lambda b: b.startswith(b"\\xff\\xd8\\xff")),
+        ".jpeg": ("image/jpeg", lambda b: b.startswith(b"\\xff\\xd8\\xff")),
+    }
+    if suffix not in allowed:
+        raise HTTPException(415,"Supported FIR attachments: PDF, DOCX, TXT, PNG and JPEG.")
+    data = await file.read(12 * 1024 * 1024 + 1)
+    if not data:
+        raise HTTPException(422,"The uploaded attachment is empty.")
+    if len(data) > 12 * 1024 * 1024:
+        raise HTTPException(413,"Maximum attachment size is 12 MB.")
+    content_type, signature_check = allowed[suffix]
+    if not signature_check(data):
+        raise HTTPException(415,"The file content does not match its selected document type.")
+    encrypted = cipher.encrypt(data)
+    digest = hashlib.sha256(data).hexdigest()
+    document_id = secrets.token_urlsafe(18)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        conn.execute("""INSERT INTO police_fir_documents
+          (id,user_id,record_id,filename,content_type,size_bytes,sha256,encrypted_content,created_at)
+          VALUES(?,?,?,?,?,?,?,?,?)""",
+          (document_id,user["id"],record_id,filename,content_type,len(data),digest,encrypted,now))
+        conn.execute("""INSERT INTO police_fir_document_audit
+          (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+          (document_id,user["id"],record_id,"uploaded",now))
+    return {"ok":True,"document":{"id":document_id,"record_id":record_id,"filename":filename,
+            "content_type":content_type,"size_bytes":len(data),"sha256":digest,"created_at":now}}
+
+
+@app.get("/api/police-fir/records/{record_id}/documents")
+def list_police_fir_documents(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        rows = conn.execute("""SELECT id,filename,content_type,size_bytes,sha256,created_at
+          FROM police_fir_documents WHERE user_id=? AND record_id=? AND status='active'
+          ORDER BY created_at DESC""",(user["id"],record_id)).fetchall()
+        for row in rows:
+            conn.execute("""INSERT INTO police_fir_document_audit
+              (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+              (row["id"],user["id"],record_id,"listed",datetime.now(timezone.utc).isoformat()))
+    return {"documents":[dict(row) for row in rows]}
+
+
+@app.get("/api/police-fir/records/{record_id}/documents/{document_id}/download")
+def download_police_fir_document(record_id: str, document_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    cipher, invalid_token = _document_cipher()
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        row = conn.execute("""SELECT * FROM police_fir_documents
+          WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
+          (document_id,record_id,user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404,"FIR attachment not found.")
+        try:
+            data = cipher.decrypt(bytes(row["encrypted_content"]))
+        except invalid_token:
+            raise HTTPException(503,"Attachment could not be decrypted. Contact the operator.")
+        if not hmac.compare_digest(hashlib.sha256(data).hexdigest(),row["sha256"]):
+            raise HTTPException(500,"Attachment integrity check failed.")
+        conn.execute("""INSERT INTO police_fir_document_audit
+          (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+          (document_id,user["id"],record_id,"downloaded",datetime.now(timezone.utc).isoformat()))
+    safe_name = re.sub(r"[^A-Za-z0-9._-]","_",row["filename"])[:180] or "fir-attachment"
+    return Response(content=data,media_type=row["content_type"],
+        headers={"Content-Disposition":f'attachment; filename="{safe_name}"',"Cache-Control":"no-store"})
+
+
+@app.delete("/api/police-fir/records/{record_id}/documents/{document_id}")
+def delete_police_fir_document(record_id: str, document_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        row = conn.execute("""SELECT id FROM police_fir_documents
+          WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
+          (document_id,record_id,user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404,"FIR attachment not found.")
+        conn.execute("UPDATE police_fir_documents SET status='deleted',deleted_at=? WHERE id=? AND user_id=?",
+                     (now,document_id,user["id"]))
+        conn.execute("""INSERT INTO police_fir_document_audit
+          (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+          (document_id,user["id"],record_id,"deleted",now))
+    return {"ok":True,"message":"Attachment removed from your private FIR record."}
+
+
 @app.get("/api/system/storage-health")
 def storage_health():
     """Report whether account storage is on Railway's persistent mount without exposing paths or data."""
