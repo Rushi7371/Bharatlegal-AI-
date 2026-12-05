@@ -1603,7 +1603,7 @@ def review_advocate_application(application_id: str, body: dict, request: Reques
     if not isinstance(evidence_url, str) or len(evidence_url) > 1000:
         raise HTTPException(422, "Evidence URL is too long.")
     if status == "verified":
-        if len(method.strip()) < 10 or not re.fullmatch(r"https://[^\\s]+", evidence_url.strip()):
+        if len(method.strip()) < 10 or not re.fullmatch(r"https://[^\s]+", evidence_url.strip()):
             raise HTTPException(422, "A verification method and HTTPS evidence source are required before marking an application verified.")
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
