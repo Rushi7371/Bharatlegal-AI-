@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
  <div class="panel stack" style="margin-top:16px">
   <div class="panelhead"><div><h2>Open a case by CNR</h2><div class="muted">Retrieve the connected provider's current case detail.</div></div><span class="tag">CASE DETAIL</span></div>
   <div class="row"><input id="caseCnr" class="field" style="flex:1;min-width:220px" maxlength="16" placeholder="16-character CNR"><button class="btn secondary" id="caseOpenBtn">Open case</button></div>
-  <div id="caseDetailResult" class="result" aria-live="polite">Case detail will appear here.</div>
+  <div class="row"><button class="btn ghost" id="caseRefreshBtn" type="button">Refresh case from provider</button><span class="muted" style="font-size:11px">Refresh is an explicit provider request and may consume credits.</span></div><div id="caseDetailResult" class="result" aria-live="polite">Case detail will appear here.</div>
  </div>
  <div class="panel stack" style="margin-top:16px">
   <div class="panelhead"><div><h2>Cause list</h2><div class="muted">Search the provider's cause-list index by date and optional court filters.</div></div><span class="tag">DAILY LIST</span></div>
@@ -637,6 +637,15 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   button.disabled=true;out.textContent='Retrieving case detail…';
   try{await checkProvider();const payload=await getJson('/api/courts/case/'+encodeURIComponent(cnr));out.textContent=JSON.stringify(payload,null,2)+'\n\nProvider response only. Verify against the official court record.';}
   catch(error){out.textContent=(error.message||'Could not retrieve case detail.')+' Review privacy preferences if consent is required.';}
+  finally{button.disabled=false;}
+ });
+ byId('caseRefreshBtn')?.addEventListener('click',async()=>{
+  const cnr=byId('caseCnr').value.trim().toUpperCase(),out=byId('caseDetailResult'),button=byId('caseRefreshBtn');
+  if(!/^[A-Z]{4}[0-9]{12}$/.test(cnr)){out.textContent='Enter a valid CNR above before refreshing.';return;}
+  if(!window.confirm('Request a fresh case-data lookup from the provider? This may consume provider credits.'))return;
+  button.disabled=true;out.textContent='Requesting provider refresh…';
+  try{await checkProvider();const payload=await getJson('/api/courts/case/'+encodeURIComponent(cnr)+'/refresh',{method:'POST'});out.textContent=JSON.stringify(payload,null,2)+'\\n\\nRefresh response received. Re-open the case to inspect returned details.';}
+  catch(error){out.textContent=(error.message||'Could not refresh this case.')+' Review privacy preferences if consent is required.';}
   finally{button.disabled=false;}
  });
  byId('causeSearchBtn')?.addEventListener('click',()=>{
