@@ -174,10 +174,13 @@ def accept_totp_counter(conn: sqlite3.Connection, user_id: str, code: str,
     counter = verify_totp(secret, code, now=current, window=window,
                           last_counter=row["last_counter"])
     if counter is None:
-        attempts = row["failed_attempts"] + 1
-        lock_until = current + 900 if attempts >= 10 else None
-        conn.execute("UPDATE staff_mfa SET failed_attempts=?,locked_until=? WHERE user_id=?",
-                     (attempts, lock_until, user_id))
+        conn.execute("""
+          UPDATE staff_mfa
+          SET failed_attempts=failed_attempts+1,
+              locked_until=CASE WHEN failed_attempts+1>=10 THEN ? ELSE locked_until END
+          WHERE user_id=? AND status='enabled'
+            AND (locked_until IS NULL OR locked_until<=?)
+        """, (current + 900, user_id, current))
         _audit(conn, user_id, "totp_rejected")
         return False
     changed = conn.execute("""
