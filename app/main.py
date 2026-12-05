@@ -592,6 +592,16 @@ def _account_db():
             payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
             PRIMARY KEY(user_id, id)
           );
+          CREATE TABLE IF NOT EXISTS advocate_applications (
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+            full_name TEXT NOT NULL, state_bar_council TEXT NOT NULL,
+            enrolment_number TEXT NOT NULL, enrolment_year INTEGER NOT NULL,
+            practice_areas TEXT NOT NULL, languages TEXT NOT NULL,
+            court_locations TEXT NOT NULL, contact_email TEXT NOT NULL,
+            consent_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+            reviewer_note TEXT NOT NULL DEFAULT '', reviewed_at TEXT,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+          );
         """)
         yield conn
         conn.commit()
@@ -1481,6 +1491,117 @@ def delete_cloud_saved_case(cnr: str, request: Request):
     with _account_db() as conn:
         conn.execute("DELETE FROM matters WHERE user_id=? AND id=?", (user["id"], "case:"+cnr))
     return {"ok": True}
+
+
+# Private advocate verification intake. Applications are never public listings.
+def _advocate_application_payload(row):
+    return {
+        "id": row["id"], "full_name": row["full_name"],
+        "state_bar_council": row["state_bar_council"],
+        "enrolment_number": row["enrolment_number"],
+        "enrolment_year": row["enrolment_year"],
+        "practice_areas": json.loads(row["practice_areas"]),
+        "languages": json.loads(row["languages"]),
+        "court_locations": row["court_locations"],
+        "contact_email": row["contact_email"], "status": row["status"],
+        "reviewer_note": row["reviewer_note"],
+        "created_at": row["created_at"], "updated_at": row["updated_at"],
+    }
+
+
+@app.post("/api/advocate/applications")
+def submit_advocate_application(body: dict, request: Request):
+    user = _current_user(request)
+    required = ("full_name", "state_bar_council", "enrolment_number", "enrolment_year",
+                "practice_areas", "languages", "court_locations", "contact_email")
+    if body.get("consent") is not True:
+        raise HTTPException(422, "Please confirm the advocate verification data-use consent.")
+    values = {key: body.get(key) for key in required}
+    limits = {"full_name": 120, "state_bar_council": 120, "enrolment_number": 80,
+              "court_locations": 240, "contact_email": 254}
+    for key, limit in limits.items():
+        if not isinstance(values[key], str) or not values[key].strip() or len(values[key].strip()) > limit:
+            raise HTTPException(422, f"Enter a valid {key.replace('_', ' ')}.")
+        values[key] = values[key].strip()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", values["contact_email"]):
+        raise HTTPException(422, "Enter a valid contact email.")
+    try:
+        year = int(values["enrolment_year"])
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Enter a valid enrolment year.")
+    if year < 1950 or year > datetime.now(timezone.utc).year:
+        raise HTTPException(422, "Enrolment year is outside the allowed range.")
+    for key in ("practice_areas", "languages"):
+        if not isinstance(values[key], list) or not values[key] or len(values[key]) > 12:
+            raise HTTPException(422, f"Provide between 1 and 12 {key.replace('_', ' ')}.")
+        if any(not isinstance(item, str) or not item.strip() or len(item) > 60 for item in values[key]):
+            raise HTTPException(422, f"Invalid {key.replace('_', ' ')} entry.")
+        values[key] = list(dict.fromkeys(item.strip() for item in values[key]))
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        conn.execute("""INSERT INTO advocate_applications
+          (id,user_id,full_name,state_bar_council,enrolment_number,enrolment_year,
+           practice_areas,languages,court_locations,contact_email,consent_at,status,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending',?,?)
+          ON CONFLICT(user_id) DO UPDATE SET
+          full_name=excluded.full_name,state_bar_council=excluded.state_bar_council,
+          enrolment_number=excluded.enrolment_number,enrolment_year=excluded.enrolment_year,
+          practice_areas=excluded.practice_areas,languages=excluded.languages,
+          court_locations=excluded.court_locations,contact_email=excluded.contact_email,
+          consent_at=excluded.consent_at,status='pending',reviewer_note='',reviewed_at=NULL,
+          updated_at=excluded.updated_at""",
+          (secrets.token_urlsafe(18), user["id"], values["full_name"], values["state_bar_council"],
+           values["enrolment_number"], year, json.dumps(values["practice_areas"]),
+           json.dumps(values["languages"]), values["court_locations"], values["contact_email"],
+           now, now, now))
+        row = conn.execute("SELECT * FROM advocate_applications WHERE user_id=?", (user["id"],)).fetchone()
+    return {"ok": True, "application": _advocate_application_payload(row),
+            "notice": "Received for private review only. This is not an independent verification or a public advocate listing."}
+
+
+@app.get("/api/advocate/applications/me")
+def get_my_advocate_application(request: Request):
+    user = _current_user(request)
+    with _account_db() as conn:
+        row = conn.execute("SELECT * FROM advocate_applications WHERE user_id=?", (user["id"],)).fetchone()
+    return {"application": _advocate_application_payload(row) if row else None}
+
+
+def _is_advocate_verification_admin(user):
+    allowed = {item.strip().casefold() for item in os.getenv("BHARATLEGAL_VERIFICATION_ADMIN_EMAILS", "").split(",") if item.strip()}
+    return bool(allowed and user.get("email", "").casefold() in allowed)
+
+
+@app.get("/api/advocate/applications/review")
+def list_advocate_applications_for_review(request: Request):
+    user = _current_user(request)
+    if not _is_advocate_verification_admin(user):
+        raise HTTPException(403, "Verification reviewer access is not enabled for this account.")
+    with _account_db() as conn:
+        rows = conn.execute("SELECT * FROM advocate_applications ORDER BY created_at ASC LIMIT 200").fetchall()
+    return {"applications": [_advocate_application_payload(row) for row in rows]}
+
+
+@app.post("/api/advocate/applications/{application_id}/review")
+def review_advocate_application(application_id: str, body: dict, request: Request):
+    user = _current_user(request)
+    if not _is_advocate_verification_admin(user):
+        raise HTTPException(403, "Verification reviewer access is not enabled for this account.")
+    status = body.get("status")
+    note = body.get("reviewer_note", "")
+    if status not in {"pending", "needs_information", "verified", "rejected"}:
+        raise HTTPException(422, "Invalid review status.")
+    if not isinstance(note, str) or len(note) > 1000:
+        raise HTTPException(422, "Reviewer note is too long.")
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        cur = conn.execute("UPDATE advocate_applications SET status=?,reviewer_note=?,reviewed_at=?,updated_at=? WHERE id=?",
+                           (status, note.strip(), now, now, application_id))
+        if not cur.rowcount:
+            raise HTTPException(404, "Application not found.")
+        row = conn.execute("SELECT * FROM advocate_applications WHERE id=?", (application_id,)).fetchone()
+    return {"ok": True, "application": _advocate_application_payload(row)}
+
 
 
 
