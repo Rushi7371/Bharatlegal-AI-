@@ -567,7 +567,6 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
     out.textContent='Analysing the attached FIR…';
     const payload=await post('/api/analyze',data,true);
     out.textContent=payload.analysis||'No analysis was returned.';
-    document.getElementById('firServices')?.open;
     document.getElementById('firAnalysisResult')?.scrollIntoView({behavior:'smooth',block:'nearest'});
    }catch(err){out.textContent=err.message||'Could not generate the FIR brief.';}
    finally{e.target.disabled=false;}
