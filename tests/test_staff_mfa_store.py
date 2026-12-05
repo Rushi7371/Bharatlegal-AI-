@@ -40,7 +40,7 @@ class StaffMFAStoreTests(unittest.TestCase):
     def test_pending_enrollment_expires_and_is_not_enabled(self):
         store_pending_enrollment(self.conn, "staff-1", self.secret, self.key,
                                  now=1000, ttl_seconds=600)
-        status = mfa_status(self.conn, "staff-1")
+        status = mfa_status(self.conn, "staff-1", now=1000)
         self.assertFalse(status["enabled"])
         self.assertTrue(status["pending"])
         self.assertFalse(confirm_enrollment(
