@@ -780,9 +780,9 @@ def extract_police_fir_timeline(record_id: str, request: Request):
     # Extract only date strings already present in saved AI briefs. No new AI
     # inference: each result remains a review candidate with a traceable brief.
     date_patterns = [
-        re.compile(r"(?<!\\d)(20\\d{2})-(0[1-9]|1[0-2])-([0-2]\\d|3[01])(?!\\d)"),
-        re.compile(r"(?<!\\d)(0?[1-9]|[12]\\d|3[01])[./-](0?[1-9]|1[0-2])[./-](20\\d{2})(?!\\d)"),
-        re.compile(r"(?i)\\b(0?[1-9]|[12]\\d|3[01])\\s+(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(20\\d{2})\\b")
+        re.compile(r"(?<!\d)(20\d{2})-(0[1-9]|1[0-2])-([0-2]\d|3[01])(?!\d)"),
+        re.compile(r"(?<!\d)(0?[1-9]|[12]\d|3[01])[./-](0?[1-9]|1[0-2])[./-](20\d{2})(?!\d)"),
+        re.compile(r"(?i)\b(0?[1-9]|[12]\d|3[01])\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b")
     ]
     month_names = {name.lower():index for index,name in enumerate(
         ("January","February","March","April","May","June","July","August","September","October","November","December"),1)}
