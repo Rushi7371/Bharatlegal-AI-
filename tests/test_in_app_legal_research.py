@@ -39,6 +39,16 @@ class InAppLegalResearchTests(unittest.TestCase):
         self.assertIn("/api/courts/data-status", page)
         self.assertIn("independent third-party provider", page)
 
+    def test_live_case_desk_supports_private_saved_cases(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('id="caseSaveBtn"', page)
+        self.assertIn('id="caseTrackedLoadBtn"', page)
+        self.assertIn("/api/saved-cases/", page)
+        self.assertIn("@app.get(\"/api/saved-cases\")", main)
+        self.assertIn("@app.put(\"/api/saved-cases/{cnr}\")", main)
+        self.assertIn('"cloud_matter_storage"', main)
+
     def test_research_discloses_provider_status_and_non_government_source(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
