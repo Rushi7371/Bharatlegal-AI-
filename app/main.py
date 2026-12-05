@@ -594,15 +594,22 @@ def _account_db():
           );
           CREATE TABLE IF NOT EXISTS advocate_applications (
             id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-            full_name TEXT NOT NULL, state_bar_council TEXT NOT NULL,
-            enrolment_number TEXT NOT NULL, enrolment_year INTEGER NOT NULL,
-            practice_areas TEXT NOT NULL, languages TEXT NOT NULL,
-            court_locations TEXT NOT NULL, contact_email TEXT NOT NULL,
+            full_name TEXT NOT NULL DEFAULT '', state_bar_council TEXT NOT NULL DEFAULT '',
+            enrolment_number TEXT NOT NULL DEFAULT '', enrolment_year INTEGER NOT NULL DEFAULT 0,
+            practice_areas TEXT NOT NULL DEFAULT '[]', languages TEXT NOT NULL DEFAULT '[]',
+            court_locations TEXT NOT NULL DEFAULT '', contact_email TEXT NOT NULL DEFAULT '',
             consent_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
             reviewer_note TEXT NOT NULL DEFAULT '', verification_method TEXT NOT NULL DEFAULT '',
             evidence_url TEXT NOT NULL DEFAULT '', reviewed_at TEXT,
+            encrypted_payload BLOB NOT NULL DEFAULT X'',
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
           );
+          CREATE TABLE IF NOT EXISTS advocate_application_audit (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, application_id TEXT NOT NULL,
+            actor_user_id TEXT NOT NULL, action TEXT NOT NULL, created_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_advocate_application_status
+            ON advocate_applications(status,created_at);
         """)
         yield conn
         conn.commit()
@@ -1494,20 +1501,41 @@ def delete_cloud_saved_case(cnr: str, request: Request):
     return {"ok": True}
 
 
-# Private advocate verification intake. Applications are never public listings.
+# Private advocate verification intake. Applicant and reviewer details are encrypted at rest.
+def _advocate_application_schema(conn):
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(advocate_applications)").fetchall()}
+    if "encrypted_payload" not in columns:
+        conn.execute("ALTER TABLE advocate_applications ADD COLUMN encrypted_payload BLOB NOT NULL DEFAULT X''")
+    # One-time migration for any legacy plaintext rows; fail closed if encryption is not configured.
+    legacy = conn.execute("SELECT * FROM advocate_applications WHERE encrypted_payload IS NULL OR length(encrypted_payload)=0").fetchall()
+    if legacy:
+        cipher, _ = _document_cipher()
+        for row in legacy:
+            payload = {
+                "full_name": row["full_name"], "state_bar_council": row["state_bar_council"],
+                "enrolment_number": row["enrolment_number"], "enrolment_year": row["enrolment_year"],
+                "practice_areas": json.loads(row["practice_areas"]),
+                "languages": json.loads(row["languages"]), "court_locations": row["court_locations"],
+                "contact_email": row["contact_email"], "reviewer_note": row["reviewer_note"],
+                "verification_method": row["verification_method"], "evidence_url": row["evidence_url"],
+            }
+            encrypted = cipher.encrypt(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+            conn.execute("""UPDATE advocate_applications SET encrypted_payload=?,
+                full_name='',state_bar_council='',enrolment_number='',enrolment_year=0,
+                practice_areas='[]',languages='[]',court_locations='',contact_email='',
+                reviewer_note='',verification_method='',evidence_url=''
+                WHERE id=?""", (encrypted, row["id"]))
+
+
 def _advocate_application_payload(row):
+    cipher, invalid_token = _document_cipher()
+    try:
+        payload = json.loads(cipher.decrypt(bytes(row["encrypted_payload"])).decode("utf-8"))
+    except (invalid_token, ValueError, TypeError, KeyError):
+        raise HTTPException(503, "Advocate application data could not be decrypted. Contact the operator.")
     return {
-        "id": row["id"], "full_name": row["full_name"],
-        "state_bar_council": row["state_bar_council"],
-        "enrolment_number": row["enrolment_number"],
-        "enrolment_year": row["enrolment_year"],
-        "practice_areas": json.loads(row["practice_areas"]),
-        "languages": json.loads(row["languages"]),
-        "court_locations": row["court_locations"],
-        "contact_email": row["contact_email"], "status": row["status"],
-        "reviewer_note": row["reviewer_note"],
-        "verification_method": row["verification_method"],
-        "evidence_url": row["evidence_url"],
+        "id": row["id"], **payload, "status": row["status"],
+        "consent_at": row["consent_at"], "reviewed_at": row["reviewed_at"],
         "created_at": row["created_at"], "updated_at": row["updated_at"],
     }
 
@@ -1548,24 +1576,23 @@ def submit_advocate_application(body: dict, request: Request):
         if any(not isinstance(item, str) or not item.strip() or len(item) > 60 for item in values[key]):
             raise HTTPException(422, f"Invalid {key.replace('_', ' ')} entry.")
         values[key] = list(dict.fromkeys(item.strip() for item in values[key]))
+    payload = {**values, "enrolment_year": year, "reviewer_note": "",
+               "verification_method": "", "evidence_url": ""}
+    cipher, _ = _document_cipher()
+    encrypted = cipher.encrypt(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
+        _advocate_application_schema(conn)
         conn.execute("""INSERT INTO advocate_applications
-          (id,user_id,full_name,state_bar_council,enrolment_number,enrolment_year,
-           practice_areas,languages,court_locations,contact_email,consent_at,status,created_at,updated_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending',?,?)
-          ON CONFLICT(user_id) DO UPDATE SET
-          full_name=excluded.full_name,state_bar_council=excluded.state_bar_council,
-          enrolment_number=excluded.enrolment_number,enrolment_year=excluded.enrolment_year,
-          practice_areas=excluded.practice_areas,languages=excluded.languages,
-          court_locations=excluded.court_locations,contact_email=excluded.contact_email,
-          consent_at=excluded.consent_at,status='pending',reviewer_note='',reviewed_at=NULL,
-          updated_at=excluded.updated_at""",
-          (secrets.token_urlsafe(18), user["id"], values["full_name"], values["state_bar_council"],
-           values["enrolment_number"], year, json.dumps(values["practice_areas"]),
-           json.dumps(values["languages"]), values["court_locations"], values["contact_email"],
-           now, now, now))
+          (id,user_id,consent_at,status,encrypted_payload,created_at,updated_at)
+          VALUES(?,?,?,'pending',?,?,?)
+          ON CONFLICT(user_id) DO UPDATE SET encrypted_payload=excluded.encrypted_payload,
+          consent_at=excluded.consent_at,status='pending',reviewer_note='',verification_method='',
+          evidence_url='',reviewed_at=NULL,updated_at=excluded.updated_at""",
+          (secrets.token_urlsafe(18), user["id"], now, encrypted, now, now))
         row = conn.execute("SELECT * FROM advocate_applications WHERE user_id=?", (user["id"],)).fetchone()
+        conn.execute("INSERT INTO advocate_application_audit(application_id,actor_user_id,action,created_at) VALUES(?,?,?,?)",
+                     (row["id"], user["id"], "submitted_or_updated", now))
     return {"ok": True, "application": _advocate_application_payload(row),
             "notice": "Received for private review only. This is not an independent verification or a public advocate listing."}
 
@@ -1574,6 +1601,7 @@ def submit_advocate_application(body: dict, request: Request):
 def get_my_advocate_application(request: Request):
     user = _current_user(request)
     with _account_db() as conn:
+        _advocate_application_schema(conn)
         row = conn.execute("SELECT * FROM advocate_applications WHERE user_id=?", (user["id"],)).fetchone()
     return {"application": _advocate_application_payload(row) if row else None}
 
@@ -1589,7 +1617,10 @@ def list_advocate_applications_for_review(request: Request):
     if not _is_advocate_verification_admin(user):
         raise HTTPException(403, "Verification reviewer access is not enabled for this account.")
     with _account_db() as conn:
+        _advocate_application_schema(conn)
         rows = conn.execute("SELECT * FROM advocate_applications ORDER BY created_at ASC LIMIT 200").fetchall()
+        conn.executemany("INSERT INTO advocate_application_audit(application_id,actor_user_id,action,created_at) VALUES(?,?,?,?)",
+                         [(row["id"], user["id"], "review_queue_viewed", datetime.now(timezone.utc).isoformat()) for row in rows])
     return {"applications": [_advocate_application_payload(row) for row in rows]}
 
 
@@ -1615,15 +1646,24 @@ def review_advocate_application(application_id: str, body: dict, request: Reques
             raise HTTPException(422, "A verification method and HTTPS evidence source are required before marking an application verified.")
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
-        cur = conn.execute("UPDATE advocate_applications SET status=?,reviewer_note=?,verification_method=?,evidence_url=?,reviewed_at=?,updated_at=? WHERE id=?",
-                           (status, note.strip(), method.strip(), evidence_url.strip(), now, now, application_id))
-        if not cur.rowcount:
-            raise HTTPException(404, "Application not found.")
+        _advocate_application_schema(conn)
         row = conn.execute("SELECT * FROM advocate_applications WHERE id=?", (application_id,)).fetchone()
-    return {"ok": True, "application": _advocate_application_payload(row)}
-
-
-
+        if not row:
+            raise HTTPException(404, "Application not found.")
+        payload = _advocate_application_payload(row)
+        payload.update({"reviewer_note": note.strip(), "verification_method": method.strip(),
+                        "evidence_url": evidence_url.strip()})
+        cipher, _ = _document_cipher()
+        encrypted = cipher.encrypt(json.dumps({k:v for k,v in payload.items()
+            if k not in {"id","status","consent_at","reviewed_at","created_at","updated_at"}},
+            separators=(",", ":")).encode("utf-8"))
+        conn.execute("""UPDATE advocate_applications SET status=?,encrypted_payload=?,
+            reviewed_at=?,updated_at=? WHERE id=?""",
+            (status, encrypted, now, now, application_id))
+        conn.execute("INSERT INTO advocate_application_audit(application_id,actor_user_id,action,created_at) VALUES(?,?,?,?)",
+                     (application_id, user["id"], "review_status_" + status, now))
+        updated = conn.execute("SELECT * FROM advocate_applications WHERE id=?", (application_id,)).fetchone()
+    return {"ok": True, "application": _advocate_application_payload(updated)}
 
 
 # Best-effort per-process protection for paid court-data provider routes.
