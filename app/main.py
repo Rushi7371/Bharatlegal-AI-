@@ -661,6 +661,24 @@ def download_police_fir_document(record_id: str, document_id: str, request: Requ
         headers={"Content-Disposition":f'attachment; filename="{safe_name}"',"Cache-Control":"no-store"})
 
 
+@app.get("/api/police-fir/records/{record_id}/briefs")
+def list_police_fir_briefs(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        conn.execute("""CREATE TABLE IF NOT EXISTS police_fir_briefs(
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            record_id TEXT NOT NULL, source_document_id TEXT NOT NULL,
+            analysis TEXT NOT NULL, metadata TEXT NOT NULL, created_at TEXT NOT NULL)""")
+        rows = conn.execute("""SELECT b.id,b.source_document_id,b.analysis,b.metadata,b.created_at,d.filename
+            FROM police_fir_briefs b LEFT JOIN police_fir_documents d
+            ON d.id=b.source_document_id AND d.user_id=b.user_id
+            WHERE b.user_id=? AND b.record_id=? ORDER BY b.created_at DESC LIMIT 50""",
+            (user["id"],record_id)).fetchall()
+    return {"record_id":record_id,"briefs":[dict(row) for row in rows]}
+
+
 @app.delete("/api/police-fir/records/{record_id}/documents/{document_id}")
 def delete_police_fir_document(record_id: str, document_id: str, request: Request):
     user = _require_privacy_consent(request,"police_fir_storage")
@@ -2896,7 +2914,7 @@ def chat(body: ChatRequest, request: Request):
     return {"answer": ask_model(prompt, body.language)}
 
 @app.post("/api/analyze")
-async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English")):
+async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English"), save_record_id: str = Form(""), source_document_id: str = Form("")):
     _require_privacy_consent(request, "ai_processing")
     question = (question or "").strip()
     if len(question) > 2000:
@@ -2966,6 +2984,45 @@ DOCUMENT TEXT (may be incomplete; page/paragraph labels are extraction locations
 {text}
 
 Return a structured document review with these sections:\n1. Document identity: document type, document date, issuing authority or author, court/tribunal, case number and jurisdiction.\n2. Parties and roles: each named party, stated role, and source page/paragraph.\n3. Important dates and deadlines: date, what it relates to, any stated trigger or deadline, and source page/paragraph. Do not calculate a deadline unless the triggering date and applicable period are both explicit; otherwise mark it 'Not stated / needs verification'.\n4. Obligations, rights and requested relief: responsible party, action or right, amount/currency if stated, due date or condition, and source page/paragraph.\n5. Legal references: reproduce statutory sections, rules, case citations and contract clauses exactly as written, with source page/paragraph. Do not claim a cited provision is current, applicable or correctly interpreted unless independently verified.\n6. Evidence and disputed assertions: distinguish document statements, allegations, admissions, denials and supporting references.\n7. Missing, inconsistent or unreadable information: identify the gap and its source location where possible.\n8. Review notes: concise risks and practical questions for a qualified lawyer to verify.\n\nFor every extracted item, include a source page or paragraph label. If no source location is available, say so. Use 'Not stated' for absent fields; never fill gaps by inference. Separate verbatim document facts from allegations and your interpretation. Flag OCR uncertainty and truncated input. Quote only short snippets when useful. Never infer guilt, invent legal provisions or authorities, or present an allegation as an established fact. This is an extraction aid, not a legal opinion."""
+    analysis_result = ask_model(prompt, language)
+    saved_brief_id = None
+    if save_record_id or source_document_id:
+        if not save_record_id or not source_document_id:
+            raise HTTPException(422, "Both the private FIR record and source attachment are required to save a brief.")
+        fir_user = _require_privacy_consent(request, "police_fir_storage")
+        upload_digest = hashlib.sha256(data).hexdigest()
+        with _account_db() as conn:
+            _police_fir_document_schema(conn)
+            _owned_police_fir_record(conn, fir_user["id"], save_record_id)
+            source = conn.execute("""SELECT id,sha256 FROM police_fir_documents
+                WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
+                (source_document_id, save_record_id, fir_user["id"])).fetchone()
+            if not source or not hmac.compare_digest(source["sha256"], upload_digest):
+                raise HTTPException(409, "The uploaded content does not match the selected private FIR attachment.")
+            saved_brief_id = secrets.token_urlsafe(18)
+            now = datetime.now(timezone.utc).isoformat()
+            brief_metadata = {
+                "filename": file.filename, "characters_reviewed": len(text),
+                "source_page_count": page_count,
+                "pages_extracted": min(page_count, 200) if page_count is not None else None,
+                "pages_omitted": max(0, page_count - 200) if page_count is not None else 0,
+                "ocr": ocr_metadata, "extraction_truncated": was_truncated,
+                "language": language
+            }
+            conn.execute("""CREATE TABLE IF NOT EXISTS police_fir_briefs(
+                id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                record_id TEXT NOT NULL, source_document_id TEXT NOT NULL,
+                analysis TEXT NOT NULL, metadata TEXT NOT NULL, created_at TEXT NOT NULL)""")
+            conn.execute("""CREATE INDEX IF NOT EXISTS idx_police_fir_briefs_owner
+                ON police_fir_briefs(user_id,record_id,created_at)""")
+            conn.execute("""INSERT INTO police_fir_briefs
+                (id,user_id,record_id,source_document_id,analysis,metadata,created_at)
+                VALUES(?,?,?,?,?,?,?)""",
+                (saved_brief_id,fir_user["id"],save_record_id,source_document_id,
+                 analysis_result,json.dumps(brief_metadata,ensure_ascii=False),now))
+            conn.execute("""INSERT INTO police_fir_document_audit
+                (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+                (source_document_id,fir_user["id"],save_record_id,"brief_generated",now))
     return {
         "filename": file.filename,
         "characters_reviewed": len(text),
@@ -2974,7 +3031,9 @@ Return a structured document review with these sections:\n1. Document identity: 
         "pages_omitted": max(0, page_count - 200) if page_count is not None else 0,
         "ocr": ocr_metadata,
         "extraction_truncated": was_truncated,
-        "analysis": ask_model(prompt, language),
+        "analysis": analysis_result,
+        "saved_brief_id": saved_brief_id,
+        "saved_to_private_fir": bool(saved_brief_id),
     }
 
 @app.post("/api/draft")
