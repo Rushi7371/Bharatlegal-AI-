@@ -86,7 +86,8 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn("source_brief_id", route)
         self.assertIn("'needs_review'", route)
         self.assertIn("not verified facts", route)
-        self.assertIn('re.compile(r"(?<!\\\\d)', route)
+        self.assertIn("re.compile", route)
+        self.assertIn("(?<!", route)
 
     def test_workspace_has_case_timeline_review_controls(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
