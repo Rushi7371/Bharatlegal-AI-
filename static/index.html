@@ -550,6 +550,41 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
    }catch(err){if(target)target.textContent=err.message||'Could not load attachments.';}
    return;
   }
+  const checklistRecord=e.target?.dataset?.firChecklist;
+  if(checklistRecord){
+   const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   if(target)target.textContent='Loading document checklist…';
+   try{
+    const [cr,dr]=await Promise.all([fetch('/api/police-fir/records/'+encodeURIComponent(checklistRecord)+'/checklist'),fetch('/api/police-fir/records/'+encodeURIComponent(checklistRecord)+'/documents')]);
+    const d=await cr.json(),docs=await dr.json();if(!cr.ok||!dr.ok)throw new Error(d.detail?.message||d.detail||'Could not load checklist.');
+    const statuses=[['required','Required'],['received','Received'],['missing','Missing'],['not_applicable','Not applicable']];
+    const statusOptions=s=>statuses.map(([v,l])=>'<option value="'+v+'"'+(s===v?' selected':'')+'>'+l+'</option>').join('');
+    const items=d.items||[],files=docs.documents||[];
+    if(target)target.innerHTML='<strong>Document checklist</strong><p class="muted">Add only documents relevant to this matter. Applicability depends on case type, procedural stage, court directions and advocate review.</p><div class="stack" style="margin-top:8px"><label>Document / record name<input type="text" maxlength="120" data-fir-checklist-name="'+escapeHtml(checklistRecord)+'" placeholder="e.g. Copy of FIR"></label><label>Status<select data-fir-checklist-status="'+escapeHtml(checklistRecord)+'">'+statusOptions('required')+'</select></label><label>Link uploaded source (optional)<select data-fir-checklist-source="'+escapeHtml(checklistRecord)+'"><option value="">No attachment linked</option>'+files.map(f=>'<option value="'+escapeHtml(f.id)+'">'+escapeHtml(f.filename)+'</option>').join('')+'</select></label><label>Notes<input type="text" maxlength="1000" data-fir-checklist-notes="'+escapeHtml(checklistRecord)+'" placeholder="Short note"></label><button class="btn" type="button" data-fir-checklist-add="'+escapeHtml(checklistRecord)+'">Add checklist item</button></div><div class="stack" style="margin-top:12px">'+(items.length?items.map(item=>'<div class="source"><label>Document<input type="text" maxlength="120" data-fir-checklist-edit-name="'+escapeHtml(item.id)+'" value="'+escapeHtml(item.document_type)+'"></label><label>Status<select data-fir-checklist-edit-status="'+escapeHtml(item.id)+'">'+statusOptions(item.status)+'</select></label><label>Linked source (optional)<select data-fir-checklist-edit-source="'+escapeHtml(item.id)+'"><option value="">No attachment linked</option>'+files.map(f=>'<option value="'+escapeHtml(f.id)+'"'+(item.source_document_id===f.id?' selected':'')+'>'+escapeHtml(f.filename)+'</option>').join('')+'</select></label><label>Notes<input type="text" maxlength="1000" data-fir-checklist-edit-notes="'+escapeHtml(item.id)+'" value="'+escapeHtml(item.notes||'')+'"></label><div class="row"><button class="btn ghost" type="button" data-fir-checklist-update="'+escapeHtml(checklistRecord)+'" data-fir-checklist-id="'+escapeHtml(item.id)+'">Save</button><button class="btn ghost" type="button" data-fir-checklist-delete="'+escapeHtml(checklistRecord)+'" data-fir-checklist-id="'+escapeHtml(item.id)+'">Remove</button></div></div>').join(''):'<p>No checklist items yet.</p>')+'</div><small>'+escapeHtml(d.notice||'')+'</small>';
+   }catch(err){if(target)target.textContent=err.message||'Could not load checklist.';}
+   return;
+  }
+  const addChecklistRecord=e.target?.dataset?.firChecklistAdd;
+  if(addChecklistRecord){
+   const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   const payload={document_type:card?.querySelector('[data-fir-checklist-name]')?.value||'',status:card?.querySelector('[data-fir-checklist-status]')?.value||'required',source_document_id:card?.querySelector('[data-fir-checklist-source]')?.value||'',notes:card?.querySelector('[data-fir-checklist-notes]')?.value||''};
+   try{const r=await fetch('/api/police-fir/records/'+encodeURIComponent(addChecklistRecord)+'/checklist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not add item.');card?.querySelector('[data-fir-checklist]')?.click();}
+   catch(err){if(target)target.textContent=err.message||'Could not add item.';}return;
+  }
+  const updateChecklistRecord=e.target?.dataset?.firChecklistUpdate,checklistItemId=e.target?.dataset?.firChecklistId;
+  if(updateChecklistRecord&&checklistItemId){
+   const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   const payload={document_type:card?.querySelector('[data-fir-checklist-edit-name="'+CSS.escape(checklistItemId)+'"]')?.value||'',status:card?.querySelector('[data-fir-checklist-edit-status="'+CSS.escape(checklistItemId)+'"]')?.value||'required',source_document_id:card?.querySelector('[data-fir-checklist-edit-source="'+CSS.escape(checklistItemId)+'"]')?.value||'',notes:card?.querySelector('[data-fir-checklist-edit-notes="'+CSS.escape(checklistItemId)+'"]')?.value||''};
+   try{const r=await fetch('/api/police-fir/records/'+encodeURIComponent(updateChecklistRecord)+'/checklist/'+encodeURIComponent(checklistItemId),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not update item.');card?.querySelector('[data-fir-checklist]')?.click();}
+   catch(err){if(target)target.textContent=err.message||'Could not update item.';}return;
+  }
+  const deleteChecklistRecord=e.target?.dataset?.firChecklistDelete;
+  if(deleteChecklistRecord&&checklistItemId){
+   if(!confirm('Remove this checklist item?'))return;
+   const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   try{const r=await fetch('/api/police-fir/records/'+encodeURIComponent(deleteChecklistRecord)+'/checklist/'+encodeURIComponent(checklistItemId),{method:'DELETE'});const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not remove item.');card?.querySelector('[data-fir-checklist]')?.click();}
+   catch(err){if(target)target.textContent=err.message||'Could not remove item.';}return;
+  }
   const timelineRecord=e.target?.dataset?.firTimeline;
   if(timelineRecord){
    const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
