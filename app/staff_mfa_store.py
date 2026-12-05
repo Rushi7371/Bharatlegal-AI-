@@ -5,7 +5,6 @@ open sqlite3 connection inside the application's transaction context. All state
 transitions use conditional updates so a replay or recovery code cannot be consumed
 twice by concurrent requests.
 """
-import json
 import secrets
 import sqlite3
 import time
@@ -58,6 +57,12 @@ def ensure_staff_mfa_schema(conn: sqlite3.Connection) -> None:
     """)
 
 
+def _begin_immediate(conn: sqlite3.Connection) -> None:
+    """Acquire SQLite's write reservation before read/verify/write state transitions."""
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+
+
 def _audit(conn: sqlite3.Connection, user_id: str, event: str) -> None:
     conn.execute(
         "INSERT INTO staff_mfa_audit(user_id,event,created_at) VALUES(?,?,?)",
@@ -68,6 +73,7 @@ def _audit(conn: sqlite3.Connection, user_id: str, event: str) -> None:
 def store_pending_enrollment(conn: sqlite3.Connection, user_id: str, secret: str,
                              encryption_key: str | bytes, *, now: int | None = None,
                              ttl_seconds: int = 600) -> None:
+    _begin_immediate(conn)
     if ttl_seconds < 60 or ttl_seconds > 1800:
         raise ValueError("Pending MFA enrollment lifetime must be 1–30 minutes.")
     current = int(time.time() if now is None else now)
@@ -87,6 +93,7 @@ def store_pending_enrollment(conn: sqlite3.Connection, user_id: str, secret: str
 
 def confirm_enrollment(conn: sqlite3.Connection, user_id: str, code: str,
                        encryption_key: str | bytes, *, now: int | None = None) -> bool:
+    _begin_immediate(conn)
     current = int(time.time() if now is None else now)
     row = conn.execute(
         "SELECT status,expires_at,encrypted_secret FROM staff_mfa WHERE user_id=?", (user_id,)
@@ -118,6 +125,7 @@ def confirm_enrollment(conn: sqlite3.Connection, user_id: str, code: str,
 
 def replace_recovery_codes(conn: sqlite3.Connection, user_id: str,
                            codes: list[str]) -> None:
+    _begin_immediate(conn)
     if len(codes) < 5 or len(codes) > 20 or len(set(codes)) != len(codes):
         raise ValueError("Provide 5–20 unique recovery codes.")
     row = conn.execute("SELECT status FROM staff_mfa WHERE user_id=?", (user_id,)).fetchone()
@@ -136,6 +144,7 @@ def replace_recovery_codes(conn: sqlite3.Connection, user_id: str,
 
 def consume_recovery_code(conn: sqlite3.Connection, user_id: str,
                           supplied_code: str) -> bool:
+    _begin_immediate(conn)
     rows = conn.execute("""
       SELECT id,salt_hex,digest_hex FROM staff_mfa_recovery_codes
       WHERE user_id=? AND consumed_at IS NULL
@@ -158,6 +167,7 @@ def consume_recovery_code(conn: sqlite3.Connection, user_id: str,
 def accept_totp_counter(conn: sqlite3.Connection, user_id: str, code: str,
                         encryption_key: str | bytes, *, now: int | None = None,
                         window: int = 1) -> bool:
+    _begin_immediate(conn)
     current = int(time.time() if now is None else now)
     row = conn.execute("""
       SELECT status,last_counter,failed_attempts,locked_until,expires_at,encrypted_secret
