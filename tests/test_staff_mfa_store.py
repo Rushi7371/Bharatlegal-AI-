@@ -86,6 +86,35 @@ class StaffMFAStoreTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.conn.execute("DELETE FROM staff_mfa_audit")
 
+    def test_wrong_encryption_key_fails_closed(self):
+        now = 1_700_000_000
+        store_pending_enrollment(self.conn, "staff-1", self.secret, self.key, now=now)
+        self.assertFalse(confirm_enrollment(
+            self.conn, "staff-1", totp_at(self.secret, now),
+            Fernet.generate_key(), now=now
+        ))
+        self.assertFalse(mfa_status(self.conn, "staff-1", now=now)["enabled"])
+
+    def test_tenth_failed_code_sets_temporary_lockout(self):
+        now = 1_700_000_000
+        store_pending_enrollment(self.conn, "staff-1", self.secret, self.key, now=now)
+        self.assertTrue(confirm_enrollment(
+            self.conn, "staff-1", totp_at(self.secret, now), self.key, now=now
+        ))
+        for _ in range(10):
+            self.assertFalse(accept_totp_counter(
+                self.conn, "staff-1", "000000", self.key, now=now, window=0
+            ))
+        row = self.conn.execute(
+            "SELECT failed_attempts,locked_until FROM staff_mfa WHERE user_id='staff-1'"
+        ).fetchone()
+        self.assertEqual(row["failed_attempts"], 10)
+        self.assertEqual(row["locked_until"], now + 900)
+        self.assertFalse(accept_totp_counter(
+            self.conn, "staff-1", totp_at(self.secret, now + 30),
+            self.key, now=now + 30, window=0
+        ))
+
     def test_recovery_codes_cannot_be_created_before_enrollment(self):
         with self.assertRaises(ValueError):
             replace_recovery_codes(self.conn, "staff-1", generate_recovery_codes())
