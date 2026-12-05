@@ -1,0 +1,35 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class InAppLegalResearchTests(unittest.TestCase):
+    def test_research_panel_uses_in_app_provider_search(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="researchResult"', page)
+        self.assertIn('id="searchJudgments"', page)
+        self.assertIn('id="searchActs"', page)
+        self.assertIn("runLegalResearch('judgments')", page)
+        self.assertIn("runLegalResearch('acts')", page)
+        self.assertIn("out.textContent=JSON.stringify(data,null,2)", page)
+        self.assertNotIn("window.open('https://www.google.com/search", page)
+
+    def test_research_discloses_provider_status_and_non_government_source(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("/api/courts/data-status", page)
+        self.assertIn("independent third-party provider", page)
+        self.assertIn("Some searches may consume provider credits", page)
+        self.assertIn('@app.get("/api/courts/judgments/search")', main)
+        self.assertIn('@app.get("/api/courts/acts/search")', main)
+        self.assertIn('"official_government_api": False', main)
+
+    def test_provider_output_is_rendered_as_text_not_html(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("out.textContent=JSON.stringify(data,null,2)", page)
+        self.assertNotIn("out.innerHTML=JSON.stringify(data", page)
+
+
+if __name__ == "__main__":
+    unittest.main()
