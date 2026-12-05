@@ -438,6 +438,21 @@ def police_fir_latur_stations(q: str = ""):
         raise HTTPException(422, "Search query is too long.")
     return search_latur_police_stations(q)
 
+class PoliceFIRTimelineEventCreate(BaseModel):
+    event_date: str = Field(min_length=10, max_length=10)
+    description: str = Field(min_length=4, max_length=2000)
+    source_document_id: str = Field(default="", max_length=80)
+    source_brief_id: str = Field(default="", max_length=80)
+    confirmation_note: str = Field(default="", max_length=1000)
+
+
+class PoliceFIRDocumentChecklistItem(BaseModel):
+    document_type: str = Field(min_length=2, max_length=120)
+    status: str = Field(default="required", min_length=1, max_length=30)
+    source_document_id: str = Field(default="", max_length=80)
+    notes: str = Field(default="", max_length=1000)
+
+
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
     district: str = Field(min_length=2, max_length=100)
@@ -530,6 +545,31 @@ def police_fir_record_delete(record_id: str, request: Request):
         _police_fir_tables(conn)
         row=conn.execute("SELECT id FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"])).fetchone()
         if not row: raise HTTPException(404,"FIR record not found in your account.")
+        _police_fir_document_schema(conn)
+        # A deleted private FIR must not leave downloadable attachments or saved
+        # AI briefs orphaned in the account database. Keep append-only audit events.
+        document_rows = conn.execute(
+            "SELECT id FROM police_fir_documents WHERE record_id=? AND user_id=?",
+            (record_id,user["id"])
+        ).fetchall()
+        for document in document_rows:
+            conn.execute("""INSERT INTO police_fir_document_audit
+                (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+                (document["id"],user["id"],record_id,"parent_record_deleted",datetime.now(timezone.utc).isoformat()))
+        now = datetime.now(timezone.utc).isoformat()
+        checklist_update = conn.execute(
+            "UPDATE police_fir_document_checklist SET deleted_at=?,updated_at=? "
+            "WHERE record_id=? AND user_id=? AND deleted_at IS NULL",
+            (now,now,record_id,user["id"])
+        )
+        if checklist_update.rowcount:
+            _police_fir_audit(
+                conn,user["id"],record_id,"document_checklist_items_parent_deleted"
+            )
+        conn.execute("UPDATE police_fir_timeline_events SET deleted_at=? WHERE record_id=? AND user_id=? AND deleted_at IS NULL",
+                     (now,record_id,user["id"]))
+        conn.execute("DELETE FROM police_fir_briefs WHERE record_id=? AND user_id=?",(record_id,user["id"]))
+        conn.execute("DELETE FROM police_fir_documents WHERE record_id=? AND user_id=?",(record_id,user["id"]))
         conn.execute("DELETE FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"]))
         _police_fir_audit(conn,user["id"],record_id,"deleted")
     return {"ok":True,"message":"Record deleted from your private workspace."}
@@ -544,6 +584,419 @@ def police_fir_record_audit(record_id: str, request: Request):
         if not exists: raise HTTPException(404,"FIR record not found in your account.")
         rows=conn.execute("SELECT action,created_at FROM police_fir_audit WHERE record_id=? AND user_id=? ORDER BY created_at DESC",(record_id,user["id"])).fetchall()
     return {"record_id":record_id,"events":[dict(row) for row in rows]}
+
+
+def _police_fir_document_schema(conn):
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS police_fir_documents(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        record_id TEXT NOT NULL, filename TEXT NOT NULL, content_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL, sha256 TEXT NOT NULL, encrypted_content BLOB NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_documents_owner
+        ON police_fir_documents(user_id,record_id,status,created_at);
+      CREATE TABLE IF NOT EXISTS police_fir_document_audit(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, document_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        record_id TEXT NOT NULL, action TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS police_fir_briefs(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        record_id TEXT NOT NULL, source_document_id TEXT NOT NULL,
+        analysis TEXT NOT NULL, metadata TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_briefs_owner
+        ON police_fir_briefs(user_id,record_id,created_at);
+      CREATE TABLE IF NOT EXISTS police_fir_timeline_events(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        record_id TEXT NOT NULL, event_date TEXT NOT NULL, description TEXT NOT NULL,
+        source_document_id TEXT NOT NULL DEFAULT '', source_brief_id TEXT NOT NULL DEFAULT '',
+        verification_status TEXT NOT NULL DEFAULT 'needs_review',
+        confirmation_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_timeline
+        ON police_fir_timeline_events(user_id,record_id,event_date,created_at);
+      CREATE TABLE IF NOT EXISTS police_fir_document_checklist(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        record_id TEXT NOT NULL, document_type TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'required', source_document_id TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_checklist_owner
+        ON police_fir_document_checklist(user_id,record_id,deleted_at,created_at);
+      CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_update
+        BEFORE UPDATE ON police_fir_document_audit BEGIN SELECT RAISE(ABORT,'FIR document audit is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_delete
+        BEFORE DELETE ON police_fir_document_audit BEGIN SELECT RAISE(ABORT,'FIR document audit is append-only'); END;
+    """)
+
+
+def _owned_police_fir_record(conn, user_id, record_id):
+    row = conn.execute(
+        "SELECT id FROM police_fir_records WHERE id=? AND user_id=?",
+        (record_id,user_id)
+    ).fetchone()
+    if not row:
+        raise HTTPException(404,"FIR record not found in your account.")
+    return row
+
+
+@app.post("/api/police-fir/records/{record_id}/documents")
+async def upload_police_fir_document(record_id: str, request: Request, file: UploadFile = File(...)):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    cipher, _ = _document_cipher()
+    filename = Path(file.filename or "fir-document").name.replace("\\\\","_").replace("/","_")[:180]
+    suffix = Path(filename).suffix.lower()
+    allowed = {
+        ".pdf": ("application/pdf", lambda b: b.startswith(b"%PDF-")),
+        ".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", lambda b: b.startswith(b"PK")),
+        ".txt": ("text/plain", lambda b: True),
+        ".png": ("image/png", lambda b: b.startswith(b"\\x89PNG\\r\\n\\x1a\\n")),
+        ".jpg": ("image/jpeg", lambda b: b.startswith(b"\\xff\\xd8\\xff")),
+        ".jpeg": ("image/jpeg", lambda b: b.startswith(b"\\xff\\xd8\\xff")),
+    }
+    if suffix not in allowed:
+        raise HTTPException(415,"Supported FIR attachments: PDF, DOCX, TXT, PNG and JPEG.")
+    data = await file.read(12 * 1024 * 1024 + 1)
+    if not data:
+        raise HTTPException(422,"The uploaded attachment is empty.")
+    if len(data) > 12 * 1024 * 1024:
+        raise HTTPException(413,"Maximum attachment size is 12 MB.")
+    content_type, signature_check = allowed[suffix]
+    if not signature_check(data):
+        raise HTTPException(415,"The file content does not match its selected document type.")
+    encrypted = cipher.encrypt(data)
+    digest = hashlib.sha256(data).hexdigest()
+    document_id = secrets.token_urlsafe(18)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        conn.execute("""INSERT INTO police_fir_documents
+          (id,user_id,record_id,filename,content_type,size_bytes,sha256,encrypted_content,created_at)
+          VALUES(?,?,?,?,?,?,?,?,?)""",
+          (document_id,user["id"],record_id,filename,content_type,len(data),digest,encrypted,now))
+        conn.execute("""INSERT INTO police_fir_document_audit
+          (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+          (document_id,user["id"],record_id,"uploaded",now))
+    return {"ok":True,"document":{"id":document_id,"record_id":record_id,"filename":filename,
+            "content_type":content_type,"size_bytes":len(data),"sha256":digest,"created_at":now}}
+
+
+@app.get("/api/police-fir/records/{record_id}/documents")
+def list_police_fir_documents(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        rows = conn.execute("""SELECT id,filename,content_type,size_bytes,sha256,created_at
+          FROM police_fir_documents WHERE user_id=? AND record_id=? AND status='active'
+          ORDER BY created_at DESC""",(user["id"],record_id)).fetchall()
+        for row in rows:
+            conn.execute("""INSERT INTO police_fir_document_audit
+              (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+              (row["id"],user["id"],record_id,"listed",datetime.now(timezone.utc).isoformat()))
+    return {"documents":[dict(row) for row in rows]}
+
+
+@app.get("/api/police-fir/records/{record_id}/documents/{document_id}/download")
+def download_police_fir_document(record_id: str, document_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    cipher, invalid_token = _document_cipher()
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        row = conn.execute("""SELECT * FROM police_fir_documents
+          WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
+          (document_id,record_id,user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404,"FIR attachment not found.")
+        try:
+            data = cipher.decrypt(bytes(row["encrypted_content"]))
+        except invalid_token:
+            raise HTTPException(503,"Attachment could not be decrypted. Contact the operator.")
+        if not hmac.compare_digest(hashlib.sha256(data).hexdigest(),row["sha256"]):
+            raise HTTPException(500,"Attachment integrity check failed.")
+        conn.execute("""INSERT INTO police_fir_document_audit
+          (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+          (document_id,user["id"],record_id,"downloaded",datetime.now(timezone.utc).isoformat()))
+    safe_name = re.sub(r"[^A-Za-z0-9._-]","_",row["filename"])[:180] or "fir-attachment"
+    return Response(content=data,media_type=row["content_type"],
+        headers={"Content-Disposition":f'attachment; filename="{safe_name}"',"Cache-Control":"no-store"})
+
+
+@app.get("/api/police-fir/records/{record_id}/briefs")
+def list_police_fir_briefs(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        conn.execute("""CREATE TABLE IF NOT EXISTS police_fir_briefs(
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            record_id TEXT NOT NULL, source_document_id TEXT NOT NULL,
+            analysis TEXT NOT NULL, metadata TEXT NOT NULL, created_at TEXT NOT NULL)""")
+        rows = conn.execute("""SELECT b.id,b.source_document_id,b.analysis,b.metadata,b.created_at,d.filename
+            FROM police_fir_briefs b LEFT JOIN police_fir_documents d
+            ON d.id=b.source_document_id AND d.user_id=b.user_id
+            WHERE b.user_id=? AND b.record_id=? ORDER BY b.created_at DESC LIMIT 50""",
+            (user["id"],record_id)).fetchall()
+    return {"record_id":record_id,"briefs":[dict(row) for row in rows]}
+
+
+@app.get("/api/police-fir/records/{record_id}/timeline")
+def get_police_fir_timeline(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        rows = conn.execute("""SELECT e.id,e.event_date,e.description,e.source_document_id,
+            e.source_brief_id,e.verification_status,e.confirmation_note,e.created_at,
+            d.filename AS source_filename
+            FROM police_fir_timeline_events e LEFT JOIN police_fir_documents d
+            ON d.id=e.source_document_id AND d.user_id=e.user_id
+            WHERE e.user_id=? AND e.record_id=? AND e.deleted_at IS NULL
+            ORDER BY e.event_date ASC,e.created_at ASC LIMIT 250""",
+            (user["id"],record_id)).fetchall()
+    return {"record_id":record_id,"events":[dict(row) for row in rows],
+            "notice":"Dates extracted from documents are suggestions until a user verifies them. This chronology is not a court-certified record."}
+
+
+@app.post("/api/police-fir/records/{record_id}/timeline")
+def add_police_fir_timeline_event(record_id: str, body: PoliceFIRTimelineEventCreate, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    try:
+        parsed_date = datetime.strptime(body.event_date,"%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(422,"Enter the event date in YYYY-MM-DD format.")
+    if not body.description.strip():
+        raise HTTPException(422,"Describe the event.")
+    status = "user_confirmed" if body.confirmation_note.strip() else "needs_review"
+    now = datetime.now(timezone.utc).isoformat()
+    event_id = secrets.token_urlsafe(18)
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        if body.source_document_id:
+            source = conn.execute("""SELECT id FROM police_fir_documents WHERE id=? AND
+                record_id=? AND user_id=? AND status='active'""",
+                (body.source_document_id,record_id,user["id"])).fetchone()
+            if not source: raise HTTPException(404,"Source attachment not found in this private FIR.")
+        if body.source_brief_id:
+            brief = conn.execute("""SELECT id FROM police_fir_briefs WHERE id=? AND
+                record_id=? AND user_id=?""",
+                (body.source_brief_id,record_id,user["id"])).fetchone()
+            if not brief: raise HTTPException(404,"Source brief not found in this private FIR.")
+        conn.execute("""INSERT INTO police_fir_timeline_events
+            (id,user_id,record_id,event_date,description,source_document_id,source_brief_id,
+             verification_status,confirmation_note,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (event_id,user["id"],record_id,parsed_date.isoformat(),body.description.strip(),
+             body.source_document_id,body.source_brief_id,status,body.confirmation_note.strip(),now))
+        _police_fir_audit(conn,user["id"],record_id,"timeline_event_added")
+    return {"ok":True,"event_id":event_id,"verification_status":status,
+            "message":"Timeline event saved." if status=="user_confirmed" else "Event saved as unverified; review its source before relying on it."}
+
+
+@app.post("/api/police-fir/records/{record_id}/timeline/extract")
+def extract_police_fir_timeline(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    # Extract only date strings already present in saved AI briefs. No new AI
+    # inference: each result remains a review candidate with a traceable brief.
+    date_patterns = [
+        re.compile(r"(?<!\d)(20\d{2})-(0[1-9]|1[0-2])-([0-2]\d|3[01])(?!\d)"),
+        re.compile(r"(?<!\d)(0?[1-9]|[12]\d|3[01])[./-](0?[1-9]|1[0-2])[./-](20\d{2})(?!\d)"),
+        re.compile(r"(?i)\b(0?[1-9]|[12]\d|3[01])\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b")
+    ]
+    month_names = {name.lower():index for index,name in enumerate(
+        ("January","February","March","April","May","June","July","August","September","October","November","December"),1)}
+    now = datetime.now(timezone.utc).isoformat()
+    added = 0
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        briefs = conn.execute("""SELECT id,source_document_id,analysis FROM police_fir_briefs
+            WHERE user_id=? AND record_id=? ORDER BY created_at DESC LIMIT 50""",
+            (user["id"],record_id)).fetchall()
+        for brief in briefs:
+            for line in brief["analysis"].splitlines():
+                candidate = line.strip(" -*•\t")
+                if not candidate or len(candidate)>2000: continue
+                match = next((m for pattern in date_patterns if (m:=pattern.search(candidate))),None)
+                if not match: continue
+                try:
+                    if len(match.group(1))==4:
+                        event_date = datetime.strptime(match.group(0),"%Y-%m-%d").date().isoformat()
+                    elif match.re is date_patterns[1]:
+                        day,month,year = match.groups()
+                        event_date = datetime(int(year),int(month),int(day)).date().isoformat()
+                    else:
+                        day,month,year = match.groups()
+                        event_date = datetime(int(year),month_names[month.lower()],int(day)).date().isoformat()
+                except (ValueError,TypeError):
+                    continue
+                description = candidate[:1000]
+                duplicate = conn.execute("""SELECT 1 FROM police_fir_timeline_events
+                    WHERE user_id=? AND record_id=? AND source_brief_id=? AND event_date=?
+                    AND description=? AND deleted_at IS NULL""",
+                    (user["id"],record_id,brief["id"],event_date,description)).fetchone()
+                if duplicate: continue
+                conn.execute("""INSERT INTO police_fir_timeline_events
+                    (id,user_id,record_id,event_date,description,source_document_id,source_brief_id,
+                     verification_status,confirmation_note,created_at)
+                    VALUES(?,?,?,?,?,?,?,'needs_review','',?)""",
+                    (secrets.token_urlsafe(18),user["id"],record_id,event_date,description,
+                     brief["source_document_id"],brief["id"],now))
+                added += 1
+        if added: _police_fir_audit(conn,user["id"],record_id,"timeline_candidates_extracted")
+    return {"record_id":record_id,"candidates_added":added,
+            "notice":"These are date candidates copied from saved AI briefs, not verified facts. Check each against the original document."}
+
+
+@app.post("/api/police-fir/records/{record_id}/timeline/{event_id}/confirm")
+def confirm_police_fir_timeline_event(record_id: str, event_id: str, body: dict, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    note = str(body.get("confirmation_note","")).strip() if isinstance(body,dict) else ""
+    if len(note)<8 or len(note)>1000:
+        raise HTTPException(422,"Add a short note confirming what source you checked (8–1,000 characters).")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        cursor = conn.execute("""UPDATE police_fir_timeline_events SET verification_status='user_confirmed',
+            confirmation_note=? WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
+            (note,event_id,record_id,user["id"]))
+        if cursor.rowcount!=1: raise HTTPException(404,"Timeline event not found in this private FIR.")
+        _police_fir_audit(conn,user["id"],record_id,"timeline_event_confirmed")
+    return {"ok":True,"verification_status":"user_confirmed"}
+
+
+@app.delete("/api/police-fir/records/{record_id}/timeline/{event_id}")
+def delete_police_fir_timeline_event(record_id: str, event_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        cursor = conn.execute("""UPDATE police_fir_timeline_events SET deleted_at=?
+            WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
+            (datetime.now(timezone.utc).isoformat(),event_id,record_id,user["id"]))
+        if cursor.rowcount!=1: raise HTTPException(404,"Timeline event not found in this private FIR.")
+        _police_fir_audit(conn,user["id"],record_id,"timeline_event_deleted")
+    return {"ok":True,"message":"Timeline event removed."}
+
+
+@app.get("/api/police-fir/records/{record_id}/checklist")
+def get_police_fir_document_checklist(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        rows = conn.execute("""SELECT c.id,c.document_type,c.status,c.source_document_id,c.notes,
+            c.created_at,c.updated_at,d.filename AS source_filename
+            FROM police_fir_document_checklist c LEFT JOIN police_fir_documents d
+            ON d.id=c.source_document_id AND d.user_id=c.user_id AND d.status='active'
+            WHERE c.user_id=? AND c.record_id=? AND c.deleted_at IS NULL
+            ORDER BY c.created_at ASC LIMIT 200""",(user["id"],record_id)).fetchall()
+    return {"record_id":record_id,"items":[dict(row) for row in rows],
+            "notice":"Checklist entries are user-managed reminders, not legal requirements. Applicability depends on case type, procedural stage, court directions and advocate review."}
+
+
+def _validate_police_fir_checklist_source(conn,user_id,record_id,source_document_id):
+    if source_document_id:
+        source = conn.execute("""SELECT id FROM police_fir_documents WHERE id=? AND
+            record_id=? AND user_id=? AND status='active'""",
+            (source_document_id,record_id,user_id)).fetchone()
+        if not source:
+            raise HTTPException(404,"Source attachment not found in this private FIR.")
+
+
+def _validate_police_fir_checklist_status(status):
+    allowed = {"required","received","missing","not_applicable"}
+    if status not in allowed:
+        raise HTTPException(422,"Status must be required, received, missing or not_applicable.")
+
+
+@app.post("/api/police-fir/records/{record_id}/checklist")
+def add_police_fir_document_checklist_item(record_id: str, body: PoliceFIRDocumentChecklistItem, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    _validate_police_fir_checklist_status(body.status)
+    now = datetime.now(timezone.utc).isoformat()
+    item_id = secrets.token_urlsafe(18)
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        _validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)
+        conn.execute("""INSERT INTO police_fir_document_checklist
+            (id,user_id,record_id,document_type,status,source_document_id,notes,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?)""",
+            (item_id,user["id"],record_id,body.document_type.strip(),body.status,
+             body.source_document_id,body.notes.strip(),now,now))
+        _police_fir_audit(conn,user["id"],record_id,"document_checklist_item_added")
+    return {"ok":True,"item_id":item_id,"message":"Checklist item saved."}
+
+
+@app.put("/api/police-fir/records/{record_id}/checklist/{item_id}")
+def update_police_fir_document_checklist_item(record_id: str, item_id: str, body: PoliceFIRDocumentChecklistItem, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    _validate_police_fir_checklist_status(body.status)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        _validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)
+        cursor = conn.execute("""UPDATE police_fir_document_checklist SET document_type=?,status=?,
+            source_document_id=?,notes=?,updated_at=? WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
+            (body.document_type.strip(),body.status,body.source_document_id,body.notes.strip(),
+             now,item_id,record_id,user["id"]))
+        if cursor.rowcount != 1:
+            raise HTTPException(404,"Checklist item not found in this private FIR.")
+        _police_fir_audit(conn,user["id"],record_id,"document_checklist_item_updated")
+    return {"ok":True,"message":"Checklist item updated."}
+
+
+@app.delete("/api/police-fir/records/{record_id}/checklist/{item_id}")
+def delete_police_fir_document_checklist_item(record_id: str, item_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        cursor = conn.execute("""UPDATE police_fir_document_checklist SET deleted_at=?,updated_at=?
+            WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
+            (now,now,item_id,record_id,user["id"]))
+        if cursor.rowcount != 1:
+            raise HTTPException(404,"Checklist item not found in this private FIR.")
+        _police_fir_audit(conn,user["id"],record_id,"document_checklist_item_deleted")
+    return {"ok":True,"message":"Checklist item removed."}
+
+
+@app.delete("/api/police-fir/records/{record_id}/documents/{document_id}")
+def delete_police_fir_document(record_id: str, document_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        row = conn.execute("""SELECT id FROM police_fir_documents
+          WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
+          (document_id,record_id,user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404,"FIR attachment not found.")
+        conn.execute("UPDATE police_fir_documents SET status='deleted',deleted_at=? WHERE id=? AND user_id=?",
+                     (now,document_id,user["id"]))
+        conn.execute("""INSERT INTO police_fir_document_audit
+          (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+          (document_id,user["id"],record_id,"deleted",now))
+    return {"ok":True,"message":"Attachment removed from your private FIR record."}
+
 
 @app.get("/api/system/storage-health")
 def storage_health():
@@ -2604,6 +3057,12 @@ def court_judgment_search(
         "meta": payload.get("meta", {}),
         "source": "eCourtsIndia partner API",
         "official_government_api": False,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "provider_request_id": (
+            payload.get("meta", {}).get("request_id")
+            if isinstance(payload.get("meta"), dict) else None
+        ),
+        "verification_status": "not_independently_verified",
         "notice": "Search index results are not certified copies. Verify every judgment and citation against the official court record.",
     }
 
@@ -2754,8 +3213,12 @@ def chat(body: ChatRequest, request: Request):
     return {"answer": ask_model(prompt, body.language)}
 
 @app.post("/api/analyze")
-async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English")):
+async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English"), save_record_id: str = Form(""), source_document_id: str = Form("")):
     _require_privacy_consent(request, "ai_processing")
+    # Direct-call test harnesses pass FastAPI Form defaults as Form objects;
+    # normalise them so omitted optional persistence fields remain disabled.
+    save_record_id = save_record_id if isinstance(save_record_id, str) else ""
+    source_document_id = source_document_id if isinstance(source_document_id, str) else ""
     question = (question or "").strip()
     if len(question) > 2000:
         raise HTTPException(413, "The document-analysis question must be 2,000 characters or fewer.")
@@ -2768,6 +3231,21 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
     data = await file.read(max_upload_bytes + 1)
     if len(data) > max_upload_bytes:
         raise HTTPException(413, "Maximum upload size is 12 MB.")
+    fir_user = None
+    if save_record_id or source_document_id:
+        if not save_record_id or not source_document_id:
+            raise HTTPException(422, "Both the private FIR record and source attachment are required to save a brief.")
+        fir_user = _require_privacy_consent(request, "police_fir_storage")
+        upload_digest = hashlib.sha256(data).hexdigest()
+        with _account_db() as conn:
+            _police_fir_tables(conn)
+            _police_fir_document_schema(conn)
+            _owned_police_fir_record(conn, fir_user["id"], save_record_id)
+            source = conn.execute("""SELECT id,sha256 FROM police_fir_documents
+                WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
+                (source_document_id, save_record_id, fir_user["id"])).fetchone()
+            if not source or not hmac.compare_digest(source["sha256"], upload_digest):
+                raise HTTPException(409, "The uploaded content does not match the selected private FIR attachment.")
     text = ""
     page_count = None
     ocr_metadata = {"attempted": False, "pages_processed": 0, "pages_skipped": 0, "languages": []}
@@ -2824,6 +3302,34 @@ DOCUMENT TEXT (may be incomplete; page/paragraph labels are extraction locations
 {text}
 
 Return a structured document review with these sections:\n1. Document identity: document type, document date, issuing authority or author, court/tribunal, case number and jurisdiction.\n2. Parties and roles: each named party, stated role, and source page/paragraph.\n3. Important dates and deadlines: date, what it relates to, any stated trigger or deadline, and source page/paragraph. Do not calculate a deadline unless the triggering date and applicable period are both explicit; otherwise mark it 'Not stated / needs verification'.\n4. Obligations, rights and requested relief: responsible party, action or right, amount/currency if stated, due date or condition, and source page/paragraph.\n5. Legal references: reproduce statutory sections, rules, case citations and contract clauses exactly as written, with source page/paragraph. Do not claim a cited provision is current, applicable or correctly interpreted unless independently verified.\n6. Evidence and disputed assertions: distinguish document statements, allegations, admissions, denials and supporting references.\n7. Missing, inconsistent or unreadable information: identify the gap and its source location where possible.\n8. Review notes: concise risks and practical questions for a qualified lawyer to verify.\n\nFor every extracted item, include a source page or paragraph label. If no source location is available, say so. Use 'Not stated' for absent fields; never fill gaps by inference. Separate verbatim document facts from allegations and your interpretation. Flag OCR uncertainty and truncated input. Quote only short snippets when useful. Never infer guilt, invent legal provisions or authorities, or present an allegation as an established fact. This is an extraction aid, not a legal opinion."""
+    analysis_result = ask_model(prompt, language)
+    saved_brief_id = None
+    if save_record_id and source_document_id and fir_user:
+        with _account_db() as conn:
+            saved_brief_id = secrets.token_urlsafe(18)
+            now = datetime.now(timezone.utc).isoformat()
+            brief_metadata = {
+                "filename": file.filename, "characters_reviewed": len(text),
+                "source_page_count": page_count,
+                "pages_extracted": min(page_count, 200) if page_count is not None else None,
+                "pages_omitted": max(0, page_count - 200) if page_count is not None else 0,
+                "ocr": ocr_metadata, "extraction_truncated": was_truncated,
+                "language": language
+            }
+            conn.execute("""CREATE TABLE IF NOT EXISTS police_fir_briefs(
+                id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                record_id TEXT NOT NULL, source_document_id TEXT NOT NULL,
+                analysis TEXT NOT NULL, metadata TEXT NOT NULL, created_at TEXT NOT NULL)""")
+            conn.execute("""CREATE INDEX IF NOT EXISTS idx_police_fir_briefs_owner
+                ON police_fir_briefs(user_id,record_id,created_at)""")
+            conn.execute("""INSERT INTO police_fir_briefs
+                (id,user_id,record_id,source_document_id,analysis,metadata,created_at)
+                VALUES(?,?,?,?,?,?,?)""",
+                (saved_brief_id,fir_user["id"],save_record_id,source_document_id,
+                 analysis_result,json.dumps(brief_metadata,ensure_ascii=False),now))
+            conn.execute("""INSERT INTO police_fir_document_audit
+                (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+                (source_document_id,fir_user["id"],save_record_id,"brief_generated",now))
     return {
         "filename": file.filename,
         "characters_reviewed": len(text),
@@ -2832,7 +3338,9 @@ Return a structured document review with these sections:\n1. Document identity: 
         "pages_omitted": max(0, page_count - 200) if page_count is not None else 0,
         "ocr": ocr_metadata,
         "extraction_truncated": was_truncated,
-        "analysis": ask_model(prompt, language),
+        "analysis": analysis_result,
+        "saved_brief_id": saved_brief_id,
+        "saved_to_private_fir": bool(saved_brief_id),
     }
 
 @app.post("/api/draft")
