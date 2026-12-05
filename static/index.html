@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
  <div class="panel stack" style="margin-top:16px">
   <div class="panelhead"><div><h2>Open a case by CNR</h2><div class="muted">Retrieve the connected provider's current case detail.</div></div><span class="tag">CASE DETAIL</span></div>
   <div class="row"><input id="caseCnr" class="field" style="flex:1;min-width:220px" maxlength="16" placeholder="16-character CNR"><button class="btn secondary" id="caseOpenBtn">Open case</button></div>
-  <div class="row"><button class="btn ghost" id="caseRefreshBtn" type="button">Refresh case from provider</button><span class="muted" style="font-size:11px">Refresh is an explicit provider request and may consume credits.</span></div><div id="caseDetailResult" class="result" aria-live="polite">Case detail will appear here.</div>
+  <div class="row"><button class="btn ghost" id="caseRefreshBtn" type="button">Refresh case from provider</button><span class="muted" style="font-size:11px">Refresh is an explicit provider request and may consume credits.</span></div><div class="row"><button class="btn secondary" id="caseSaveBtn" type="button">Save to my tracked cases</button><button class="btn ghost" id="caseTrackedLoadBtn" type="button">Load my tracked cases</button></div><div id="trackedCasesResult" class="result" aria-live="polite">Your saved case list is private to your account.</div><div id="caseDetailResult" class="result" aria-live="polite">Case detail will appear here.</div>
  </div>
  <div class="panel stack" style="margin-top:16px">
   <div class="panelhead"><div><h2>Cause list</h2><div class="muted">Search the provider's cause-list index by date and optional court filters.</div></div><span class="tag">DAILY LIST</span></div>
@@ -642,6 +642,29 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   try{await checkProvider();const payload=await getJson('/api/courts/case/'+encodeURIComponent(cnr));out.textContent=JSON.stringify(payload,null,2)+'\n\nProvider response only. Verify against the official court record.';}
   catch(error){out.textContent=(error.message||'Could not retrieve case detail.')+' Review privacy preferences if consent is required.';}
   finally{button.disabled=false;}
+ });
+ byId('caseSaveBtn')?.addEventListener('click',async()=>{
+  const cnr=byId('caseCnr').value.trim().toUpperCase(),out=byId('trackedCasesResult'),button=byId('caseSaveBtn');
+  if(!/^[A-Z]{4}[0-9]{12}$/.test(cnr)){out.textContent='Enter a valid CNR above before saving.';return;}
+  button.disabled=true;out.textContent='Saving this CNR to your private workspace…';
+  try{const response=await getJson('/api/saved-cases/'+encodeURIComponent(cnr),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cnr,source:'BharatLegal AI case desk',tracking_enabled:true})});out.textContent='Case '+response.cnr+' saved to your private tracked-case list. Review privacy preferences if storage consent is required.';}
+  catch(error){out.textContent=(error.message||'Could not save this case.')+' Sign in and enable cloud matter storage in Privacy & Data Rights.';}
+  finally{button.disabled=false;}
+ });
+ byId('caseTrackedLoadBtn')?.addEventListener('click',async()=>{
+  const out=byId('trackedCasesResult'),button=byId('caseTrackedLoadBtn');button.disabled=true;out.textContent='Loading your saved cases…';
+  try{const payload=await getJson('/api/saved-cases');const rows=payload.cases||[];if(!rows.length){out.textContent='You have no saved cases yet.';return;}
+   out.innerHTML='<strong>'+rows.length+' tracked case(s)</strong>'+rows.map(row=>'<article class="research-record"><strong>'+esc(row.cnr||'Case')+'</strong><div class="research-field">'+esc(row.source||'Saved case')+'</div><div class="row" style="margin-top:8px"><button class="btn ghost" type="button" data-open-cnr="'+esc(row.cnr||'')+'">Open case</button><button class="btn ghost" type="button" data-remove-cnr="'+esc(row.cnr||'')+'">Remove</button></div></article>').join('');
+  }catch(error){out.textContent=(error.message||'Could not load saved cases.')+' Sign in and enable cloud matter storage in Privacy & Data Rights.';}
+  finally{button.disabled=false;}
+ });
+ byId('trackedCasesResult')?.addEventListener('click',async event=>{
+  const open=event.target?.dataset?.openCnr,remove=event.target?.dataset?.removeCnr;
+  if(open){byId('caseCnr').value=open;byId('caseOpenBtn').click();return;}
+  if(remove){if(!window.confirm('Remove this case from your private tracked-case list?'))return;
+   try{await getJson('/api/saved-cases/'+encodeURIComponent(remove),{method:'DELETE'});byId('caseTrackedLoadBtn').click();}
+   catch(error){showResult('trackedCasesResult',error.message||'Could not remove case.');}
+  }
  });
  byId('caseRefreshBtn')?.addEventListener('click',async()=>{
   const cnr=byId('caseCnr').value.trim().toUpperCase(),out=byId('caseDetailResult'),button=byId('caseRefreshBtn');
