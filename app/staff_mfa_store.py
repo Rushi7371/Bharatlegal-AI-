@@ -77,6 +77,11 @@ def store_pending_enrollment(conn: sqlite3.Connection, user_id: str, secret: str
     if ttl_seconds < 60 or ttl_seconds > 1800:
         raise ValueError("Pending MFA enrollment lifetime must be 1–30 minutes.")
     current = int(time.time() if now is None else now)
+    existing = conn.execute(
+        "SELECT status FROM staff_mfa WHERE user_id=?", (user_id,)
+    ).fetchone()
+    if existing and existing["status"] == "enabled":
+        raise ValueError("Enabled MFA cannot be replaced through enrollment; use the audited reset workflow.")
     encrypted = encrypt_totp_secret(secret, encryption_key)
     conn.execute("""
       INSERT INTO staff_mfa(user_id,encrypted_secret,status,created_at,expires_at,
