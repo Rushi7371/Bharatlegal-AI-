@@ -2604,6 +2604,12 @@ def court_judgment_search(
         "meta": payload.get("meta", {}),
         "source": "eCourtsIndia partner API",
         "official_government_api": False,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "provider_request_id": (
+            payload.get("meta", {}).get("request_id")
+            if isinstance(payload.get("meta"), dict) else None
+        ),
+        "verification_status": "not_independently_verified",
         "notice": "Search index results are not certified copies. Verify every judgment and citation against the official court record.",
     }
 
