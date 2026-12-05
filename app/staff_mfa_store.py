@@ -193,7 +193,8 @@ def accept_totp_counter(conn: sqlite3.Connection, user_id: str, code: str,
     return True
 
 
-def mfa_status(conn: sqlite3.Connection, user_id: str) -> dict:
+def mfa_status(conn: sqlite3.Connection, user_id: str, *, now: int | None = None) -> dict:
+    current = int(time.time() if now is None else now)
     row = conn.execute(
         "SELECT status,created_at,confirmed_at,expires_at FROM staff_mfa WHERE user_id=?",
         (user_id,),
@@ -202,7 +203,7 @@ def mfa_status(conn: sqlite3.Connection, user_id: str) -> dict:
         return {"enabled": False, "pending": False}
     return {
         "enabled": row["status"] == "enabled",
-        "pending": row["status"] == "pending" and row["expires_at"] > int(time.time()),
+        "pending": row["status"] == "pending" and row["expires_at"] > current,
         "created_at": row["created_at"],
         "confirmed_at": row["confirmed_at"],
     }
