@@ -95,6 +95,9 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn('data-fir-timeline-save=', page)
         self.assertIn('data-fir-timeline-confirm=', page)
         self.assertIn('data-fir-timeline-delete=', page)
+        self.assertIn('data-fir-timeline-source=', page)
+        self.assertIn('source_document_id:sourceParts.slice(1).join', page)
+        self.assertIn('source_brief_id:sourceParts.slice(1).join', page)
         self.assertIn("'/timeline/extract'", page)
 
 
