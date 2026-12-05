@@ -530,6 +530,19 @@ def police_fir_record_delete(record_id: str, request: Request):
         _police_fir_tables(conn)
         row=conn.execute("SELECT id FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"])).fetchone()
         if not row: raise HTTPException(404,"FIR record not found in your account.")
+        _police_fir_document_schema(conn)
+        # A deleted private FIR must not leave downloadable attachments or saved
+        # AI briefs orphaned in the account database. Keep append-only audit events.
+        document_rows = conn.execute(
+            "SELECT id FROM police_fir_documents WHERE record_id=? AND user_id=?",
+            (record_id,user["id"])
+        ).fetchall()
+        for document in document_rows:
+            conn.execute("""INSERT INTO police_fir_document_audit
+                (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
+                (document["id"],user["id"],record_id,"parent_record_deleted",datetime.now(timezone.utc).isoformat()))
+        conn.execute("DELETE FROM police_fir_briefs WHERE record_id=? AND user_id=?",(record_id,user["id"]))
+        conn.execute("DELETE FROM police_fir_documents WHERE record_id=? AND user_id=?",(record_id,user["id"]))
         conn.execute("DELETE FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"]))
         _police_fir_audit(conn,user["id"],record_id,"deleted")
     return {"ok":True,"message":"Record deleted from your private workspace."}
