@@ -1549,7 +1549,9 @@ def advocate_application_page(request: Request):
 
 
 @app.post("/api/advocate/applications")
-def submit_advocate_application(body: dict, request: Request):
+def submit_advocate_application(body: dict, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
     user = _current_user(request)
     required = ("full_name", "state_bar_council", "enrolment_number", "enrolment_year",
                 "practice_areas", "languages", "court_locations", "contact_email")
@@ -1598,7 +1600,9 @@ def submit_advocate_application(body: dict, request: Request):
 
 
 @app.get("/api/advocate/applications/me")
-def get_my_advocate_application(request: Request):
+def get_my_advocate_application(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
     user = _current_user(request)
     with _account_db() as conn:
         _advocate_application_schema(conn)
@@ -1613,7 +1617,9 @@ def _is_advocate_verification_admin(user):
 
 
 @app.get("/api/advocate/applications/review")
-def list_advocate_applications_for_review(request: Request):
+def list_advocate_applications_for_review(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
     user = _current_user(request)
     if not _is_advocate_verification_admin(user):
         raise HTTPException(403, "Verification reviewer access is not enabled for this account.")
@@ -1626,7 +1632,9 @@ def list_advocate_applications_for_review(request: Request):
 
 
 @app.post("/api/advocate/applications/{application_id}/review")
-def review_advocate_application(application_id: str, body: dict, request: Request):
+def review_advocate_application(application_id: str, body: dict, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
     user = _current_user(request)
     if not _is_advocate_verification_admin(user):
         raise HTTPException(403, "Verification reviewer access is not enabled for this account.")
