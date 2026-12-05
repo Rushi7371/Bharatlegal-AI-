@@ -17,7 +17,7 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn('cipher.encrypt(data)', main)
         self.assertIn('cipher.decrypt(bytes(row["encrypted_content"]))', main)
         self.assertIn('hmac.compare_digest(hashlib.sha256(data).hexdigest(),row["sha256"])', main)
-        self.assertIn('status=\'deleted\',deleted_at=?', main)
+        self.assertIn("status='deleted',deleted_at=?", main)
 
     def test_attachment_type_and_size_are_validated(self):
         main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
@@ -27,13 +27,14 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn('".pdf": ("application/pdf"', main)
         self.assertIn('".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document"', main)
 
-    def test_fir_workspace_exposes_upload_list_download_and_remove_controls(self):
+    def test_workspace_supports_attachment_management_and_brief_generation(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         self.assertIn('data-fir-attachment=', page)
         self.assertIn('data-fir-documents=', page)
-        self.assertIn('/documents\',{method:\'POST\',body:form}', page)
+        self.assertIn('data-fir-doc-analyze=', page)
         self.assertIn('data-fir-doc-delete=', page)
-        self.assertIn('data-fir-doc-id=', page)
+        self.assertIn("const payload=await post('/api/analyze',data,true)", page)
+        self.assertIn("data.append('question',document.getElementById('firPrompt').value)", page)
         self.assertIn('/download', page)
 
 
