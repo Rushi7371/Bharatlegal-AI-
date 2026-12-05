@@ -37,6 +37,24 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn("data.append('question',document.getElementById('firPrompt').value)", page)
         self.assertIn('/download', page)
 
+    def test_generated_briefs_are_saved_with_source_document_provenance(self):
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('save_record_id: str = Form("")', main)
+        self.assertIn('source_document_id: str = Form("")', main)
+        self.assertIn('upload_digest = hashlib.sha256(data).hexdigest()', main)
+        self.assertIn('hmac.compare_digest(source["sha256"], upload_digest)', main)
+        self.assertIn('CREATE TABLE IF NOT EXISTS police_fir_briefs', main)
+        self.assertIn('saved_to_private_fir', main)
+        self.assertIn('@app.get("/api/police-fir/records/{record_id}/briefs")', main)
+
+    def test_workspace_saves_and_displays_brief_history(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("data.append('save_record_id',analyzeRecordId)", page)
+        self.assertIn("data.append('source_document_id',analyzeDocId)", page)
+        self.assertIn('data-fir-brief-history=', page)
+        self.assertIn("+'/briefs'", page)
+        self.assertIn('Saved in this private FIR case file.', page)
+
 
 if __name__ == "__main__":
     unittest.main()
