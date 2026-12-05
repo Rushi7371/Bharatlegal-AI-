@@ -446,6 +446,13 @@ class PoliceFIRTimelineEventCreate(BaseModel):
     confirmation_note: str = Field(default="", max_length=1000)
 
 
+class PoliceFIRDocumentChecklistItem(BaseModel):
+    document_type: str = Field(min_length=2, max_length=120)
+    status: str = Field(default="required", min_length=1, max_length=30)
+    source_document_id: str = Field(default="", max_length=80)
+    notes: str = Field(default="", max_length=1000)
+
+
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
     district: str = Field(min_length=2, max_length=100)
@@ -861,6 +868,95 @@ def delete_police_fir_timeline_event(record_id: str, event_id: str, request: Req
         if cursor.rowcount!=1: raise HTTPException(404,"Timeline event not found in this private FIR.")
         _police_fir_audit(conn,user["id"],record_id,"timeline_event_deleted")
     return {"ok":True,"message":"Timeline event removed."}
+
+
+@app.get("/api/police-fir/records/{record_id}/checklist")
+def get_police_fir_document_checklist(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        rows = conn.execute("""SELECT c.id,c.document_type,c.status,c.source_document_id,c.notes,
+            c.created_at,c.updated_at,d.filename AS source_filename
+            FROM police_fir_document_checklist c LEFT JOIN police_fir_documents d
+            ON d.id=c.source_document_id AND d.user_id=c.user_id AND d.status='active'
+            WHERE c.user_id=? AND c.record_id=? AND c.deleted_at IS NULL
+            ORDER BY c.created_at ASC LIMIT 200""",(user["id"],record_id)).fetchall()
+    return {"record_id":record_id,"items":[dict(row) for row in rows],
+            "notice":"Checklist entries are user-managed reminders, not legal requirements. Applicability depends on case type, procedural stage, court directions and advocate review."}
+
+
+def _validate_police_fir_checklist_source(conn,user_id,record_id,source_document_id):
+    if source_document_id:
+        source = conn.execute("""SELECT id FROM police_fir_documents WHERE id=? AND
+            record_id=? AND user_id=? AND status='active'""",
+            (source_document_id,record_id,user_id)).fetchone()
+        if not source:
+            raise HTTPException(404,"Source attachment not found in this private FIR.")
+
+
+def _validate_police_fir_checklist_status(status):
+    allowed = {"required","received","missing","not_applicable"}
+    if status not in allowed:
+        raise HTTPException(422,"Status must be required, received, missing or not_applicable.")
+
+
+@app.post("/api/police-fir/records/{record_id}/checklist")
+def add_police_fir_document_checklist_item(record_id: str, body: PoliceFIRDocumentChecklistItem, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    _validate_police_fir_checklist_status(body.status)
+    now = datetime.now(timezone.utc).isoformat()
+    item_id = secrets.token_urlsafe(18)
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        _validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)
+        conn.execute("""INSERT INTO police_fir_document_checklist
+            (id,user_id,record_id,document_type,status,source_document_id,notes,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?)""",
+            (item_id,user["id"],record_id,body.document_type.strip(),body.status,
+             body.source_document_id,body.notes.strip(),now,now))
+        _police_fir_audit(conn,user["id"],record_id,"document_checklist_item_added")
+    return {"ok":True,"item_id":item_id,"message":"Checklist item saved."}
+
+
+@app.put("/api/police-fir/records/{record_id}/checklist/{item_id}")
+def update_police_fir_document_checklist_item(record_id: str, item_id: str, body: PoliceFIRDocumentChecklistItem, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    _validate_police_fir_checklist_status(body.status)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        _validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)
+        cursor = conn.execute("""UPDATE police_fir_document_checklist SET document_type=?,status=?,
+            source_document_id=?,notes=?,updated_at=? WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
+            (body.document_type.strip(),body.status,body.source_document_id,body.notes.strip(),
+             now,item_id,record_id,user["id"]))
+        if cursor.rowcount != 1:
+            raise HTTPException(404,"Checklist item not found in this private FIR.")
+        _police_fir_audit(conn,user["id"],record_id,"document_checklist_item_updated")
+    return {"ok":True,"message":"Checklist item updated."}
+
+
+@app.delete("/api/police-fir/records/{record_id}/checklist/{item_id}")
+def delete_police_fir_document_checklist_item(record_id: str, item_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        cursor = conn.execute("""UPDATE police_fir_document_checklist SET deleted_at=?,updated_at=?
+            WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
+            (now,now,item_id,record_id,user["id"]))
+        if cursor.rowcount != 1:
+            raise HTTPException(404,"Checklist item not found in this private FIR.")
+        _police_fir_audit(conn,user["id"],record_id,"document_checklist_item_deleted")
+    return {"ok":True,"message":"Checklist item removed."}
 
 
 @app.delete("/api/police-fir/records/{record_id}/documents/{document_id}")
