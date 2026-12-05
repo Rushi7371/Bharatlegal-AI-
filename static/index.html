@@ -546,8 +546,31 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
     const r=await fetch('/api/police-fir/records/'+encodeURIComponent(docsId)+'/documents');
     const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not load attachments.');
     if(!d.documents?.length){if(target)target.textContent='No attachments saved for this FIR.';return;}
-    if(target)target.innerHTML='<strong>Private attachments</strong><div class="stack" style="margin-top:8px">'+d.documents.map(doc=>'<div class="row" style="justify-content:space-between"><span>'+escapeHtml(doc.filename)+' · '+Math.ceil(doc.size_bytes/1024)+' KB</span><a class="btn ghost" href="/api/police-fir/records/'+encodeURIComponent(docsId)+'/documents/'+encodeURIComponent(doc.id)+'/download">Download</a><button class="btn ghost" type="button" data-fir-doc-delete="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'">Remove</button></div>').join('')+'</div>';
+    if(target)target.innerHTML='<strong>Private attachments</strong><div class="stack" style="margin-top:8px">'+d.documents.map(doc=>'<div class="row" style="justify-content:space-between"><span>'+escapeHtml(doc.filename)+' · '+Math.ceil(doc.size_bytes/1024)+' KB</span><a class="btn ghost" href="/api/police-fir/records/'+encodeURIComponent(docsId)+'/documents/'+encodeURIComponent(doc.id)+'/download">Download</a><button class="btn ghost" type="button" data-fir-doc-analyze="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'" data-fir-doc-name="'+escapeHtml(doc.filename)+'">Generate brief</button><button class="btn ghost" type="button" data-fir-doc-delete="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'">Remove</button></div>').join('')+'</div>';
    }catch(err){if(target)target.textContent=err.message||'Could not load attachments.';}
+   return;
+  }
+  const analyzeRecordId=e.target?.dataset?.firDocAnalyze,analyzeDocId=e.target?.dataset?.firDocId;
+  if(analyzeRecordId&&analyzeDocId){
+   const out=document.getElementById('firAnalysisResult');
+   const analyzeButton=document.getElementById('firAnalyzeBtn');
+   out.classList.remove('hidden');out.textContent='Retrieving encrypted attachment and preparing the brief…';
+   e.target.disabled=true;
+   try{
+    const url='/api/police-fir/records/'+encodeURIComponent(analyzeRecordId)+'/documents/'+encodeURIComponent(analyzeDocId)+'/download';
+    const response=await fetch(url);if(!response.ok){const err=await response.json().catch(()=>({}));throw new Error(err.detail?.message||err.detail||'Could not retrieve attachment.');}
+    const blob=await response.blob();
+    const file=new File([blob],e.target.dataset.firDocName||'fir-document',{type:blob.type||'application/octet-stream'});
+    const data=new FormData();data.append('file',file);
+    data.append('question',document.getElementById('firPrompt').value);
+    data.append('language',document.getElementById('languageSelect')?.value==='mr'?'Marathi':document.getElementById('languageSelect')?.value==='hi'?'Hindi':'English');
+    out.textContent='Analysing the attached FIR…';
+    const payload=await post('/api/analyze',data,true);
+    out.textContent=payload.analysis||'No analysis was returned.';
+    document.getElementById('firServices')?.open;
+    document.getElementById('firAnalysisResult')?.scrollIntoView({behavior:'smooth',block:'nearest'});
+   }catch(err){out.textContent=err.message||'Could not generate the FIR brief.';}
+   finally{e.target.disabled=false;}
    return;
   }
   const docDeleteId=e.target?.dataset?.firDocDelete,docId=e.target?.dataset?.firDocId;
