@@ -438,6 +438,14 @@ def police_fir_latur_stations(q: str = ""):
         raise HTTPException(422, "Search query is too long.")
     return search_latur_police_stations(q)
 
+class PoliceFIRTimelineEventCreate(BaseModel):
+    event_date: str = Field(min_length=10, max_length=10)
+    description: str = Field(min_length=4, max_length=2000)
+    source_document_id: str = Field(default="", max_length=80)
+    source_brief_id: str = Field(default="", max_length=80)
+    confirmation_note: str = Field(default="", max_length=1000)
+
+
 class PoliceFIRRecordCreate(BaseModel):
     jurisdiction: str = Field(min_length=2, max_length=80)
     district: str = Field(min_length=2, max_length=100)
@@ -580,6 +588,15 @@ def _police_fir_document_schema(conn):
       );
       CREATE INDEX IF NOT EXISTS idx_police_fir_briefs_owner
         ON police_fir_briefs(user_id,record_id,created_at);
+      CREATE TABLE IF NOT EXISTS police_fir_timeline_events(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        record_id TEXT NOT NULL, event_date TEXT NOT NULL, description TEXT NOT NULL,
+        source_document_id TEXT NOT NULL DEFAULT '', source_brief_id TEXT NOT NULL DEFAULT '',
+        verification_status TEXT NOT NULL DEFAULT 'needs_review',
+        confirmation_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_timeline
+        ON police_fir_timeline_events(user_id,record_id,event_date,created_at);
       CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_update
         BEFORE UPDATE ON police_fir_document_audit BEGIN SELECT RAISE(ABORT,'FIR document audit is append-only'); END;
       CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_delete
@@ -697,6 +714,151 @@ def list_police_fir_briefs(record_id: str, request: Request):
             WHERE b.user_id=? AND b.record_id=? ORDER BY b.created_at DESC LIMIT 50""",
             (user["id"],record_id)).fetchall()
     return {"record_id":record_id,"briefs":[dict(row) for row in rows]}
+
+
+@app.get("/api/police-fir/records/{record_id}/timeline")
+def get_police_fir_timeline(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        rows = conn.execute("""SELECT e.id,e.event_date,e.description,e.source_document_id,
+            e.source_brief_id,e.verification_status,e.confirmation_note,e.created_at,
+            d.filename AS source_filename
+            FROM police_fir_timeline_events e LEFT JOIN police_fir_documents d
+            ON d.id=e.source_document_id AND d.user_id=e.user_id
+            WHERE e.user_id=? AND e.record_id=? AND e.deleted_at IS NULL
+            ORDER BY e.event_date ASC,e.created_at ASC LIMIT 250""",
+            (user["id"],record_id)).fetchall()
+    return {"record_id":record_id,"events":[dict(row) for row in rows],
+            "notice":"Dates extracted from documents are suggestions until a user verifies them. This chronology is not a court-certified record."}
+
+
+@app.post("/api/police-fir/records/{record_id}/timeline")
+def add_police_fir_timeline_event(record_id: str, body: PoliceFIRTimelineEventCreate, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    try:
+        parsed_date = datetime.strptime(body.event_date,"%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(422,"Enter the event date in YYYY-MM-DD format.")
+    if not body.description.strip():
+        raise HTTPException(422,"Describe the event.")
+    status = "user_confirmed" if body.confirmation_note.strip() else "needs_review"
+    now = datetime.now(timezone.utc).isoformat()
+    event_id = secrets.token_urlsafe(18)
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        if body.source_document_id:
+            source = conn.execute("""SELECT id FROM police_fir_documents WHERE id=? AND
+                record_id=? AND user_id=? AND status='active'""",
+                (body.source_document_id,record_id,user["id"])).fetchone()
+            if not source: raise HTTPException(404,"Source attachment not found in this private FIR.")
+        if body.source_brief_id:
+            brief = conn.execute("""SELECT id FROM police_fir_briefs WHERE id=? AND
+                record_id=? AND user_id=?""",
+                (body.source_brief_id,record_id,user["id"])).fetchone()
+            if not brief: raise HTTPException(404,"Source brief not found in this private FIR.")
+        conn.execute("""INSERT INTO police_fir_timeline_events
+            (id,user_id,record_id,event_date,description,source_document_id,source_brief_id,
+             verification_status,confirmation_note,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (event_id,user["id"],record_id,parsed_date.isoformat(),body.description.strip(),
+             body.source_document_id,body.source_brief_id,status,body.confirmation_note.strip(),now))
+        _police_fir_audit(conn,user["id"],record_id,"timeline_event_added")
+    return {"ok":True,"event_id":event_id,"verification_status":status,
+            "message":"Timeline event saved." if status=="user_confirmed" else "Event saved as unverified; review its source before relying on it."}
+
+
+@app.post("/api/police-fir/records/{record_id}/timeline/extract")
+def extract_police_fir_timeline(record_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    # Extract only date strings already present in saved AI briefs. No new AI
+    # inference: each result remains a review candidate with a traceable brief.
+    date_patterns = [
+        re.compile(r"(?<!\\d)(20\\d{2})-(0[1-9]|1[0-2])-([0-2]\\d|3[01])(?!\\d)"),
+        re.compile(r"(?<!\\d)(0?[1-9]|[12]\\d|3[01])[./-](0?[1-9]|1[0-2])[./-](20\\d{2})(?!\\d)"),
+        re.compile(r"(?i)\\b(0?[1-9]|[12]\\d|3[01])\\s+(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(20\\d{2})\\b")
+    ]
+    month_names = {name.lower():index for index,name in enumerate(
+        ("January","February","March","April","May","June","July","August","September","October","November","December"),1)}
+    now = datetime.now(timezone.utc).isoformat()
+    added = 0
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        briefs = conn.execute("""SELECT id,source_document_id,analysis FROM police_fir_briefs
+            WHERE user_id=? AND record_id=? ORDER BY created_at DESC LIMIT 50""",
+            (user["id"],record_id)).fetchall()
+        for brief in briefs:
+            for line in brief["analysis"].splitlines():
+                candidate = line.strip(" -*•\t")
+                if not candidate or len(candidate)>2000: continue
+                match = next((m for pattern in date_patterns if (m:=pattern.search(candidate))),None)
+                if not match: continue
+                try:
+                    if len(match.group(1))==4:
+                        event_date = datetime.strptime(match.group(0),"%Y-%m-%d").date().isoformat()
+                    elif match.re is date_patterns[1]:
+                        day,month,year = match.groups()
+                        event_date = datetime(int(year),int(month),int(day)).date().isoformat()
+                    else:
+                        day,month,year = match.groups()
+                        event_date = datetime(int(year),month_names[month.lower()],int(day)).date().isoformat()
+                except (ValueError,TypeError):
+                    continue
+                description = candidate[:1000]
+                duplicate = conn.execute("""SELECT 1 FROM police_fir_timeline_events
+                    WHERE user_id=? AND record_id=? AND source_brief_id=? AND event_date=?
+                    AND description=? AND deleted_at IS NULL""",
+                    (user["id"],record_id,brief["id"],event_date,description)).fetchone()
+                if duplicate: continue
+                conn.execute("""INSERT INTO police_fir_timeline_events
+                    (id,user_id,record_id,event_date,description,source_document_id,source_brief_id,
+                     verification_status,confirmation_note,created_at)
+                    VALUES(?,?,?,?,?,?,?,'needs_review','',?)""",
+                    (secrets.token_urlsafe(18),user["id"],record_id,event_date,description,
+                     brief["source_document_id"],brief["id"],now))
+                added += 1
+        if added: _police_fir_audit(conn,user["id"],record_id,"timeline_candidates_extracted")
+    return {"record_id":record_id,"candidates_added":added,
+            "notice":"These are date candidates copied from saved AI briefs, not verified facts. Check each against the original document."}
+
+
+@app.post("/api/police-fir/records/{record_id}/timeline/{event_id}/confirm")
+def confirm_police_fir_timeline_event(record_id: str, event_id: str, body: dict, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    note = str(body.get("confirmation_note","")).strip() if isinstance(body,dict) else ""
+    if len(note)<8 or len(note)>1000:
+        raise HTTPException(422,"Add a short note confirming what source you checked (8–1,000 characters).")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        cursor = conn.execute("""UPDATE police_fir_timeline_events SET verification_status='user_confirmed',
+            confirmation_note=? WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
+            (note,event_id,record_id,user["id"]))
+        if cursor.rowcount!=1: raise HTTPException(404,"Timeline event not found in this private FIR.")
+        _police_fir_audit(conn,user["id"],record_id,"timeline_event_confirmed")
+    return {"ok":True,"verification_status":"user_confirmed"}
+
+
+@app.delete("/api/police-fir/records/{record_id}/timeline/{event_id}")
+def delete_police_fir_timeline_event(record_id: str, event_id: str, request: Request):
+    user = _require_privacy_consent(request,"police_fir_storage")
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _owned_police_fir_record(conn,user["id"],record_id)
+        cursor = conn.execute("""UPDATE police_fir_timeline_events SET deleted_at=?
+            WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
+            (datetime.now(timezone.utc).isoformat(),event_id,record_id,user["id"]))
+        if cursor.rowcount!=1: raise HTTPException(404,"Timeline event not found in this private FIR.")
+        _police_fir_audit(conn,user["id"],record_id,"timeline_event_deleted")
+    return {"ok":True,"message":"Timeline event removed."}
 
 
 @app.delete("/api/police-fir/records/{record_id}/documents/{document_id}")
