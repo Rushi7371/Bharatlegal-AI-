@@ -96,9 +96,10 @@ def confirm_enrollment(conn: sqlite3.Connection, user_id: str, code: str,
     _begin_immediate(conn)
     current = int(time.time() if now is None else now)
     row = conn.execute(
-        "SELECT status,expires_at,encrypted_secret FROM staff_mfa WHERE user_id=?", (user_id,)
+        "SELECT status,expires_at,encrypted_secret,failed_attempts,locked_until FROM staff_mfa WHERE user_id=?", (user_id,)
     ).fetchone()
-    if not row or row["status"] != "pending" or row["expires_at"] <= current:
+    if (not row or row["status"] != "pending" or row["expires_at"] <= current
+            or row["locked_until"] and row["locked_until"] > current):
         _audit(conn, user_id, "enrollment_confirmation_rejected")
         return False
     try:
@@ -108,8 +109,13 @@ def confirm_enrollment(conn: sqlite3.Connection, user_id: str, code: str,
         return False
     counter = verify_totp(secret, code, now=current, window=1)
     if counter is None:
-        conn.execute("UPDATE staff_mfa SET failed_attempts=failed_attempts+1 WHERE user_id=?",
-                     (user_id,))
+        conn.execute("""
+          UPDATE staff_mfa
+          SET failed_attempts=failed_attempts+1,
+              locked_until=CASE WHEN failed_attempts+1>=10 THEN ? ELSE locked_until END
+          WHERE user_id=? AND status='pending'
+            AND (locked_until IS NULL OR locked_until<=?)
+        """, (current + 900, user_id, current))
         _audit(conn, user_id, "enrollment_confirmation_rejected")
         return False
     changed = conn.execute("""
