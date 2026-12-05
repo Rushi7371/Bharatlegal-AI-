@@ -1,9 +1,7 @@
 import json
-import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -119,6 +117,52 @@ class AdvocateIntakeBehaviorTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as raised:
             main._advocate_application_payload(row)
         self.assertEqual(raised.exception.status_code, 503)
+
+
+    def test_applicant_can_only_read_their_own_application(self):
+        other = {"id": "applicant-2", "email": "other@example.test"}
+        with main._account_db() as conn:
+            conn.execute(
+                "INSERT INTO users(id,email,password_hash,password_salt,created_at) VALUES(?,?,?,?,?)",
+                (other["id"], other["email"], "x", "00", "2026-01-01T00:00:00+00:00"),
+            )
+        with patch.object(main, "_current_user", return_value=other):
+            main.submit_advocate_application(self.payload(), object(), Response())
+        with patch.object(main, "_current_user", return_value=self.user):
+            response = Response()
+            result = main.get_my_advocate_application(object(), response)
+        self.assertIsNone(result["application"])
+        self.assertEqual(response.headers["Cache-Control"], "no-store, private")
+
+    def test_reviewer_can_mark_verified_only_with_method_and_https_evidence(self):
+        with patch.object(main, "_current_user", return_value=self.user):
+            submitted = main.submit_advocate_application(self.payload(), object(), Response())
+        application_id = submitted["application"]["id"]
+        reviewer = {"id": "reviewer-account-1", "email": "reviewer@example.test"}
+        with patch.dict("os.environ", {"BHARATLEGAL_VERIFICATION_ADMIN_USER_IDS": reviewer["id"]}), patch.object(
+            main, "_current_user", return_value=reviewer
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                main.review_advocate_application(application_id, {
+                    "status": "verified", "verification_method": "Checked records",
+                    "evidence_url": "http://example.test/evidence",
+                }, object(), Response())
+            self.assertEqual(raised.exception.status_code, 422)
+            response = Response()
+            result = main.review_advocate_application(application_id, {
+                "status": "verified", "verification_method": "Checked original enrolment register",
+                "evidence_url": "https://barcouncil.example.test/record/123",
+                "reviewer_note": "Evidence reviewed",
+            }, object(), response)
+        self.assertEqual(result["application"]["status"], "verified")
+        self.assertEqual(result["application"]["verification_method"], "Checked original enrolment register")
+        self.assertEqual(response.headers["Cache-Control"], "no-store, private")
+        with main._account_db() as conn:
+            events = conn.execute(
+                "SELECT action FROM advocate_application_audit WHERE application_id=? ORDER BY id",
+                (application_id,),
+            ).fetchall()
+        self.assertEqual([row["action"] for row in events], ["submitted_or_updated", "review_status_verified"])
 
 
 if __name__ == "__main__":
