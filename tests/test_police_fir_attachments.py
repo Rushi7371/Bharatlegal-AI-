@@ -1,0 +1,41 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PrivateFIRAttachmentTests(unittest.TestCase):
+    def test_attachment_api_is_account_scoped_and_encrypted(self):
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('@app.post("/api/police-fir/records/{record_id}/documents")', main)
+        self.assertIn('@app.get("/api/police-fir/records/{record_id}/documents")', main)
+        self.assertIn('@app.get("/api/police-fir/records/{record_id}/documents/{document_id}/download")', main)
+        self.assertIn('@app.delete("/api/police-fir/records/{record_id}/documents/{document_id}")', main)
+        self.assertIn('_require_privacy_consent(request,"police_fir_storage")', main)
+        self.assertIn('_owned_police_fir_record(conn,user["id"],record_id)', main)
+        self.assertIn('encrypted_content BLOB NOT NULL', main)
+        self.assertIn('cipher.encrypt(data)', main)
+        self.assertIn('cipher.decrypt(bytes(row["encrypted_content"]))', main)
+        self.assertIn('hmac.compare_digest(hashlib.sha256(data).hexdigest(),row["sha256"])', main)
+        self.assertIn('status=\'deleted\',deleted_at=?', main)
+
+    def test_attachment_type_and_size_are_validated(self):
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('12 * 1024 * 1024 + 1', main)
+        self.assertIn('Maximum attachment size is 12 MB.', main)
+        self.assertIn('file content does not match its selected document type', main)
+        self.assertIn('".pdf": ("application/pdf"', main)
+        self.assertIn('".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document"', main)
+
+    def test_fir_workspace_exposes_upload_list_download_and_remove_controls(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('data-fir-attachment=', page)
+        self.assertIn('data-fir-documents=', page)
+        self.assertIn('/documents\',{method:\'POST\',body:form}', page)
+        self.assertIn('data-fir-doc-delete=', page)
+        self.assertIn('data-fir-doc-id=', page)
+        self.assertIn('/download', page)
+
+
+if __name__ == "__main__":
+    unittest.main()
