@@ -1512,6 +1512,14 @@ def _advocate_application_payload(row):
     }
 
 
+@app.get("/advocate-application")
+def advocate_application_page(request: Request):
+    _current_user(request)
+    response = FileResponse(BASE / "static" / "advocate-application.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.post("/api/advocate/applications")
 def submit_advocate_application(body: dict, request: Request):
     user = _current_user(request)
