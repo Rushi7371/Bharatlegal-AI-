@@ -63,6 +63,26 @@ class StaffMFAStoreTests(unittest.TestCase):
             self.conn, "staff-1", next_code, self.key, now=next_now, window=0
         ))
 
+    def test_enrollment_cannot_replace_enabled_mfa_or_delete_recovery_codes(self):
+        now = 1_700_000_000
+        store_pending_enrollment(self.conn, "staff-1", self.secret, self.key, now=now)
+        self.assertTrue(confirm_enrollment(
+            self.conn, "staff-1", totp_at(self.secret, now), self.key, now=now
+        ))
+        codes = generate_recovery_codes()
+        replace_recovery_codes(self.conn, "staff-1", codes)
+        with self.assertRaises(ValueError):
+            store_pending_enrollment(
+                self.conn, "staff-1", new_totp_secret(), self.key, now=now + 30
+            )
+        self.assertTrue(mfa_status(self.conn, "staff-1")["enabled"])
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM staff_mfa_recovery_codes WHERE user_id='staff-1'"
+            ).fetchone()[0],
+            len(codes),
+        )
+
     def test_recovery_code_is_consumed_once_and_only_digest_is_stored(self):
         now = 1_700_000_000
         store_pending_enrollment(self.conn, "staff-1", self.secret, self.key, now=now)
