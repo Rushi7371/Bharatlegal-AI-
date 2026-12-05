@@ -2916,6 +2916,10 @@ def chat(body: ChatRequest, request: Request):
 @app.post("/api/analyze")
 async def analyze(request: Request, file: UploadFile = File(...), question: str = Form("Summarise this document, identify issues, obligations, dates, risks and missing information."), language: str = Form("English"), save_record_id: str = Form(""), source_document_id: str = Form("")):
     _require_privacy_consent(request, "ai_processing")
+    # Direct-call test harnesses pass FastAPI Form defaults as Form objects;
+    # normalise them so omitted optional persistence fields remain disabled.
+    save_record_id = save_record_id if isinstance(save_record_id, str) else ""
+    source_document_id = source_document_id if isinstance(source_document_id, str) else ""
     question = (question or "").strip()
     if len(question) > 2000:
         raise HTTPException(413, "The document-analysis question must be 2,000 characters or fewer.")
@@ -2935,6 +2939,7 @@ async def analyze(request: Request, file: UploadFile = File(...), question: str 
         fir_user = _require_privacy_consent(request, "police_fir_storage")
         upload_digest = hashlib.sha256(data).hexdigest()
         with _account_db() as conn:
+            _police_fir_tables(conn)
             _police_fir_document_schema(conn)
             _owned_police_fir_record(conn, fir_user["id"], save_record_id)
             source = conn.execute("""SELECT id,sha256 FROM police_fir_documents
