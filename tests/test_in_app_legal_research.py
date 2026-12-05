@@ -15,7 +15,7 @@ class InAppLegalResearchTests(unittest.TestCase):
         self.assertIn("renderLegalResearchResults(out,data,kind)", page)
         self.assertIn("research-pagination", page)
         self.assertIn("runLegalResearch(kind,currentPage+1)", page)
-        self.assertIn("page="+encodeURIComponent(page), page)
+        self.assertIn("page='+encodeURIComponent(page)+'", page)
         self.assertNotIn("window.open('https://www.google.com/search", page)
 
     def test_research_discloses_provider_status_and_non_government_source(self):
