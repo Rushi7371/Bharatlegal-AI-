@@ -78,7 +78,7 @@ def decrypt_totp_secret(ciphertext: bytes, fernet_key: str | bytes) -> str:
 def generate_recovery_codes(count: int = 10) -> list[str]:
     if count < 5 or count > 20:
         raise ValueError("Recovery-code count must be between 5 and 20.")
-    return [secrets.token_hex(5).upper() for _ in range(count)]
+    return [secrets.token_hex(10).upper() for _ in range(count)]
 
 
 def hash_recovery_code(code: str, *, salt: bytes | None = None) -> tuple[str, str]:
