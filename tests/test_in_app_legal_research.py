@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class InAppLegalResearchTests(unittest.TestCase):
     def test_research_panel_uses_in_app_provider_search(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn('id="researchResult"', page)
         self.assertIn('id="searchJudgments"', page)
         self.assertIn('id="searchActs"', page)
