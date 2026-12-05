@@ -160,7 +160,7 @@ def accept_totp_counter(conn: sqlite3.Connection, user_id: str, code: str,
                         window: int = 1) -> bool:
     current = int(time.time() if now is None else now)
     row = conn.execute("""
-      SELECT status,last_counter,failed_attempts,locked_until,expires_at
+      SELECT status,last_counter,failed_attempts,locked_until,expires_at,encrypted_secret
       FROM staff_mfa WHERE user_id=?
     """, (user_id,)).fetchone()
     if not row or row["status"] != "enabled" or row["locked_until"] and row["locked_until"] > current:
