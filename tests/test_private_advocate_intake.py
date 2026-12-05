@@ -27,6 +27,8 @@ class PrivateAdvocateIntakeTests(unittest.TestCase):
         self.assertIn("cipher.decrypt(bytes(row[\"encrypted_payload\"]))", main)
         self.assertIn("advocate_application_audit", main)
         self.assertIn("review_queue_viewed", main)
+        self.assertIn('Cache-Control"] = "no-store, private', main)
+        self.assertIn('Pragma"] = "no-cache', main)
         self.assertIn("full_name='',state_bar_council=''", main)
         self.assertIn('id="advocateApplicationForm"', page)
         self.assertIn("consent:f.get('consent')==='on'", page)
