@@ -599,7 +599,8 @@ def _account_db():
             practice_areas TEXT NOT NULL, languages TEXT NOT NULL,
             court_locations TEXT NOT NULL, contact_email TEXT NOT NULL,
             consent_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
-            reviewer_note TEXT NOT NULL DEFAULT '', reviewed_at TEXT,
+            reviewer_note TEXT NOT NULL DEFAULT '', verification_method TEXT NOT NULL DEFAULT '',
+            evidence_url TEXT NOT NULL DEFAULT '', reviewed_at TEXT,
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
           );
         """)
@@ -1505,6 +1506,8 @@ def _advocate_application_payload(row):
         "court_locations": row["court_locations"],
         "contact_email": row["contact_email"], "status": row["status"],
         "reviewer_note": row["reviewer_note"],
+        "verification_method": row["verification_method"],
+        "evidence_url": row["evidence_url"],
         "created_at": row["created_at"], "updated_at": row["updated_at"],
     }
 
@@ -1589,14 +1592,23 @@ def review_advocate_application(application_id: str, body: dict, request: Reques
         raise HTTPException(403, "Verification reviewer access is not enabled for this account.")
     status = body.get("status")
     note = body.get("reviewer_note", "")
+    method = body.get("verification_method", "")
+    evidence_url = body.get("evidence_url", "")
     if status not in {"pending", "needs_information", "verified", "rejected"}:
         raise HTTPException(422, "Invalid review status.")
     if not isinstance(note, str) or len(note) > 1000:
         raise HTTPException(422, "Reviewer note is too long.")
+    if not isinstance(method, str) or len(method) > 300:
+        raise HTTPException(422, "Verification method is too long.")
+    if not isinstance(evidence_url, str) or len(evidence_url) > 1000:
+        raise HTTPException(422, "Evidence URL is too long.")
+    if status == "verified":
+        if len(method.strip()) < 10 or not re.fullmatch(r"https://[^\\s]+", evidence_url.strip()):
+            raise HTTPException(422, "A verification method and HTTPS evidence source are required before marking an application verified.")
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
-        cur = conn.execute("UPDATE advocate_applications SET status=?,reviewer_note=?,reviewed_at=?,updated_at=? WHERE id=?",
-                           (status, note.strip(), now, now, application_id))
+        cur = conn.execute("UPDATE advocate_applications SET status=?,reviewer_note=?,verification_method=?,evidence_url=?,reviewed_at=?,updated_at=? WHERE id=?",
+                           (status, note.strip(), method.strip(), evidence_url.strip(), now, now, application_id))
         if not cur.rowcount:
             raise HTTPException(404, "Application not found.")
         row = conn.execute("SELECT * FROM advocate_applications WHERE id=?", (application_id,)).fetchone()
