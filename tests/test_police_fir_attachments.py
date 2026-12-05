@@ -55,6 +55,16 @@ class PrivateFIRAttachmentTests(unittest.TestCase):
         self.assertIn("+'/briefs'", page)
         self.assertIn('Saved in this private FIR case file.', page)
 
+    def test_deleting_parent_fir_removes_files_and_briefs_but_keeps_audit(self):
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        delete_start = main.index('@app.delete("/api/police-fir/records/{record_id}")')
+        delete_end = main.index('@app.get("/api/police-fir/records/{record_id}/audit")', delete_start)
+        delete_route = main[delete_start:delete_end]
+        self.assertIn('DELETE FROM police_fir_briefs', delete_route)
+        self.assertIn('DELETE FROM police_fir_documents', delete_route)
+        self.assertIn('parent_record_deleted', delete_route)
+        self.assertIn('_police_fir_audit(conn,user["id"],record_id,"deleted")', delete_route)
+
 
 if __name__ == "__main__":
     unittest.main()
