@@ -31,6 +31,7 @@ class InAppLegalResearchTests(unittest.TestCase):
         self.assertIn("id=\\"caseOpenBtn\\"", page)
         self.assertIn("id=\\"caseRefreshBtn\\"", page)
         self.assertIn("id=\\"causeSearchBtn\\"", page)
+        self.assertIn('id="caseProviderStatus"', page)
         self.assertIn("/api/courts/search?", page)
         self.assertIn("/api/courts/case/'+encodeURIComponent(cnr)", page)
         self.assertIn("/refresh", page)
