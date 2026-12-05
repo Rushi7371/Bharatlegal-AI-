@@ -25,6 +25,15 @@ class InAppLegalResearchTests(unittest.TestCase):
         self.assertIn('@app.get("/api/courts/acts/search")', main)
         self.assertIn('"official_government_api": False', main)
 
+    def test_research_explains_privacy_preferences_and_consent_errors(self):
+        page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('href="/privacy"', page)
+        self.assertIn("Review privacy preferences", page)
+        self.assertIn("Review privacy preferences before using this service.", page)
+        self.assertIn('"third_party_court_data"', main)
+        self.assertIn("PRIVACY_NOTICE_REVIEW_REQUIRED", main)
+
     def test_provider_output_is_rendered_as_text_not_html(self):
         page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
         self.assertIn("out.textContent=JSON.stringify(data,null,2)", page)
