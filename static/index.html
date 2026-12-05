@@ -546,8 +546,20 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
     const r=await fetch('/api/police-fir/records/'+encodeURIComponent(docsId)+'/documents');
     const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not load attachments.');
     if(!d.documents?.length){if(target)target.textContent='No attachments saved for this FIR.';return;}
-    if(target)target.innerHTML='<strong>Private attachments</strong><div class="stack" style="margin-top:8px">'+d.documents.map(doc=>'<div class="row" style="justify-content:space-between"><span>'+escapeHtml(doc.filename)+' · '+Math.ceil(doc.size_bytes/1024)+' KB</span><a class="btn ghost" href="/api/police-fir/records/'+encodeURIComponent(docsId)+'/documents/'+encodeURIComponent(doc.id)+'/download">Download</a><button class="btn ghost" type="button" data-fir-doc-analyze="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'" data-fir-doc-name="'+escapeHtml(doc.filename)+'">Generate brief</button><button class="btn ghost" type="button" data-fir-doc-delete="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'">Remove</button></div>').join('')+'</div>';
+    if(target)target.innerHTML='<strong>Private attachments</strong><div class="stack" style="margin-top:8px">'+d.documents.map(doc=>'<div class="row" style="justify-content:space-between"><span>'+escapeHtml(doc.filename)+' · '+Math.ceil(doc.size_bytes/1024)+' KB</span><a class="btn ghost" href="/api/police-fir/records/'+encodeURIComponent(docsId)+'/documents/'+encodeURIComponent(doc.id)+'/download">Download</a><button class="btn ghost" type="button" data-fir-doc-analyze="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'" data-fir-doc-name="'+escapeHtml(doc.filename)+'">Generate brief</button><button class="btn ghost" type="button" data-fir-brief-history="'+escapeHtml(docsId)+'">Brief history</button><button class="btn ghost" type="button" data-fir-doc-delete="'+escapeHtml(docsId)+'" data-fir-doc-id="'+escapeHtml(doc.id)+'">Remove</button></div>').join('')+'</div>';
    }catch(err){if(target)target.textContent=err.message||'Could not load attachments.';}
+   return;
+  }
+  const briefHistoryRecord=e.target?.dataset?.firBriefHistory;
+  if(briefHistoryRecord){
+   const card=e.target.closest('.source'),target=card?.querySelector('[data-fir-docs-output]');
+   if(target)target.textContent='Loading saved case briefs…';
+   try{
+    const r=await fetch('/api/police-fir/records/'+encodeURIComponent(briefHistoryRecord)+'/briefs');
+    const d=await r.json();if(!r.ok)throw new Error(d.detail?.message||d.detail||'Could not load brief history.');
+    if(!d.briefs?.length){if(target)target.textContent='No saved briefs for this FIR yet.';return;}
+    if(target)target.innerHTML='<strong>Saved case briefs</strong><div class="stack" style="margin-top:8px">'+d.briefs.map((brief,index)=>'<details class="source"><summary>Brief '+(index+1)+' · '+escapeHtml(brief.filename||'Source attachment')+' · '+escapeHtml(brief.created_at)+'</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(brief.analysis)+'</pre></details>').join('')+'</div>';
+   }catch(err){if(target)target.textContent=err.message||'Could not load brief history.';}
    return;
   }
   const analyzeRecordId=e.target?.dataset?.firDocAnalyze,analyzeDocId=e.target?.dataset?.firDocId;
@@ -564,9 +576,11 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
     const data=new FormData();data.append('file',file);
     data.append('question',document.getElementById('firPrompt').value);
     data.append('language',document.getElementById('languageSelect')?.value==='mr'?'Marathi':document.getElementById('languageSelect')?.value==='hi'?'Hindi':'English');
-    out.textContent='Analysing the attached FIR…';
+    data.append('save_record_id',analyzeRecordId);
+    data.append('source_document_id',analyzeDocId);
+    out.textContent='Analysing the attached FIR and saving its source-linked brief…';
     const payload=await post('/api/analyze',data,true);
-    out.textContent=payload.analysis||'No analysis was returned.';
+    out.textContent=(payload.analysis||'No analysis was returned.')+(payload.saved_to_private_fir?'\\n\\nSaved in this private FIR case file.':'\\n\\nThis brief was not saved.');
     document.getElementById('firAnalysisResult')?.scrollIntoView({behavior:'smooth',block:'nearest'});
    }catch(err){out.textContent=err.message||'Could not generate the FIR brief.';}
    finally{e.target.disabled=false;}
