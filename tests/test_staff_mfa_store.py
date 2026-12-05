@@ -79,6 +79,22 @@ class StaffMFAStoreTests(unittest.TestCase):
         self.assertTrue(consume_recovery_code(self.conn, "staff-1", codes[0]))
         self.assertFalse(consume_recovery_code(self.conn, "staff-1", codes[0]))
 
+    def test_tenth_failed_enrollment_code_locks_pending_setup(self):
+        now = 1_700_000_000
+        store_pending_enrollment(self.conn, "staff-1", self.secret, self.key, now=now)
+        for _ in range(10):
+            self.assertFalse(confirm_enrollment(
+                self.conn, "staff-1", "000000", self.key, now=now
+            ))
+        row = self.conn.execute(
+            "SELECT failed_attempts,locked_until FROM staff_mfa WHERE user_id='staff-1'"
+        ).fetchone()
+        self.assertEqual(row["failed_attempts"], 10)
+        self.assertEqual(row["locked_until"], now + 900)
+        self.assertFalse(confirm_enrollment(
+            self.conn, "staff-1", totp_at(self.secret, now), self.key, now=now
+        ))
+
     def test_audit_is_append_only(self):
         store_pending_enrollment(self.conn, "staff-1", self.secret, self.key, now=1000)
         with self.assertRaises(sqlite3.IntegrityError):
