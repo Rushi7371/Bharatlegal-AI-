@@ -606,6 +606,15 @@ def _police_fir_document_schema(conn):
       );
       CREATE INDEX IF NOT EXISTS idx_police_fir_timeline
         ON police_fir_timeline_events(user_id,record_id,event_date,created_at);
+      CREATE TABLE IF NOT EXISTS police_fir_document_checklist(
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        record_id TEXT NOT NULL, document_type TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'required', source_document_id TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_checklist_owner
+        ON police_fir_document_checklist(user_id,record_id,deleted_at,created_at);
       CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_update
         BEFORE UPDATE ON police_fir_document_audit BEGIN SELECT RAISE(ABORT,'FIR document audit is append-only'); END;
       CREATE TRIGGER IF NOT EXISTS police_fir_document_audit_no_delete
