@@ -556,8 +556,18 @@ def police_fir_record_delete(record_id: str, request: Request):
             conn.execute("""INSERT INTO police_fir_document_audit
                 (document_id,user_id,record_id,action,created_at) VALUES(?,?,?,?,?)""",
                 (document["id"],user["id"],record_id,"parent_record_deleted",datetime.now(timezone.utc).isoformat()))
+        now = datetime.now(timezone.utc).isoformat()
+        checklist_update = conn.execute(
+            "UPDATE police_fir_document_checklist SET deleted_at=?,updated_at=? "
+            "WHERE record_id=? AND user_id=? AND deleted_at IS NULL",
+            (now,now,record_id,user["id"])
+        )
+        if checklist_update.rowcount:
+            _police_fir_audit(
+                conn,user["id"],record_id,"document_checklist_items_parent_deleted"
+            )
         conn.execute("UPDATE police_fir_timeline_events SET deleted_at=? WHERE record_id=? AND user_id=? AND deleted_at IS NULL",
-                     (datetime.now(timezone.utc).isoformat(),record_id,user["id"]))
+                     (now,record_id,user["id"]))
         conn.execute("DELETE FROM police_fir_briefs WHERE record_id=? AND user_id=?",(record_id,user["id"]))
         conn.execute("DELETE FROM police_fir_documents WHERE record_id=? AND user_id=?",(record_id,user["id"]))
         conn.execute("DELETE FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"]))
