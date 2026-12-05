@@ -12,6 +12,7 @@ import time
 from datetime import datetime, timezone
 
 from app.staff_mfa import (
+    decrypt_totp_secret,
     encrypt_totp_secret,
     hash_recovery_code,
     verify_recovery_code,
@@ -84,14 +85,19 @@ def store_pending_enrollment(conn: sqlite3.Connection, user_id: str, secret: str
     _audit(conn, user_id, "enrollment_started")
 
 
-def confirm_enrollment(conn: sqlite3.Connection, user_id: str, secret: str,
-                       code: str, *, now: int | None = None) -> bool:
+def confirm_enrollment(conn: sqlite3.Connection, user_id: str, code: str,
+                       encryption_key: str | bytes, *, now: int | None = None) -> bool:
     current = int(time.time() if now is None else now)
     row = conn.execute(
-        "SELECT status,expires_at FROM staff_mfa WHERE user_id=?", (user_id,)
+        "SELECT status,expires_at,encrypted_secret FROM staff_mfa WHERE user_id=?", (user_id,)
     ).fetchone()
     if not row or row["status"] != "pending" or row["expires_at"] <= current:
         _audit(conn, user_id, "enrollment_confirmation_rejected")
+        return False
+    try:
+        secret = decrypt_totp_secret(bytes(row["encrypted_secret"]), encryption_key)
+    except ValueError:
+        _audit(conn, user_id, "enrollment_secret_decryption_failed")
         return False
     counter = verify_totp(secret, code, now=current, window=1)
     if counter is None:
@@ -149,8 +155,8 @@ def consume_recovery_code(conn: sqlite3.Connection, user_id: str,
     return False
 
 
-def accept_totp_counter(conn: sqlite3.Connection, user_id: str, secret: str,
-                        code: str, *, now: int | None = None,
+def accept_totp_counter(conn: sqlite3.Connection, user_id: str, code: str,
+                        encryption_key: str | bytes, *, now: int | None = None,
                         window: int = 1) -> bool:
     current = int(time.time() if now is None else now)
     row = conn.execute("""
@@ -159,6 +165,11 @@ def accept_totp_counter(conn: sqlite3.Connection, user_id: str, secret: str,
     """, (user_id,)).fetchone()
     if not row or row["status"] != "enabled" or row["locked_until"] and row["locked_until"] > current:
         _audit(conn, user_id, "totp_rejected")
+        return False
+    try:
+        secret = decrypt_totp_secret(bytes(row["encrypted_secret"]), encryption_key)
+    except ValueError:
+        _audit(conn, user_id, "totp_secret_decryption_failed")
         return False
     counter = verify_totp(secret, code, now=current, window=window,
                           last_counter=row["last_counter"])
