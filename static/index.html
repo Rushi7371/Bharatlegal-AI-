@@ -30,7 +30,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
  </div>
  <div class="panel stack" style="margin-top:16px">
   <div class="panelhead"><div><h2>Cause list</h2><div class="muted">Search the provider's cause-list index by date and optional court filters.</div></div><span class="tag">DAILY LIST</span></div>
-  <div class="sourcegrid"><label>Date<input id="causeDate" class="field" type="date"></label><label>State code<input id="causeState" class="field" maxlength="12" placeholder="e.g. MH"></label><label>Judge / court<input id="causeCourt" class="field" maxlength="120" placeholder="Court or judge"></label><label>Advocate / party<input id="causeParty" class="field" maxlength="120" placeholder="Advocate or litigant"></label></div>
+  <div class="sourcegrid"><label>Date<input id="causeDate" class="field" type="date"></label><label>State code<input id="causeState" class="field" maxlength="12" placeholder="e.g. MH"></label><label>Judge / court<input id="causeCourt" class="field" maxlength="120" placeholder="Court or judge"></label></div>
   <div class="row"><button class="btn" id="causeSearchBtn">Search cause list →</button></div>
   <div id="causeResult" class="result" aria-live="polite">Choose a date or court filter to search.</div>
  </div>
@@ -654,8 +654,8 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  });
  byId('causeSearchBtn')?.addEventListener('click',()=>{
   const params=new URLSearchParams();
-  for(const [id,key] of [['causeDate','date'],['causeState','state'],['causeCourt','court'],['causeParty','advocate']]){const value=byId(id).value.trim();if(value)params.set(key,value);}
-  if(!params.toString()){showResult('causeResult','Choose a date, state or court filter first.');return;}
+  for(const [id,key] of [['causeDate','date'],['causeState','state'],['causeCourt','court']]){const value=byId(id).value.trim();if(value)params.set(key,value);}
+  if(!['date','state','court'].some(key=>params.has(key))){showResult('causeResult','Choose a date, state or court filter first.');return;}
   run('causeSearchBtn','causeResult',()=>getJson('/api/courts/causelist?'+params.toString()));
  });
  byId('caseDetailResult')?.addEventListener('click',async()=>{});
