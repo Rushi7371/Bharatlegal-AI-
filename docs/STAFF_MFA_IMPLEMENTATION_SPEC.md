@@ -40,6 +40,27 @@ Use database transactions for all verification and consumption. A TOTP counter m
 
 A pending enrollment must not count as MFA enabled. Abandoned pending enrollment must expire and be safely replaceable.
 
+## Session-issuance and legacy-session coverage (mandatory)
+
+The current account implementation has more than one session-issuance path:
+- `POST /api/account/login` issues a session after password verification.
+- `POST /api/account/register` also issues a session immediately after account creation when public registration is enabled.
+
+The registration route is currently feature-gated, but it must still be covered in the MFA integration and regression tests. Do not assume that a closed registration flag is a permanent security boundary. Any future password-reset, invitation-acceptance, OAuth, magic-link, or support-assisted account flow that can issue a session must use the same staff-MFA decision point.
+
+The current `sessions` table stores only a token hash, user ID, expiry and creation time. It does not distinguish a staff session from a pending MFA challenge or record MFA assurance. The integration must therefore not treat an old, password-only session as MFA-complete merely because the account is now staff-allowlisted.
+
+Required safeguards:
+- Centralise session issuance behind one server-side function that resolves the account's current role and MFA policy before issuing a cookie.
+- Store pending-MFA challenges separately from authenticated sessions. A pending challenge must be short-lived, single-use, rate-limited, bound to the account and purpose, and accepted only by the MFA completion endpoint.
+- Never put pending challenges in the authenticated session table or let them satisfy `_current_user`, `_require_staff`, or matter/account APIs.
+- On staff role assignment or MFA enforcement activation, revoke all pre-existing sessions for that account before staff access is granted. Do not silently grandfather sessions created before MFA.
+- On every staff request, require an authenticated session with recorded MFA completion/assurance, enforce idle and absolute expiry server-side, and re-resolve the allowlisted role.
+- Keep ordinary non-staff sessions compatible with the existing application behaviour; do not widen staff privileges based on a client field or stale role claim.
+- Logout and security-sensitive changes must revoke the relevant session set, not only clear the browser cookie.
+
+Acceptance tests must exercise both login and registration session issuance, a simulated future session-issuing flow, pre-existing staff sessions, role promotion/demotion, pending-token access attempts against every staff endpoint, and session rotation after TOTP or recovery-code success.
+
 ## Staff login and session lifecycle
 
 - Resolve staff roles from the existing server-side email allowlists; never trust a client-supplied role.
