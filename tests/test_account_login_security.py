@@ -112,6 +112,31 @@ class AccountLoginSecurityTests(unittest.TestCase):
         self.assertEqual(caught.exception.detail, "Email or password is incorrect.")
         self.assertEqual(digest.call_count, 1)
 
+    def test_ip_wide_throttle_cannot_be_bypassed_by_changing_email(self):
+        from app.main import _account_rate_limit
+        with patch("app.main._ACCOUNT_DB", self.db):
+            _account_rate_limit("account-a", limit=10, ip_key="shared-ip", ip_limit=2)
+            _account_rate_limit("account-b", limit=10, ip_key="shared-ip", ip_limit=2)
+            with self.assertRaises(HTTPException) as caught:
+                _account_rate_limit("account-c", limit=10, ip_key="shared-ip", ip_limit=2)
+        self.assertEqual(caught.exception.status_code, 429)
+
+    def test_account_bucket_still_limits_repeated_attempts_for_one_account(self):
+        from app.main import _account_rate_limit
+        with patch("app.main._ACCOUNT_DB", self.db):
+            _account_rate_limit("same-account", limit=2)
+            _account_rate_limit("same-account", limit=2)
+            with self.assertRaises(HTTPException) as caught:
+                _account_rate_limit("same-account", limit=2)
+        self.assertEqual(caught.exception.status_code, 429)
+
+    def test_ip_attempt_key_does_not_store_the_raw_client_address(self):
+        from app.main import _account_ip_attempt_key
+        request = login_request()
+        key = _account_ip_attempt_key(request)
+        self.assertNotIn("127.0.0.1", key)
+        self.assertEqual(len(key), 64)
+
 
 if __name__ == "__main__":
     unittest.main()
