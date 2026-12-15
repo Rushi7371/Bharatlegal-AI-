@@ -243,8 +243,8 @@ class EditorialPreviewContractTests(unittest.TestCase):
         for name in workspace_names:
             with self.subTest(workspace=name):
                 html = (ROOT / "static" / "editorial-preview" / name).read_text(encoding="utf-8")
-                self.assertRegex(html, r"aria-live=['\\"]polite['\\"]")
-                self.assertRegex(html, r"role=['\\"]status['\\"]|aria-live=['\\"]polite['\\"]")
+                self.assertIn('aria-live="polite"', html)
+                self.assertIn('role="status"', html)
 
     def test_workspace_form_labels_are_explicitly_associated(self):
         import re
@@ -257,8 +257,8 @@ class EditorialPreviewContractTests(unittest.TestCase):
         for name in workspace_names:
             with self.subTest(workspace=name):
                 html = (ROOT / "static" / "editorial-preview" / name).read_text(encoding="utf-8")
-                ids = set(re.findall(r"\bid=['\"]([^'\"]+)['\"]", html))
-                for target in re.findall(r"<label\b[^>]*\bfor=['\"]([^'\"]+)['\"]", html):
+                ids = set(re.findall('id="([^"]+)"', html))
+                for target in re.findall('for="([^"]+)"', html):
                     self.assertIn(target, ids, f"{name}: label target #{target} does not exist")
 
     def test_fir_timeline_extraction_and_confirmation_use_verified_routes(self):
