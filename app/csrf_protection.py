@@ -34,13 +34,19 @@ def _origin_tuple(value: str):
 
 def request_origin_allowed(request: Request) -> bool:
     """Validate supplied browser origin metadata against this deployment."""
-    supplied = request.headers.get("origin")
-    if supplied is None:
-        referer = request.headers.get("referer")
-        if referer is None:
-            # Preserve non-browser API clients that do not send browser metadata.
-            return True
-        supplied = referer
+    origin_values = request.headers.getlist("origin")
+    referer_values = request.headers.getlist("referer")
+    # Multiple origin assertions are ambiguous and must never be resolved by
+    # silently selecting the first header value.
+    if len(origin_values) > 1 or len(referer_values) > 1:
+        return False
+    if origin_values:
+        supplied = origin_values[0]
+    elif referer_values:
+        supplied = referer_values[0]
+    else:
+        # Preserve non-browser API clients that do not send browser metadata.
+        return True
 
     actual = _origin_tuple(supplied)
     if actual is None:
