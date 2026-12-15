@@ -33,7 +33,7 @@ function renderRows(container,rows,kind){
   title.textContent=safeString(cnr);card.appendChild(title);
   const summary=document.createElement("small");summary.textContent=[row.caseTitle,row.title,row.petitioner,row.respondent,row.court,row.status].filter(Boolean).map(safeString).join(" · ");card.appendChild(summary);
   const pre=document.createElement("pre");pre.textContent=JSON.stringify(row,null,2);card.appendChild(pre);
-  if(row.cnr||row.CNR){const save=document.createElement("button");save.className="secondary";save.textContent="Save case";save.addEventListener("click",()=>saveCase(safeString(row.cnr||row.CNR),row));card.appendChild(save);}
+  if(row.cnr||row.CNR){const rowCnr=safeString(row.cnr||row.CNR).toUpperCase();if(kind!=="saved"){const save=document.createElement("button");save.className="secondary";save.textContent="Save case";save.addEventListener("click",()=>saveCase(rowCnr,row));card.appendChild(save);}else{const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove saved case";remove.addEventListener("click",()=>deleteSavedCase(rowCnr));card.appendChild(remove);}}
   container.appendChild(card);
  });
 }
@@ -76,6 +76,7 @@ $("dir-complex").addEventListener("change",async()=>{
 });
 $("dir-court").addEventListener("change",()=>{$("ccourt").value=$("dir-court").selectedOptions[0]?.textContent||"";});
 async function saveCase(cnr,record){if(!/^[A-Z]{4}[0-9]{12}$/.test(cnr)){alert("The provider record does not contain a valid CNR, so it cannot be saved.");return;}try{await api("/api/saved-cases/"+encodeURIComponent(cnr),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(record)});$("saved-status").textContent="Case saved to your account."; }catch(err){$("saved-status").textContent=err.message;}}
+async function deleteSavedCase(cnr){if(!confirm("Remove this saved case from your account?"))return;try{await api("/api/saved-cases/"+encodeURIComponent(cnr),{method:"DELETE"});$("saved-status").textContent="Saved case removed.";await loadSaved();}catch(err){$("saved-status").textContent=err.message;}}
 async function loadSaved(){ $("saved-status").textContent="Loading your saved cases…";$("saved-results").replaceChildren();try{const data=await api("/api/saved-cases");const rows=data.cases||[];renderRows($("saved-results"),rows,"saved");$("saved-status").textContent=rows.length+" saved case(s).";}catch(err){$("saved-status").textContent=err.message;}}
 $("refresh-saved").addEventListener("click",loadSaved);
 </script></body></html>
