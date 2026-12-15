@@ -1,0 +1,4 @@
+# Lightweight dependencies for the public-directory regression suite.
+# Deliberately excludes ML/OCR translation runtimes from requirements.txt.
+fastapi>=0.115,<1.0
+python-multipart>=0.0.9

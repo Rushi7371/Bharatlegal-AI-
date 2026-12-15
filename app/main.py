@@ -1274,6 +1274,59 @@ def _require_privacy_consent(request: Request, purpose: str = "ai_processing"):
     return user
 
 
+def _csrf_same_origin_request(request: Request) -> bool:
+    """Validate the browser origin for cookie-authenticated state changes."""
+    from urllib.parse import urlsplit
+
+    origin = request.headers.get("origin")
+    if not origin:
+        referer = request.headers.get("referer")
+        if not referer:
+            return False
+        origin = referer
+    try:
+        parsed = urlsplit(origin)
+        origin_host = parsed.netloc.casefold()
+        request_host = request.headers.get("host", "").casefold()
+        return parsed.scheme in {"http", "https"} and bool(origin_host) and origin_host == request_host
+    except (TypeError, ValueError):
+        return False
+
+
+@app.middleware("http")
+async def cookie_session_csrf_guard(request: Request, call_next):
+    """Reject cross-site or origin-less unsafe API requests carrying a session cookie."""
+    if (
+        request.url.path.startswith("/api/")
+        and request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}
+        and request.cookies.get(_SESSION_COOKIE)
+        and not _csrf_same_origin_request(request)
+    ):
+        return JSONResponse(
+            status_code=403,
+            content={
+                "detail": {
+                    "code": "CSRF_ORIGIN_REJECTED",
+                    "message": "This request could not be verified as same-origin. Refresh the page and try again.",
+                }
+            },
+        )
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def baseline_security_headers(request: Request, call_next):
+    """Apply safe browser security headers without changing API or inline-app behavior."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
+
 @app.middleware("http")
 async def privacy_provider_consent_gate(request: Request, call_next):
     """Enforce purpose preferences at cloud-storage and third-party service boundaries."""
@@ -3593,14 +3646,22 @@ STRICT ACCURACY RULES
 
 @app.get("/", include_in_schema=False)
 def workspace_home():
-    # Serve the current workspace directly and prevent stale mobile/browser caches.
+    # The Editorial Chamber is the primary product dashboard on this development branch.
+    # Keep the previous workspace available at /classic during the staged rollout.
     return FileResponse(
-        BASE / "static" / "workspace.html",
+        BASE / "static" / "editorial-preview" / "index.html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
     )
 
 @app.get("/classic", include_in_schema=False)
 def classic_workspace():
+    return FileResponse(
+        BASE / "static" / "workspace.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
+    )
+
+@app.get("/legacy", include_in_schema=False)
+def legacy_workspace():
     return FileResponse(BASE / "static" / "index.html")
 
 @app.get("/mobile", include_in_schema=False)

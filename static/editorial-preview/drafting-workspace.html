@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0F1E3D"><title>Legal Drafting Studio — BharatLegal AI</title><link rel="stylesheet" href="editorial-chamber.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--bl-bg);color:var(--bl-ink);font:14px/1.6 var(--bl-font-body)}a{color:var(--bl-blue)}button,select,input,textarea{font:inherit}.top{height:62px;background:#fff;border-bottom:1px solid var(--bl-outline-variant);display:flex;align-items:center;justify-content:space-between;padding:0 max(16px,calc((100vw - 1120px)/2))}.brand{font:600 20px var(--bl-font-display);color:var(--bl-navy);text-decoration:none}main{max-width:1120px;margin:auto;padding:32px 20px 55px}.eyebrow{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--bl-blue);font-weight:700}h1{font:600 36px/1.15 var(--bl-font-display);margin:6px 0}p{color:var(--bl-muted)}.notice{margin:18px 0;padding:12px 14px;border:1px solid #e7d6b8;border-left:3px solid var(--bl-brass);background:#fffaf1;border-radius:8px;color:#684b1d;font-size:12px}.grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:15px}.panel{background:white;border:1px solid var(--bl-outline-variant);border-radius:12px;padding:18px;box-shadow:var(--bl-shadow-card)}h2{font:600 21px var(--bl-font-display);margin:0 0 5px}.hint{font-size:12px;margin:0 0 15px}.field{display:grid;gap:5px;margin:12px 0}.field label{font-size:11px;font-weight:700;color:var(--bl-muted)}select,input,textarea{width:100%;border:1px solid var(--bl-outline-variant);border-radius:8px;padding:10px;background:white;color:var(--bl-ink)}textarea{min-height:145px;resize:vertical}.primary{border:0;border-radius:8px;background:var(--bl-navy);color:white;padding:11px 15px;font-weight:700;cursor:pointer}.primary:disabled{opacity:.5;cursor:wait}.secondary{border:1px solid var(--bl-outline-variant);border-radius:8px;background:white;padding:9px 12px;font-size:12px;cursor:pointer}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{font-size:12px;color:var(--bl-muted);min-height:24px;margin-top:8px}.draft{min-height:480px;white-space:pre-wrap}.foot{font-size:11px;color:var(--bl-muted);margin-top:14px}button:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #8ab4ff;outline-offset:2px}@media(max-width:780px){main{padding:24px 13px}.grid{grid-template-columns:1fr}h1{font-size:30px}.top{padding:0 13px}.draft{min-height:350px}}
+
+.workspace-nav{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}.workspace-nav a{font-size:11px;text-decoration:none;color:var(--bl-blue);white-space:nowrap}.workspace-nav a:hover{text-decoration:underline}@media(max-width:760px){.workspace-nav{width:100%;justify-content:flex-start;gap:7px 11px}.workspace-nav a{font-size:11px}}
+</style></head>
+<body class="bl-editorial"><header class="top"><a class="brand" href="/editorial-preview/">BharatLegal AI</a><nav class="workspace-nav" aria-label="Workspace navigation"><a href="/editorial-preview/">Overview</a><a href="/editorial-preview/research-workspace.html">Research</a><a href="/editorial-preview/drafting-workspace.html">Drafting</a><a href="/editorial-preview/ecourts-workspace.html">Courts</a><a href="/editorial-preview/scan-translate-workspace.html">Scanner</a><a href="/editorial-preview/exam-academy.html">Exams</a><a href="/editorial-preview/matter-document-desk.html">Matters</a><a href="/editorial-preview/fir-register.html">FIR</a><a href="/editorial-preview/client-chamber.html">Clients</a><a href="/privacy">Privacy</a></nav></header>
+<main><div class="eyebrow">Drafting chamber · India</div><h1>Legal document drafting studio</h1><p>Create a jurisdiction-aware working draft, review every placeholder, then export an editable copy.</p>
+<div class="notice"><b>Working draft only.</b> This tool does not produce filing-ready legal documents. Verify current statutes, local court rules, prescribed forms, limitation and jurisdiction with a qualified Indian advocate. AI-processing consent is required. Do not enter confidential information unless authorised.</div>
+<div class="grid"><section class="panel"><h2>Draft instructions</h2><p class="hint">The form matches the existing BharatLegal AI draft API.</p>
+<form id="draft-form">
+<div class="field"><label for="type">DOCUMENT TYPE</label><select id="type"><option>Legal notice</option><option>Reply to legal notice</option><option>Affidavit</option><option>Application / representation</option><option>Commercial agreement</option><option>Memorandum of understanding</option><option>Petition / pleading outline</option><option>Written submissions outline</option></select></div>
+<div class="field"><label for="jurisdiction">JURISDICTION / STATE / UT</label><input id="jurisdiction" value="Maharashtra, India" maxlength="180" required></div>
+<div class="field"><label for="tone">TONE</label><select id="tone"><option>Formal</option><option>Concise</option><option>Firm but professional</option><option>Neutral</option></select></div>
+<div class="field"><label for="language">LANGUAGE</label><select id="language"><option>English</option><option>Marathi</option><option>Hindi</option></select></div>
+<div class="field"><label for="facts">FACTS & DRAFTING INSTRUCTIONS</label><textarea id="facts" maxlength="60000" required placeholder="Provide the facts, chronology, parties, relief sought and any source text. Mark uncertain facts clearly."></textarea></div>
+<button class="primary" id="generate" type="submit">Generate working draft</button><div class="status" id="status" role="status" aria-live="polite">Draft not generated.</div>
+</form></section>
+<section class="panel"><h2>Draft editor</h2><p class="hint">Review and edit the generated text before exporting. The app does not save this draft as a matter record.</p>
+<textarea id="draft" class="draft" placeholder="Your generated draft will appear here. You can edit it before exporting."></textarea>
+<div class="actions"><button class="secondary" id="docx" type="button" disabled>Export DOCX</button><button class="secondary" id="pdf" type="button" disabled>Export PDF</button><button class="secondary" id="copy" type="button" disabled>Copy text</button></div>
+<div class="foot">Exports use the existing document export endpoints. PDF generation for Devanagari depends on the server's installed Unicode font; DOCX is the fallback if that font is unavailable.</div></section></div></main>
+<script>
+const form=document.getElementById("draft-form"),generate=document.getElementById("generate"),statusNode=document.getElementById("status"),draft=document.getElementById("draft");
+function setActions(on){["docx","pdf","copy"].forEach(id=>document.getElementById(id).disabled=!on);}
+form.addEventListener("submit",async e=>{
+ e.preventDefault();const facts=document.getElementById("facts").value.trim(),jurisdiction=document.getElementById("jurisdiction").value.trim();if(!facts||!jurisdiction){statusNode.textContent="Enter the facts and jurisdiction.";return;}
+ generate.disabled=true;setActions(false);statusNode.textContent="Generating a working draft…";draft.value="";
+ try{
+  const payload={document_type:document.getElementById("type").value,facts,jurisdiction,tone:document.getElementById("tone").value,language:document.getElementById("language").value,particulars:{}};
+  const response=await fetch("/api/draft",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json().catch(()=>({}));
+  if(response.status===401)throw new Error("Sign in to BharatLegal AI before drafting.");
+  if(response.status===403)throw new Error(data.detail?.message||"AI-processing consent is required. Review Privacy & Data Rights and enable the purpose.");
+  if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Draft request failed (HTTP "+response.status+").");
+  if(typeof data.draft!=="string"||!data.draft.trim())throw new Error("The drafting service returned no text.");
+  draft.value=data.draft;setActions(true);statusNode.textContent="Working draft generated. Review all facts, legal provisions and placeholders.";
+ }catch(err){statusNode.textContent=err.message;}finally{generate.disabled=false;}
+});
+async function exportDraft(kind){
+ const text=draft.value.trim();if(!text){statusNode.textContent="There is no draft text to export.";return;}
+ const button=document.getElementById(kind);button.disabled=true;
+ try{
+  const response=await fetch("/api/draft/export/"+kind,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/octet-stream"},body:JSON.stringify({text,filename:"BharatLegal-working-draft",language:document.getElementById("language").value})});
+  if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.detail||"Export failed (HTTP "+response.status+").");}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="BharatLegal-working-draft."+(kind==="docx"?"docx":"pdf");document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);statusNode.textContent=kind.toUpperCase()+" export generated.";
+ }catch(err){statusNode.textContent=err.message;}finally{button.disabled=false;}
+}
+document.getElementById("docx").addEventListener("click",()=>exportDraft("docx"));
+document.getElementById("pdf").addEventListener("click",()=>exportDraft("pdf"));
+document.getElementById("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(draft.value);statusNode.textContent="Draft copied to clipboard."}catch{statusNode.textContent="Clipboard access is unavailable in this browser."}});
+</script></body></html>
