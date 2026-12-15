@@ -1184,7 +1184,7 @@ class StaffMfaEnrollmentConfirmation(BaseModel):
 
 
 @app.post("/api/account/staff-mfa/enroll")
-def staff_mfa_enroll(body: StaffMfaPassword, request: Request):
+def staff_mfa_enroll(body: StaffMfaPassword, request: Request, response: Response):
     user = _current_user(request)
     if _configured_account_role(user["email"]) == "user":
         raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
@@ -1198,6 +1198,8 @@ def staff_mfa_enroll(body: StaffMfaPassword, request: Request):
             store_pending_enrollment(conn, user["id"], secret, key, ttl_seconds=600)
     except ValueError as exc:
         raise HTTPException(409, str(exc))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
     return {
         "ok": True,
         "status": "pending_confirmation",
@@ -1209,7 +1211,7 @@ def staff_mfa_enroll(body: StaffMfaPassword, request: Request):
 
 
 @app.post("/api/account/staff-mfa/enroll/confirm")
-def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Request):
+def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Request, response: Response):
     user = _current_user(request)
     if _configured_account_role(user["email"]) == "user":
         raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
@@ -1224,6 +1226,8 @@ def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Requ
         replace_recovery_codes(conn, user["id"], codes)
         if not mark_session_mfa_verified(conn, token):
             raise HTTPException(401, "Your session expired. Sign in again.")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
     return {
         "ok": True,
         "enabled": True,
@@ -1234,7 +1238,7 @@ def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Requ
 
 
 @app.post("/api/account/staff-mfa/verify")
-def staff_mfa_verify(body: StaffMfaCode, request: Request):
+def staff_mfa_verify(body: StaffMfaCode, request: Request, response: Response):
     user = _current_user(request)
     if _configured_account_role(user["email"]) == "user":
         raise HTTPException(403, "Staff MFA verification is restricted to authorised operations staff.")
@@ -1254,11 +1258,13 @@ def staff_mfa_verify(body: StaffMfaCode, request: Request):
             raise HTTPException(401, "Staff MFA code is invalid, expired, already used or temporarily locked.")
         if not mark_session_mfa_verified(conn, token):
             raise HTTPException(401, "Your session expired. Sign in again.")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
     return {"ok": True, "verified": True, "step_up_expires_in_seconds": 600}
 
 
 @app.post("/api/account/staff-mfa/recovery-codes")
-def staff_mfa_regenerate_recovery_codes(body: StaffMfaCode, request: Request):
+def staff_mfa_regenerate_recovery_codes(body: StaffMfaCode, request: Request, response: Response):
     staff = _require_staff(request)
     key = _staff_mfa_encryption_key()
     _account_rate_limit(_account_attempt_key(request, staff["email"] + ":staff-mfa-recovery"), limit=5)
@@ -1268,6 +1274,8 @@ def staff_mfa_regenerate_recovery_codes(body: StaffMfaCode, request: Request):
             raise HTTPException(401, "A fresh authenticator code is required.")
         codes = generate_recovery_codes()
         replace_recovery_codes(conn, staff["id"], codes)
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
     return {"ok": True, "recovery_codes": codes, "notice": "Previous recovery codes are invalid. Save these new codes securely."}
 
 class AccountCredentials(BaseModel):
