@@ -206,3 +206,13 @@ The FIR Register now includes an expandable case-file workspace per saved record
 - Saved analyses are listed from `GET /api/police-fir/records/{record_id}/briefs`. The UI shows source filename, creation time, language metadata and the saved analysis text.
 - The UI surfaces truncation, omitted PDF pages and OCR-attempt notices. It does not treat extracted dates or allegations as established facts. The analysis itself instructs the model to distinguish document statements, allegations, admissions, denials and interpretation, and to include source page/paragraph references.
 - This is connected to existing backend routes; no new backend endpoint or database schema was added. Authenticated provider execution, OCR runtime support and browser/device behavior still require live testing.
+
+
+## Client Chamber — matter-backed directory
+
+- New isolated route: `/editorial-preview/client-chamber.html`; linked from the preview dashboard.
+- Reads the authenticated `GET /api/matters` response and derives a client directory only from actual non-empty `client` fields in each matter's `data` object (with the existing top-level fallback used by the Matter Desk).
+- Selecting a client shows only the associated saved matter titles, forums, case numbers, statuses and next hearing/deadline values returned by the service. It does not invent contacts, GSTINs, retainers, or client profiles.
+- Includes a local indicative fee calculator with configurable fee, expenses and illustrative tax rate. It does not save a fee memo, issue a tax invoice, determine GST applicability or represent an authoritative tax calculation.
+- The backend currently has no dedicated client CRM, fee memo, invoice or payment APIs. The page explicitly documents this gap and does not call the proposed but absent `/api/clients` or `/api/billing/fee-memo` endpoints.
+- The directory inherits the existing sign-in and cloud matter-storage consent requirements. The calculator runs locally and does not persist values.
