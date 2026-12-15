@@ -90,6 +90,12 @@ These endpoints and tests are committed to the development branch only. They hav
 - Apply rate limits to login, MFA challenge, recovery, enrollment and reset flows; ensure shared persistent state across workers.
 - Never log session tokens, passwords, TOTP codes, recovery codes, evidence contents or encryption keys.
 
+### Account password recovery boundary
+
+The account API currently supports password sign-in, logout, and authenticated account-wide session revocation. It does **not** implement password reset, email verification, verified recovery-channel enrollment, recovery-token issuance, or a staff-assisted account recovery workflow. Do not describe the current session-revocation endpoint as password recovery.
+
+Keep public registration disabled until a verified email workflow is implemented. Before adding password recovery, require single-use high-entropy reset tokens stored only as hashes, short expiry, generic responses that do not disclose whether an email is registered, database-backed rate limits, delivery through a verified channel, password policy enforcement, audit events, and revocation of every existing session after a successful reset. Do not use security questions or send passwords by email. Staff account recovery must require an independently approved identity-check procedure, dual control for privileged roles, and an append-only audit record.
+
 ## 7. Launch gates
 
 No real applicant intake or public advocate profile until all are evidenced:
