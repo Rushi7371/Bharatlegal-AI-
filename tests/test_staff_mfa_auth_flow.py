@@ -75,7 +75,11 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
             self.assertEqual(confirmation_response.headers["Cache-Control"], "no-store, max-age=0")
             self.assertTrue(confirmed["enabled"])
             self.assertEqual(len(confirmed["recovery_codes"]), 10)
-            staff = _require_staff(request)
+            rotated_token = confirmation_response.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
+            rotated_request = request_with_cookie(rotated_token)
+            with self.assertRaises(HTTPException):
+                _require_staff(request)
+            staff = _require_staff(rotated_request)
         self.assertEqual(staff["role"], "admin")
 
     def test_new_session_requires_step_up_and_single_use_recovery_code_unlocks_it(self):
@@ -83,8 +87,13 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
         with patch("app.main._ACCOUNT_DB", self.db), self._env():
             enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request, Response())
             code = totp_at(enrollment["secret"], int(time.time()))
-            confirmed = staff_mfa_enroll_confirm(StaffMfaEnrollmentConfirmation(password=self.password, code=code), request, Response())
+            enrollment_response = Response()
+            confirmed = staff_mfa_enroll_confirm(StaffMfaEnrollmentConfirmation(password=self.password, code=code), request, enrollment_response)
             recovery = confirmed["recovery_codes"][0]
+            enrolled_token = enrollment_response.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
+            with self.assertRaises(HTTPException):
+                _require_staff(request_with_cookie(self.token))
+            self.assertEqual(_require_staff(request_with_cookie(enrolled_token))["role"], "admin")
 
             other_response = Response()
             with patch.dict("os.environ", {"BHARATLEGAL_SESSION_SECRET": "s" * 40}):
@@ -96,9 +105,13 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
                 _require_staff(other_request)
             self.assertEqual(caught.exception.detail["code"], "STAFF_MFA_STEP_UP_REQUIRED")
 
-            verified = staff_mfa_verify(StaffMfaCode(code=recovery), other_request, Response())
+            verify_response = Response()
+            verified = staff_mfa_verify(StaffMfaCode(code=recovery), other_request, verify_response)
             self.assertTrue(verified["verified"])
-            self.assertEqual(_require_staff(other_request)["role"], "admin")
+            rotated_token = verify_response.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
+            with self.assertRaises(HTTPException):
+                _require_staff(other_request)
+            self.assertEqual(_require_staff(request_with_cookie(rotated_token))["role"], "admin")
 
             with self.assertRaises(HTTPException):
                 staff_mfa_verify(StaffMfaCode(code=recovery), request_with_cookie(
