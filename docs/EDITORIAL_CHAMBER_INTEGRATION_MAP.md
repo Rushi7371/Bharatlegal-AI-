@@ -96,3 +96,16 @@ python -m unittest discover -s tests -p 'test_*.py'
 The checks cover the preview's isolation links, mobile breakpoint and keyboard focus styling, English/Marathi toggle, verified same-origin API paths and response envelopes, and the distinction between detecting an AI provider key and proving a live inference call. These are static contract checks only; they do not replace browser/device testing, authenticated multi-user tests, live provider verification, or a production deployment smoke test.
 
 The preview now has a working English/Marathi toggle. AI status wording deliberately reports key presence only: `/api/health` checks environment configuration, not whether a paid provider request succeeds.
+
+
+## Connected research workspace added
+
+- New isolated page: `/editorial-preview/research-workspace.html`
+- Dashboard entry: **AI legal research**
+- Uses the verified `POST /api/chat` contract with `message`, `practice_area`, and `language`.
+- Uses same-origin credentials; no provider key is exposed in browser code.
+- Handles unauthenticated requests and the existing `PRIVACY_CONSENT_REQUIRED` response by directing the user to the privacy page.
+- Renders the returned answer as text, not injected HTML. It does not manufacture citations or case-law results.
+- Includes English, Marathi and Hindi response-language choices, a criminal-law applicable-date reminder, and official-source starting links.
+
+This is a connected UI against the existing chat endpoint, not a new legal research retrieval engine. The current `/api/chat` implementation returns an AI answer and does not itself return verified case citations or a sourced research bundle. Browser/device testing and a live authenticated consent-path test remain necessary.
