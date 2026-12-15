@@ -6,7 +6,7 @@ from app.main import app, connect_issue_preparation_page, connect_page
 
 class ConnectPreviewRouteTests(unittest.TestCase):
     def test_connect_pages_are_registered_without_public_submission_routes(self):
-        paths = {route.path for route in app.routes}
+        paths = set(app.openapi().get("paths", {}))
         self.assertIn("/connect", paths)
         self.assertIn("/connect/prepare", paths)
         self.assertNotIn("/api/connect/applications", paths)
