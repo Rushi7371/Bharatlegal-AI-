@@ -88,7 +88,7 @@ These endpoints and their route-guard/authentication regression tests have passe
 - Continue to assess CSRF protection for all cookie-authenticated state-changing endpoints. SameSite=Lax is useful defense-in-depth, not a substitute for a complete CSRF review.
 - Validate Origin/Referer or use a synchroniser/double-submit CSRF token where appropriate; ensure CORS is restrictive and never combine credentialed requests with wildcard origins.
 - Apply rate limits to login, MFA challenge, recovery, enrollment and reset flows; ensure shared persistent state across workers.
-- Account login and registration now enforce both an IP+account bucket and an IP-wide bucket in shared SQLite state. Login uses a 10-attempt account bucket and 60-attempt IP bucket per 15-minute window; registration uses 5 and 15 respectively. A write reservation is acquired before checking counts to serialize concurrent workers. These limits are a baseline and still need operational monitoring and tuning for shared-NAT environments.
+- Account login, registration and staff MFA enrollment/challenge/recovery now enforce both an IP+account bucket and an IP-wide bucket in shared SQLite state. Login uses a 10-attempt account bucket and 60-attempt IP bucket per 15-minute window; registration uses 5 and 15; staff MFA enrollment and recovery use 5 and 30; staff MFA verification uses 10 and 60. A write reservation is acquired before checking counts to serialize concurrent workers. These limits are a baseline and still need operational monitoring and tuning for shared-NAT environments.
 - Never log session tokens, passwords, TOTP codes, recovery codes, evidence contents or encryption keys.
 
 ### Login verifier hardening
