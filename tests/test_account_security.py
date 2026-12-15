@@ -1,0 +1,100 @@
+import hashlib
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi import HTTPException
+from starlette.requests import Request
+from starlette.responses import Response
+
+from app.main import (
+    _account_db,
+    _current_user,
+    _require_staff,
+    account_logout,
+)
+
+
+def request_with_cookie(token):
+    return Request({
+        "type": "http", "method": "POST", "path": "/api/account/logout",
+        "headers": [(b"cookie", f"bharatlegal_session={token}".encode())],
+        "query_string": b"", "server": ("test", 80),
+        "client": ("127.0.0.1", 1234), "scheme": "https",
+    })
+
+
+class AccountSecurityRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db = Path(self.temp.name) / "accounts.sqlite3"
+        self.user = {"id": "security-user", "email": "user@example.com"}
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with _account_db() as conn:
+                conn.execute(
+                    "INSERT INTO users(id,email,password_hash,password_salt,created_at) VALUES(?,?,?,?,?)",
+                    (self.user["id"], self.user["email"], "hash", "salt", "2026-12-01"),
+                )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def _insert_session(self, token, expires_at):
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with _account_db() as conn:
+                conn.execute(
+                    "INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)",
+                    (hashlib.sha256(token.encode()).hexdigest(), self.user["id"],
+                     expires_at, "2026-12-01T00:00:00+00:00"),
+                )
+
+    def test_current_user_accepts_only_a_valid_unexpired_database_session(self):
+        token = "valid-session-token"
+        self._insert_session(token, int(time.time()) + 300)
+        with patch("app.main._ACCOUNT_DB", self.db):
+            self.assertEqual(_current_user(request_with_cookie(token)), self.user)
+
+    def test_expired_session_is_rejected(self):
+        token = "expired-session-token"
+        self._insert_session(token, int(time.time()) - 1)
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with self.assertRaises(HTTPException) as caught:
+                _current_user(request_with_cookie(token))
+        self.assertEqual(caught.exception.status_code, 401)
+
+    def test_logout_revokes_server_side_session_not_only_cookie(self):
+        token = "logout-session-token"
+        self._insert_session(token, int(time.time()) + 300)
+        request = request_with_cookie(token)
+        response = Response()
+        with patch("app.main._ACCOUNT_DB", self.db):
+            result = account_logout(request, response)
+            self.assertTrue(result["ok"])
+            with self.assertRaises(HTTPException) as caught:
+                _current_user(request)
+        self.assertEqual(caught.exception.status_code, 401)
+        self.assertIn("bharatlegal_session", response.headers.get("set-cookie", ""))
+
+    def test_staff_role_is_resolved_from_server_allowlist_not_client_input(self):
+        request = request_with_cookie("not-used")
+        with patch("app.main._current_user", return_value=self.user), patch.dict(
+            "os.environ", {"BHARATLEGAL_ADMIN_EMAILS": "admin@example.com",
+                           "BHARATLEGAL_ADVOCATE_REVIEWER_EMAILS": ""}
+        ):
+            with self.assertRaises(HTTPException) as caught:
+                _require_staff(request)
+        self.assertEqual(caught.exception.status_code, 403)
+
+    def test_allowlisted_staff_role_is_returned_from_server_configuration(self):
+        staff = {"id": "staff-user", "email": "admin@example.com"}
+        with patch("app.main._current_user", return_value=staff), patch.dict(
+            "os.environ", {"BHARATLEGAL_ADMIN_EMAILS": " ADMIN@example.com "}
+        ):
+            result = _require_staff(request_with_cookie("not-used"))
+        self.assertEqual(result["role"], "admin")
+
+
+if __name__ == "__main__":
+    unittest.main()
