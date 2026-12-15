@@ -2214,6 +2214,33 @@ def save_cloud_matter(matter_id: str, body: MatterPayload, request: Request):
 def delete_cloud_matter(matter_id: str, request: Request):
     user = _current_user(request)
     with _account_db() as conn:
+        # Serialize matter deletion against hold creation and document writes.
+        conn.execute("BEGIN IMMEDIATE")
+        _legal_hold_schema(conn)
+        _document_schema(conn)
+        matter = conn.execute(
+            "SELECT 1 FROM matters WHERE user_id=? AND id=?", (user["id"], matter_id)
+        ).fetchone()
+        if not matter:
+            raise HTTPException(404, "Matter not found.")
+        hold = conn.execute(
+            "SELECT 1 FROM legal_holds WHERE user_id=? AND matter_id=? AND status='active' LIMIT 1",
+            (user["id"], matter_id),
+        ).fetchone()
+        if hold:
+            raise HTTPException(423, {
+                "code": "LEGAL_HOLD_ACTIVE",
+                "message": "This matter is under an active legal hold and cannot be deleted.",
+            })
+        documents = conn.execute(
+            "SELECT COUNT(*) FROM matter_documents WHERE user_id=? AND matter_id=?",
+            (user["id"], matter_id),
+        ).fetchone()[0]
+        if documents:
+            raise HTTPException(409, {
+                "code": "MATTER_DOCUMENTS_REMAIN",
+                "message": "Delete or resolve the matter's documents before deleting the matter. Document bytes are retained until a reviewed purge process exists.",
+            })
         conn.execute("DELETE FROM matters WHERE user_id=? AND id=?", (user["id"], matter_id))
     return {"ok": True}
 @app.get("/api/saved-cases")
