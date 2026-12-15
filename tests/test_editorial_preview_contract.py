@@ -19,7 +19,8 @@ class EditorialPreviewContractTests(unittest.TestCase):
 
     def test_primary_dashboard_and_legacy_fallback_routes_are_wired(self):
         app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-        self.assertIn('BASE / "static" / "editorial-preview" / "index.html"', app_source)
+        self.assertIn('BASE / "static" / "redesign-preview" / "index.html"', app_source)
+        self.assertIn('@app.get("/redesign-preview/", include_in_schema=False)', app_source)
         self.assertIn('@app.get("/classic", include_in_schema=False)', app_source)
         self.assertIn('BASE / "static" / "workspace.html"', app_source)
         self.assertIn('@app.get("/legacy", include_in_schema=False)', app_source)
