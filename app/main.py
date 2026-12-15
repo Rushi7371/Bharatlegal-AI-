@@ -1221,11 +1221,16 @@ def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Requ
     token = request.cookies.get(_SESSION_COOKIE, "")
     with _account_db() as conn:
         ensure_staff_mfa_schema(conn)
-        if not confirm_enrollment(conn, user["id"], body.code, key):
-            raise HTTPException(400, "MFA confirmation failed. Check the current code or restart enrollment.")
-        replace_recovery_codes(conn, user["id"], codes)
-        if not mark_session_mfa_verified(conn, token):
-            raise HTTPException(401, "Your session expired. Sign in again.")
+        confirmed = confirm_enrollment(conn, user["id"], body.code, key)
+        if confirmed:
+            replace_recovery_codes(conn, user["id"], codes)
+            session_marked = mark_session_mfa_verified(conn, token)
+        else:
+            session_marked = False
+    if not confirmed:
+        raise HTTPException(400, "MFA confirmation failed. Check the current code or restart enrollment.")
+    if not session_marked:
+        raise HTTPException(401, "Your session expired. Sign in again.")
     response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers["Pragma"] = "no-cache"
     return {
@@ -1254,10 +1259,14 @@ def staff_mfa_verify(body: StaffMfaCode, request: Request, response: Response):
             accepted = accept_totp_counter(conn, user["id"], body.code, key)
         else:
             accepted = consume_recovery_code(conn, user["id"], body.code)
-        if not accepted:
-            raise HTTPException(401, "Staff MFA code is invalid, expired, already used or temporarily locked.")
-        if not mark_session_mfa_verified(conn, token):
-            raise HTTPException(401, "Your session expired. Sign in again.")
+        if accepted:
+            session_marked = mark_session_mfa_verified(conn, token)
+        else:
+            session_marked = False
+    if not accepted:
+        raise HTTPException(401, "Staff MFA code is invalid, expired, already used or temporarily locked.")
+    if not session_marked:
+        raise HTTPException(401, "Your session expired. Sign in again.")
     response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers["Pragma"] = "no-cache"
     return {"ok": True, "verified": True, "step_up_expires_in_seconds": 600}
@@ -1270,10 +1279,12 @@ def staff_mfa_regenerate_recovery_codes(body: StaffMfaCode, request: Request, re
     _account_rate_limit(_account_attempt_key(request, staff["email"] + ":staff-mfa-recovery"), limit=5)
     with _account_db() as conn:
         ensure_staff_mfa_schema(conn)
-        if not accept_totp_counter(conn, staff["id"], body.code, key):
-            raise HTTPException(401, "A fresh authenticator code is required.")
-        codes = generate_recovery_codes()
-        replace_recovery_codes(conn, staff["id"], codes)
+        accepted = accept_totp_counter(conn, staff["id"], body.code, key)
+        if accepted:
+            codes = generate_recovery_codes()
+            replace_recovery_codes(conn, staff["id"], codes)
+    if not accepted:
+        raise HTTPException(401, "A fresh authenticator code is required.")
     response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers["Pragma"] = "no-cache"
     return {"ok": True, "recovery_codes": codes, "notice": "Previous recovery codes are invalid. Save these new codes securely."}
