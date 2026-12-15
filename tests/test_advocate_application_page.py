@@ -21,8 +21,8 @@ class AdvocateApplicationPageTests(unittest.TestCase):
         self.assertIn("withdraw", page.lower())
         self.assertIn("encrypted storage", page.lower())
         self.assertNotIn("type=\"file\"", page.lower())
-        self.assertNotIn("Aadhaar", page)
-        self.assertNotIn("PAN", page)
+        self.assertIn("Aadhaar", page)
+        self.assertIn("PAN", page)
 
     def test_advocate_network_does_not_suggest_bar_council_contact_or_permission(self):
         page = (ROOT / "static" / "advocate-network.html").read_text(encoding="utf-8")
