@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 import tempfile
 import unittest
@@ -33,6 +34,7 @@ class SQLiteBackupTests(unittest.TestCase):
             writer.commit()
             result = backup_database(self.source, self.backup)
             self.assertEqual(result["integrity"], "ok")
+            self.assertEqual(result["sha256"], hashlib.sha256(self.backup.read_bytes()).hexdigest())
             with sqlite3.connect(self.backup) as copy:
                 rows = copy.execute("SELECT id, body FROM matters ORDER BY id").fetchall()
             self.assertEqual(rows, [
