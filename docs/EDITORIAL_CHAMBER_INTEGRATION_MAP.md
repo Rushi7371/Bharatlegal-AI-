@@ -148,3 +148,16 @@ The UI explicitly labels output as a working draft, not filing-ready. PDF export
 - Provider configuration status is read from `GET /api/courts/structure/status`.
 
 The UI renders provider-returned JSON as text and does not manufacture case records. The court-directory selector tolerates several common list-envelope shapes, but the provider's live response schema still needs verification against a configured account. Search and cause-list response rows are displayed as raw structured records until a stable live schema is confirmed. The source backend explicitly identifies the eCourtsIndia partner as an independent third-party service, not an official Government of India API; the UI links users to the official eCourts portal for verification. Partner usage may incur charges. Live calls, CNR lookups, directory cascading, and saved-case account flows have not yet been exercised against production credentials.
+
+
+## Connected Legal Exam Academy added
+
+- New isolated page: `/editorial-preview/exam-academy.html`
+- Dashboard entry: **JMFC & AIBE exam academy**
+- Lesson generation uses `POST /api/exams/lesson` with the exact `exam`, `subject`, and `language` request fields.
+- Practice generation uses `POST /api/exams/questions` with `exam`, `language`, `batch`, `topic`, and explicit per-use `guest_consent`.
+- JMFC topic selector matches the backend allowlist exactly; it is disabled for other exam types.
+- Practice UI validates the ten-question response, renders four-option MCQs, grades against the returned zero-based answer key, reveals explanations and supports a next-batch number.
+- Lesson and question generation support English, Marathi and Hindi through the existing backend prompt-language handling.
+
+The backend exposes `POST /api/exams/translate` for JSON payload translation; the current page requests the selected language directly from the generation endpoints rather than running a redundant second translation call. Guest practice consent is explicit and per request. This interface does not store attempts or progress as an account record because no exam-attempt persistence endpoint was found in the inspected backend. It does not claim official syllabus coverage or past-paper provenance.
