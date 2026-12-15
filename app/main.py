@@ -559,14 +559,158 @@ def police_fir_record_search(request: Request, q: str = "", jurisdiction: str = 
             "notice":"Account-private records only. FIR contents are allegations, not proof of guilt."}
 
 
+class PoliceFIRLegalHoldCreate(BaseModel):
+    record_id: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=10, max_length=2000)
+    reference: str = Field(default="", max_length=160)
+
+
+class PoliceFIRLegalHoldRelease(BaseModel):
+    release_note: str = Field(min_length=10, max_length=2000)
+
+
+def _police_fir_legal_hold_schema(conn):
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS police_fir_legal_holds(
+        id TEXT PRIMARY KEY, record_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        reason TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','released')),
+        created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+        released_by TEXT, released_at TEXT, release_note TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_legal_holds_record
+        ON police_fir_legal_holds(record_id,user_id,status);
+      CREATE TABLE IF NOT EXISTS police_fir_legal_hold_audit(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, hold_id TEXT NOT NULL,
+        actor TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_legal_hold_audit
+        ON police_fir_legal_hold_audit(hold_id,id);
+      CREATE TRIGGER IF NOT EXISTS police_fir_legal_hold_audit_no_update
+        BEFORE UPDATE ON police_fir_legal_hold_audit
+        BEGIN SELECT RAISE(ABORT,'FIR legal hold audit is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS police_fir_legal_hold_audit_no_delete
+        BEFORE DELETE ON police_fir_legal_hold_audit
+        BEGIN SELECT RAISE(ABORT,'FIR legal hold audit is append-only'); END;
+    """)
+
+
+@app.post("/api/privacy/admin/police-fir-legal-holds")
+def police_fir_legal_hold_create(body: PoliceFIRLegalHoldCreate, request: Request):
+    actor = _privacy_admin_authorized(request)
+    hold_id = secrets.token_urlsafe(18)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        record = conn.execute(
+            "SELECT id,user_id FROM police_fir_records WHERE id=?",
+            (body.record_id,)
+        ).fetchone()
+        if not record:
+            raise HTTPException(404, "FIR record not found.")
+        conn.execute(
+            """INSERT INTO police_fir_legal_holds
+               (id,record_id,user_id,reason,reference,status,created_by,created_at)
+               VALUES(?,?,?,?,?,'active',?,?)""",
+            (hold_id,record["id"],record["user_id"],body.reason.strip(),
+             body.reference.strip(),actor,now)
+        )
+        conn.execute(
+            """INSERT INTO police_fir_legal_hold_audit
+               (hold_id,actor,action,note,created_at) VALUES(?,?,?,?,?)""",
+            (hold_id,actor,"hold_created",body.reason.strip(),now)
+        )
+    return {"ok":True,"hold_id":hold_id,"record_id":body.record_id,"status":"active"}
+
+
+@app.get("/api/privacy/admin/police-fir-legal-holds")
+def police_fir_legal_hold_list(request: Request, status: str = "active"):
+    _privacy_admin_authorized(request)
+    if status not in {"active","released","all"}:
+        raise HTTPException(422,"Status must be active, released or all.")
+    with _account_db() as conn:
+        _police_fir_legal_hold_schema(conn)
+        query = """SELECT id,record_id,user_id,reason,reference,status,created_by,
+                          created_at,released_by,released_at,release_note
+                   FROM police_fir_legal_holds"""
+        args = ()
+        if status != "all":
+            query += " WHERE status=?"
+            args = (status,)
+        rows = conn.execute(query + " ORDER BY created_at DESC LIMIT 500",args).fetchall()
+    return {"items":[dict(row) for row in rows]}
+
+
+@app.post("/api/privacy/admin/police-fir-legal-holds/{hold_id}/release")
+def police_fir_legal_hold_release(hold_id: str, body: PoliceFIRLegalHoldRelease, request: Request):
+    actor = _privacy_admin_authorized(request)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT status FROM police_fir_legal_holds WHERE id=?",(hold_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404,"FIR legal hold not found.")
+        if row["status"] != "active":
+            raise HTTPException(409,"Only an active FIR legal hold can be released.")
+        conn.execute(
+            """UPDATE police_fir_legal_holds
+               SET status='released',released_by=?,released_at=?,release_note=? WHERE id=?""",
+            (actor,now,body.release_note.strip(),hold_id)
+        )
+        conn.execute(
+            """INSERT INTO police_fir_legal_hold_audit
+               (hold_id,actor,action,note,created_at) VALUES(?,?,?,?,?)""",
+            (hold_id,actor,"hold_released",body.release_note.strip(),now)
+        )
+    return {"ok":True,"hold_id":hold_id,"status":"released"}
+
+
+@app.get("/api/privacy/admin/police-fir-legal-holds/{hold_id}/audit")
+def police_fir_legal_hold_audit(hold_id: str, request: Request):
+    _privacy_admin_authorized(request)
+    with _account_db() as conn:
+        _police_fir_legal_hold_schema(conn)
+        exists = conn.execute(
+            "SELECT 1 FROM police_fir_legal_holds WHERE id=?",(hold_id,)
+        ).fetchone()
+        if not exists:
+            raise HTTPException(404,"FIR legal hold not found.")
+        rows = conn.execute(
+            """SELECT actor,action,note,created_at FROM police_fir_legal_hold_audit
+               WHERE hold_id=? ORDER BY id""",(hold_id,)
+        ).fetchall()
+    return {"hold_id":hold_id,"events":[dict(row) for row in rows]}
+
+
 @app.delete("/api/police-fir/records/{record_id}")
 def police_fir_record_delete(record_id: str, request: Request):
     user=_require_privacy_consent(request,"police_fir_storage")
     with _account_db() as conn:
         _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _police_fir_legal_hold_schema(conn)
+        # Serialize hold creation/release against deletion. The hold check happens
+        # before any FIR parent or child data is changed.
+        conn.execute("BEGIN IMMEDIATE")
         row=conn.execute("SELECT id FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"])).fetchone()
         if not row: raise HTTPException(404,"FIR record not found in your account.")
-        _police_fir_document_schema(conn)
+        active_hold = conn.execute(
+            """SELECT id FROM police_fir_legal_holds
+               WHERE record_id=? AND user_id=? AND status='active' LIMIT 1""",
+            (record_id,user["id"])
+        ).fetchone()
+        if active_hold:
+            raise HTTPException(423, {
+                "code":"LEGAL_HOLD_ACTIVE",
+                "message":"This FIR record is under an active legal hold and cannot be deleted.",
+                "hold_id":active_hold["id"]
+            })
         # A deleted private FIR must not leave downloadable attachments or saved
         # AI briefs orphaned in the account database. Keep append-only audit events.
         document_rows = conn.execute(
@@ -584,9 +728,7 @@ def police_fir_record_delete(record_id: str, request: Request):
             (now,now,record_id,user["id"])
         )
         if checklist_update.rowcount:
-            _police_fir_audit(
-                conn,user["id"],record_id,"document_checklist_items_parent_deleted"
-            )
+            _police_fir_audit(conn,user["id"],record_id,"document_checklist_items_parent_deleted")
         conn.execute("UPDATE police_fir_timeline_events SET deleted_at=? WHERE record_id=? AND user_id=? AND deleted_at IS NULL",
                      (now,record_id,user["id"]))
         conn.execute("DELETE FROM police_fir_briefs WHERE record_id=? AND user_id=?",(record_id,user["id"]))
