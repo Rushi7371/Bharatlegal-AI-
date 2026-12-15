@@ -14,6 +14,7 @@ from app.main import (
     _current_user,
     _require_staff,
     account_logout,
+    account_revoke_all_sessions,
 )
 
 
@@ -76,6 +77,33 @@ class AccountSecurityRegressionTests(unittest.TestCase):
                 _current_user(request)
         self.assertEqual(caught.exception.status_code, 401)
         self.assertIn("bharatlegal_session", response.headers.get("set-cookie", ""))
+
+    def test_revoke_all_sessions_invalidates_every_device_and_clears_cookie(self):
+        current = "current-device-session"
+        other = "other-device-session"
+        self._insert_session(current, int(time.time()) + 300)
+        self._insert_session(other, int(time.time()) + 600)
+        request = request_with_cookie(current)
+        response = Response()
+        with patch("app.main._ACCOUNT_DB", self.db):
+            result = account_revoke_all_sessions(request, response)
+            self.assertEqual(result, {"ok": True, "revoked_sessions": 2})
+            with self.assertRaises(HTTPException) as caught:
+                _current_user(request)
+            with _account_db() as conn:
+                remaining = conn.execute(
+                    "SELECT COUNT(*) FROM sessions WHERE user_id=?", (self.user["id"],)
+                ).fetchone()[0]
+        self.assertEqual(caught.exception.status_code, 401)
+        self.assertEqual(remaining, 0)
+        self.assertIn("bharatlegal_session", response.headers.get("set-cookie", ""))
+
+    def test_revoke_all_sessions_requires_a_valid_authenticated_session(self):
+        response = Response()
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with self.assertRaises(HTTPException) as caught:
+                account_revoke_all_sessions(request_with_cookie("unknown-token"), response)
+        self.assertEqual(caught.exception.status_code, 401)
 
     def test_staff_role_is_resolved_from_server_allowlist_not_client_input(self):
         request = request_with_cookie("not-used")
