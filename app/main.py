@@ -1080,6 +1080,28 @@ def _account_db():
 def _password_digest(password: str, salt: bytes) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _PASSWORD_ITERATIONS).hex()
 
+
+# Run the same PBKDF2 work for unknown accounts so login failures do not expose
+# account existence through a cheap, distinguishable response path.
+_DUMMY_PASSWORD_SALT = b"bharatlegal-login-dummy-salt-v1"
+_DUMMY_PASSWORD_HASH = _password_digest("not-a-real-user-password", _DUMMY_PASSWORD_SALT)
+
+
+def _verify_password(password: str, stored_hash: str | None, stored_salt_hex: str | None) -> bool:
+    try:
+        if not stored_hash or not stored_salt_hex:
+            raise ValueError("Missing password verifier")
+        salt = bytes.fromhex(stored_salt_hex)
+        if len(salt) < 16:
+            raise ValueError("Invalid password salt")
+        candidate = _password_digest(password, salt)
+        return hmac.compare_digest(candidate, stored_hash)
+    except (TypeError, ValueError):
+        candidate = _password_digest(password, _DUMMY_PASSWORD_SALT)
+        hmac.compare_digest(candidate, _DUMMY_PASSWORD_HASH)
+        return False
+
+
 def _session_secret() -> bytes:
     value = os.getenv("BHARATLEGAL_SESSION_SECRET", "")
     if len(value) < 32:
@@ -1135,9 +1157,7 @@ def _staff_reauthentication(user_id: str, password: str):
         row = conn.execute(
             "SELECT password_hash,password_salt FROM users WHERE id=?", (user_id,)
         ).fetchone()
-    if not row or not hmac.compare_digest(
-        _password_digest(password, bytes.fromhex(row["password_salt"])), row["password_hash"]
-    ):
+    if not row or not _verify_password(password, row["password_hash"], row["password_salt"]):
         raise HTTPException(401, "Password confirmation failed.")
 
 
@@ -1345,7 +1365,12 @@ def account_login(body: AccountCredentials, request: Request, response: Response
     _account_rate_limit(_account_attempt_key(request, email), limit=10)
     with _account_db() as conn:
         row = conn.execute("SELECT id,email,password_hash,password_salt FROM users WHERE email=?", (email,)).fetchone()
-    if not row or not hmac.compare_digest(_password_digest(body.password, bytes.fromhex(row["password_salt"])), row["password_hash"]):
+    if row:
+        valid_password = _verify_password(body.password, row["password_hash"], row["password_salt"])
+    else:
+        _verify_password(body.password, _DUMMY_PASSWORD_HASH, _DUMMY_PASSWORD_SALT.hex())
+        valid_password = False
+    if not valid_password:
         raise HTTPException(401, "Email or password is incorrect.")
     _session_secret()
     _new_session(row["id"], response)
