@@ -1,4 +1,4 @@
-"""Contract checks for the isolated Editorial Chamber dashboard preview.
+"""Contract checks for the primary Editorial Chamber dashboard and connected workspaces.
 
 Run with: python -m unittest discover -s tests -p 'test_*.py'
 These checks are intentionally static; they do not claim to test live provider credentials,
@@ -17,10 +17,14 @@ class EditorialPreviewContractTests(unittest.TestCase):
     def setUpClass(cls):
         cls.html = DASHBOARD.read_text(encoding="utf-8")
 
-    def test_preview_is_separate_from_existing_workspace(self):
-        self.assertIn('href="/"', self.html)
+    def test_primary_dashboard_and_legacy_fallback_routes_are_wired(self):
+        app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('BASE / "static" / "editorial-preview" / "index.html"', app_source)
+        self.assertIn('@app.get("/classic", include_in_schema=False)', app_source)
+        self.assertIn('BASE / "static" / "workspace.html"', app_source)
+        self.assertIn('@app.get("/legacy", include_in_schema=False)', app_source)
         self.assertIn('href="/classic"', self.html)
-        self.assertIn("Design preview.", self.html)
+        self.assertIn("Live workspace.", self.html)
 
     def test_mobile_layout_and_keyboard_focus_are_present(self):
         self.assertIn("@media(max-width:720px)", self.html)
