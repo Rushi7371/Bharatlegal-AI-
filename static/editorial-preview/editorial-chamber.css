@@ -44,3 +44,29 @@
 .bl-editorial .status-warning { color:var(--bl-warning); background:var(--bl-warning-soft); }
 .bl-editorial .status-error { color:var(--bl-error); background:var(--bl-error-soft); }
 @media (prefers-reduced-motion: reduce) { .bl-editorial *, .bl-editorial *::before, .bl-editorial *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+
+/* Shared mobile hardening for every isolated Editorial Chamber workspace. */
+.bl-editorial { min-width:320px; }
+.bl-editorial img,.bl-editorial video,.bl-editorial canvas { max-width:100%; height:auto; }
+.bl-editorial pre,.bl-editorial code,.bl-editorial textarea,.bl-editorial input,
+.bl-editorial select,.bl-editorial button { overflow-wrap:anywhere; }
+.bl-editorial pre { max-width:100%; overflow:auto; }
+.bl-editorial table { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; }
+.bl-editorial button,.bl-editorial [role="button"],.bl-editorial input[type="checkbox"],
+.bl-editorial input[type="radio"] { touch-action:manipulation; }
+.bl-editorial :focus-visible { outline:3px solid rgb(29 78 216 / 45%); outline-offset:3px; }
+@media (max-width:760px) {
+  .bl-editorial { overflow-x:hidden; }
+  .bl-editorial main { width:100%; }
+  .bl-editorial input:not([type="checkbox"]):not([type="radio"]),
+  .bl-editorial select,.bl-editorial textarea { min-height:44px; font-size:16px; }
+  .bl-editorial button,.bl-editorial [role="button"] { min-height:42px; }
+  .bl-editorial nav { max-width:100%; }
+  .bl-editorial .panel,.bl-editorial .surface { min-width:0; }
+  .bl-editorial pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+}
+@media (max-width:420px) {
+  .bl-editorial h1 { overflow-wrap:anywhere; }
+  .bl-editorial .actions { align-items:stretch; }
+  .bl-editorial .actions > button,.bl-editorial .actions > a { max-width:100%; }
+}
