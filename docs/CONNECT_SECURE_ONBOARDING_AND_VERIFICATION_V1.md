@@ -79,7 +79,7 @@ The production inventory previously showed no dedicated staff MFA encryption key
 - Secret, provisioning URI and recovery-code responses are marked `Cache-Control: no-store` and `Pragma: no-cache`.
 - Missing or wrong encryption key fails closed. There is intentionally no self-service MFA disable/reset endpoint; account recovery requires an audited operator procedure.
 
-These endpoints, route-guard/authentication regression tests, and the current IP-wide authentication-throttling changes have passed the Stage 5 CI suite on the development branch (502 tests, plus the read-only production route smoke test, on commit `fefd9569482fea8b7fede0db7f29ec333f2ff662`). They have not been deployed. The production key was not configured in the previously inspected inventory, so staff operations remain blocked until an approved key-provisioning and recovery process exists.
+These endpoints, route-guard/authentication regression tests, Railway client-IP resolution tests, IP-wide authentication-throttling changes, and staff-MFA session-rotation tests have passed the Stage 5 CI suite on the development branch (509 tests, plus the read-only production route smoke test, on code commit `9b130f6ceeb3ddcdd2d868fabdc4d2d5efc7330f`). They have not been deployed. The production key was not configured in the previously inspected inventory, so staff operations remain blocked until an approved key-provisioning and recovery process exists.
 
 ## 6. Session and browser security
 
