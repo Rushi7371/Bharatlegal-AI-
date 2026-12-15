@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0F1E3D"><title>BharatLegal AI — Editorial Chamber Preview</title>
+<link rel="stylesheet" href="editorial-chamber.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--bl-bg);color:var(--bl-ink);font:14px/1.55 var(--bl-font-body)}a{text-decoration:none;color:inherit}.app{min-height:100vh;display:grid;grid-template-columns:252px minmax(0,1fr)}aside{background:var(--bl-navy);color:#e8edf7;padding:24px 16px;display:flex;flex-direction:column;gap:22px}.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 20px;border-bottom:1px solid #ffffff24}.mark{width:38px;height:38px;border-radius:10px;background:#fff;color:var(--bl-navy);display:grid;place-items:center;font:700 22px var(--bl-font-display)}.brand strong{display:block;font:600 20px var(--bl-font-display);color:white}.brand small{color:#b7c3d9;font-size:10px;letter-spacing:1.2px;text-transform:uppercase}.navlabel{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#9baac3;padding:0 10px 7px}.nav{display:grid;gap:4px}.nav a{display:flex;gap:10px;align-items:center;padding:10px;border-radius:8px;color:#d5ddec}.nav a:hover,.nav a.active{background:#ffffff18;color:#fff}.nav .ico{width:20px;text-align:center;color:#b8c6ee}.aside-foot{margin-top:auto;border-top:1px solid #ffffff24;padding:16px 8px 0;color:#aab7cc;font-size:11px}.main{min-width:0}.top{height:64px;background:#fff;border-bottom:1px solid var(--bl-outline-variant);display:flex;align-items:center;justify-content:space-between;padding:0 30px;position:sticky;top:0;z-index:4}.crumb{font-size:12px;color:var(--bl-muted)}.topright{display:flex;gap:12px;align-items:center}.pill{border:1px solid var(--bl-outline-variant);border-radius:99px;padding:6px 10px;font-size:11px;color:var(--bl-muted)}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#b7791f;margin-right:6px}.avatar{width:32px;height:32px;border-radius:50%;background:#e7ebf5;color:var(--bl-navy);display:grid;place-items:center;font-weight:700}.content{max-width:1420px;margin:auto;padding:32px 30px 55px}.eyebrow{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--bl-blue);font-weight:700}.welcome{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.welcome h1{font:600 38px/1.1 var(--bl-font-display);letter-spacing:-.5px;margin:6px 0}.welcome p{margin:0;color:var(--bl-muted)}.date{font:12px var(--bl-font-mono);color:var(--bl-muted);padding-top:8px}.notice{margin:22px 0;padding:12px 15px;border:1px solid #e7d6b8;border-left:3px solid var(--bl-brass);background:#fffaf1;color:#684b1d;border-radius:8px;font-size:12px}.sectionhead{display:flex;align-items:center;justify-content:space-between;margin:28px 0 12px}.sectionhead h2{font:600 23px var(--bl-font-display);margin:0}.sectionhead small{color:var(--bl-muted)}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}.metric{background:#fff;border:1px solid var(--bl-outline-variant);border-radius:12px;padding:16px;box-shadow:var(--bl-shadow-card)}.metric small{color:var(--bl-muted);font-size:11px}.metric strong{display:block;font:600 26px var(--bl-font-display);margin:5px 0}.metric .meta{font-size:10px;color:var(--bl-muted)}.workgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.work{background:#fff;border:1px solid var(--bl-outline-variant);border-radius:12px;padding:16px;min-height:142px;transition:.16s;display:flex;flex-direction:column}.work:hover{border-color:#a8b8dc;box-shadow:var(--bl-shadow-float);transform:translateY(-2px)}.work .icon{width:34px;height:34px;border-radius:9px;background:#edf1fa;color:var(--bl-navy);display:grid;place-items:center;margin-bottom:12px;font-size:17px}.work strong{font-size:13px}.work p{font-size:11px;color:var(--bl-muted);margin:5px 0 0}.work .go{margin-top:auto;padding-top:12px;font-size:10px;color:var(--bl-blue);font-weight:700}.lower{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-top:18px}.panel{background:#fff;border:1px solid var(--bl-outline-variant);border-radius:12px;padding:18px}.panel h3{font:600 20px var(--bl-font-display);margin:0 0 4px}.panel p{font-size:11px;color:var(--bl-muted);margin:0 0 14px}.statusrow{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #eeeae3;font-size:12px}.statusrow b{font-weight:600}.statusrow span{color:var(--bl-muted);text-align:right}.linklist{display:grid;gap:8px}.linklist a{border:1px solid var(--bl-outline-variant);padding:10px;border-radius:8px;font-size:12px}.linklist a:hover{border-color:#a8b8dc}.footer{font-size:10px;color:var(--bl-muted);margin-top:25px}
+@media(max-width:1050px){.workgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.app{grid-template-columns:1fr}aside{padding:12px;gap:10px}.brand{padding:0 4px 10px}.navlabel,.aside-foot{display:none}.nav{display:flex;overflow:auto}.nav a{white-space:nowrap;padding:8px 10px;font-size:11px}.top{height:54px;padding:0 15px}.content{padding:22px 15px 38px}.welcome h1{font-size:30px}.date{display:none}.lower{grid-template-columns:1fr}.workgrid{gap:9px}.work{min-height:135px;padding:13px}}
+@media(max-width:420px){.metrics{gap:8px}.metric{padding:12px}.metric strong{font-size:22px}.workgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.work p{font-size:10px}}
+</style>
+</head>
+<body class="bl-editorial">
+<div class="app">
+<aside>
+ <div class="brand"><div class="mark">B</div><div><strong>BharatLegal AI</strong><small>Legal intelligence</small></div></div>
+ <div><div class="navlabel">Chamber workspace</div><nav class="nav">
+ <a class="active" href="/editorial-preview/"><span class="ico">⌂</span> Overview</a>
+ <a href="/"><span class="ico">▦</span> Current workspace</a>
+ <a href="/court-services"><span class="ico">⚖</span> Court services</a>
+ <a href="/scanner"><span class="ico">▤</span> Scan & translate</a>
+ <a href="/exams"><span class="ico">✎</span> Exam academy</a>
+ <a href="/news"><span class="ico">▧</span> Legal newsroom</a>
+ <a href="/advocate-network"><span class="ico">♙</span> Advocate network</a>
+ <a href="/msme-compliance"><span class="ico">⌑</span> MSME compliance</a>
+ </nav></div>
+ <div class="aside-foot">Editorial Chamber design preview<br>Independent platform · Not a government service</div>
+</aside>
+<main class="main">
+ <header class="top"><div class="crumb">Workspace / <b>Overview</b></div><div class="topright"><span class="pill" id="api-status"><i class="dot"></i>Checking services</span><div class="avatar">BL</div></div></header>
+ <div class="content">
+  <div class="welcome"><div><div class="eyebrow">Your legal workspace</div><h1>Good work begins with clarity.</h1><p>Research, prepare, manage and move legal work forward.</p></div><div class="date" id="today"></div></div>
+  <div class="notice"><b>Design preview.</b> This new dashboard is an isolated review route. Your existing production workspace and backend remain unchanged. Live service status is checked below; sample metrics are intentionally not displayed as real data.</div>
+  <div class="metrics">
+   <div class="metric"><small>Application API</small><strong id="api-metric">Checking</strong><div class="meta" id="api-meta">/api/health</div></div>
+   <div class="metric"><small>AI provider</small><strong id="ai-metric">—</strong><div class="meta" id="ai-meta">Provider configuration</div></div>
+   <div class="metric"><small>Saved matters</small><strong id="matter-metric">—</strong><div class="meta" id="matter-meta">Requires your account session</div></div>
+   <div class="metric"><small>Saved cases</small><strong id="case-metric">—</strong><div class="meta" id="case-meta">Requires your account session</div></div>
+  </div>
+  <div class="sectionhead"><h2>Legal workspaces</h2><small>Existing application modules</small></div>
+  <div class="workgrid">
+   <a class="work" href="/court-services"><div class="icon">⚖</div><strong>eCourts & case desk</strong><p>Cause lists, court structure, case orders and saved CNR records.</p><span class="go">OPEN COURT SERVICES →</span></a>
+   <a class="work" href="/scanner"><div class="icon">▤</div><strong>Document intelligence</strong><p>Upload, extract, analyse and translate legal documents.</p><span class="go">OPEN SCANNER →</span></a>
+   <a class="work" href="/exams"><div class="icon">✎</div><strong>Legal exam academy</strong><p>Generate lessons and original practice questions for legal exams.</p><span class="go">OPEN EXAM ACADEMY →</span></a>
+   <a class="work" href="/news"><div class="icon">▧</div><strong>Legal newsroom</strong><p>Legal developments and curated updates.</p><span class="go">OPEN NEWSROOM →</span></a>
+   <a class="work" href="/advocate-network"><div class="icon">♙</div><strong>Advocate network</strong><p>Explore the existing advocate-facing workspace.</p><span class="go">OPEN NETWORK →</span></a>
+   <a class="work" href="/msme-compliance"><div class="icon">⌑</div><strong>MSME compliance</strong><p>Preliminary issue mapping with official-source leads.</p><span class="go">OPEN COMPLIANCE →</span></a>
+   <a class="work" href="/compliance-calendar"><div class="icon">▦</div><strong>Compliance calendar</strong><p>Review the current compliance calendar module.</p><span class="go">OPEN CALENDAR →</span></a>
+   <a class="work" href="/privacy"><div class="icon">◈</div><strong>Privacy & data controls</strong><p>Review privacy information and account data controls.</p><span class="go">OPEN PRIVACY →</span></a>
+  </div>
+  <div class="lower">
+   <section class="panel"><h3>Service connection check</h3><p>Live status from the existing application; account-protected data is only queried in your signed-in browser session.</p>
+    <div class="statusrow"><b>FastAPI health</b><span id="health-detail">Checking…</span></div>
+    <div class="statusrow"><b>AI integration</b><span id="provider-detail">Checking…</span></div>
+    <div class="statusrow"><b>Matters endpoint</b><span id="matters-detail">Not checked</span></div>
+    <div class="statusrow"><b>Saved cases endpoint</b><span id="cases-detail">Not checked</span></div>
+   </section>
+   <section class="panel"><h3>Quick access</h3><p>Open the existing application without losing any current functionality.</p>
+    <div class="linklist"><a href="/">Open current workspace ↗</a><a href="/classic">Open classic workspace ↗</a><a href="/docs">API documentation ↗</a></div>
+   </section>
+  </div>
+  <div class="footer">BharatLegal AI · Editorial Chamber UI review · This preview does not represent legal advice, a court portal or a government service.</div>
+ </div>
+</main>
+</div>
+<script>
+document.getElementById('today').textContent=new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(new Date());
+async function check(url){try{const r=await fetch(url,{credentials:'same-origin',headers:{'Accept':'application/json'}});let data=null;try{data=await r.json()}catch{}return {ok:r.ok,status:r.status,data}}catch(e){return {ok:false,status:0,error:e.message}}}
+(async()=>{
+ const h=await check('/api/health');
+ const healthText=h.ok?(h.data?.status||'Available'):'Unavailable';
+ document.getElementById('api-metric').textContent=h.ok?'Online':'Offline';
+ document.getElementById('api-meta').textContent='HTTP '+(h.status||'network error');
+ document.getElementById('health-detail').textContent=healthText+' · HTTP '+h.status;
+ const ai=h.data?.ai_connected===true;
+ document.getElementById('ai-metric').textContent=ai?'Configured':'Not configured';
+ document.getElementById('ai-meta').textContent=h.data?.provider||'No provider reported';
+ document.getElementById('provider-detail').textContent=ai?(h.data.provider+' configured'):'No AI provider configured';
+ document.getElementById('api-status').innerHTML='<i class="dot" style="background:'+(h.ok?'#16804a':'#ba1a1a')+'"></i>'+(h.ok?'API reachable':'API unavailable');
+ const [m,c]=await Promise.all([check('/api/matters'),check('/api/saved-cases')]);
+ document.getElementById('matters-detail').textContent=m.status===401||m.status===403?'Sign in required':m.ok?'Available · '+(Array.isArray(m.data)?m.data.length:'response received'):'HTTP '+(m.status||'network error');
+ document.getElementById('cases-detail').textContent=c.status===401||c.status===403?'Sign in required':c.ok?'Available · '+(Array.isArray(c.data)?c.data.length:'response received'):'HTTP '+(c.status||'network error');
+ if(m.ok){const n=Array.isArray(m.data)?m.data.length:null;document.getElementById('matter-metric').textContent=n===null?'Ready':String(n);document.getElementById('matter-meta').textContent='Returned by authenticated API'}
+ else document.getElementById('matter-meta').textContent=m.status===401||m.status===403?'Sign in to view':'Endpoint unavailable';
+ if(c.ok){const n=Array.isArray(c.data)?c.data.length:null;document.getElementById('case-metric').textContent=n===null?'Ready':String(n);document.getElementById('case-meta').textContent='Returned by authenticated API'}
+ else document.getElementById('case-meta').textContent=c.status===401||c.status===403?'Sign in to view':'Endpoint unavailable';
+})();
+</script>
+</body></html>
