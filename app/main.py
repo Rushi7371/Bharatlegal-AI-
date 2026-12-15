@@ -702,6 +702,16 @@ def _ensure_police_fir_not_on_legal_hold(conn, user_id, record_id):
         })
 
 
+def _lock_police_fir_for_write(conn, user_id, record_id):
+    """Serialize every FIR mutation against legal-hold creation and release."""
+    _police_fir_tables(conn)
+    _police_fir_document_schema(conn)
+    _police_fir_legal_hold_schema(conn)
+    conn.execute("BEGIN IMMEDIATE")
+    _owned_police_fir_record(conn,user_id,record_id)
+    _ensure_police_fir_not_on_legal_hold(conn,user_id,record_id)
+
+
 @app.delete("/api/police-fir/records/{record_id}")
 def police_fir_record_delete(record_id: str, request: Request):
     user=_require_privacy_consent(request,"police_fir_storage")
@@ -848,8 +858,7 @@ async def upload_police_fir_document(record_id: str, request: Request, file: Upl
     document_id = secrets.token_urlsafe(18)
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         conn.execute("""INSERT INTO police_fir_documents
           (id,user_id,record_id,filename,content_type,size_bytes,sha256,encrypted_content,created_at)
           VALUES(?,?,?,?,?,?,?,?,?)""",
@@ -953,9 +962,7 @@ def add_police_fir_timeline_event(record_id: str, body: PoliceFIRTimelineEventCr
     now = datetime.now(timezone.utc).isoformat()
     event_id = secrets.token_urlsafe(18)
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         if body.source_document_id:
             source = conn.execute("""SELECT id FROM police_fir_documents WHERE id=? AND
                 record_id=? AND user_id=? AND status='active'""",
@@ -992,9 +999,7 @@ def extract_police_fir_timeline(record_id: str, request: Request):
     now = datetime.now(timezone.utc).isoformat()
     added = 0
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         briefs = conn.execute("""SELECT id,source_document_id,analysis FROM police_fir_briefs
             WHERE user_id=? AND record_id=? ORDER BY created_at DESC LIMIT 50""",
             (user["id"],record_id)).fetchall()
@@ -1040,9 +1045,7 @@ def confirm_police_fir_timeline_event(record_id: str, event_id: str, body: dict,
     if len(note)<8 or len(note)>1000:
         raise HTTPException(422,"Add a short note confirming what source you checked (8–1,000 characters).")
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         cursor = conn.execute("""UPDATE police_fir_timeline_events SET verification_status='user_confirmed',
             confirmation_note=? WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
             (note,event_id,record_id,user["id"]))
@@ -1108,9 +1111,7 @@ def add_police_fir_document_checklist_item(record_id: str, body: PoliceFIRDocume
     now = datetime.now(timezone.utc).isoformat()
     item_id = secrets.token_urlsafe(18)
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         _validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)
         conn.execute("""INSERT INTO police_fir_document_checklist
             (id,user_id,record_id,document_type,status,source_document_id,notes,created_at,updated_at)
@@ -1127,9 +1128,7 @@ def update_police_fir_document_checklist_item(record_id: str, item_id: str, body
     _validate_police_fir_checklist_status(body.status)
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         _validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)
         cursor = conn.execute("""UPDATE police_fir_document_checklist SET document_type=?,status=?,
             source_document_id=?,notes=?,updated_at=? WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
@@ -3862,6 +3861,7 @@ Return a structured document review with these sections:\n1. Document identity: 
                 "ocr": ocr_metadata, "extraction_truncated": was_truncated,
                 "language": language
             }
+            _lock_police_fir_for_write(conn,fir_user["id"],save_record_id)
             conn.execute("""CREATE TABLE IF NOT EXISTS police_fir_briefs(
                 id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 record_id TEXT NOT NULL, source_document_id TEXT NOT NULL,
