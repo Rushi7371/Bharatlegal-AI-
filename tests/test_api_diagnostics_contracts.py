@@ -16,9 +16,10 @@ from app.bhashini import bhashini_status
 class ApiDiagnosticsContractTests(unittest.TestCase):
     def test_expected_diagnostic_routes_are_registered(self):
         routes = {
-            (method, route.path)
-            for route in app.routes
-            for method in (getattr(route, "methods", None) or set())
+            (method.upper(), path)
+            for path, operations in app.openapi().get("paths", {}).items()
+            for method in operations
+            if method != "parameters"
         }
         expected = {
             ("GET", "/api/health"),
@@ -79,7 +80,7 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
         env = {
             "BHASHINI_USER_ID": "user",
             "BHASHINI_API_KEY": "key",
-            "BHASHINI_PIPELINE_ID": "pipeline",
+            "BHASHINI_PIPELINE_ID": "test-pipeline-secret-value",
             "BHASHINI_ENABLED": "true",
         }
         with patch.dict(os.environ, env, clear=True):
@@ -88,7 +89,7 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
         self.assertTrue(result["configured"])
         self.assertTrue(result["enabled"])
         self.assertNotIn("user", repr(result))
-        self.assertNotIn("pipeline", repr(result))
+        self.assertNotIn("test-pipeline-secret-value", repr(result))
 
     def test_bhashini_credentials_alone_do_not_enable_provider(self):
         env = {
