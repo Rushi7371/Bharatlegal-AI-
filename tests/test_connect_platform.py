@@ -31,7 +31,10 @@ class ConnectPlatformTests(unittest.TestCase):
         for page in (landing, preparation):
             self.assertNotIn("fetch(", page)
             self.assertNotIn("xmlhttprequest", page)
-            self.assertIn("nothing is sent to bharatlegal servers", page)
+        self.assertIn("document.getElementById", page)
+        self.assertIn("addEventListener", page)
+        self.assertIn("URL.createObjectURL", page)
+            self.assertIn("nothing entered in the builder is sent to bharatlegal servers", page)
 
 
 if __name__ == "__main__":
