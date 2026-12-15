@@ -53,19 +53,19 @@ Use stable opaque IDs. Do not expose sequential database IDs or reveal whether a
 
 ## 5. Staff authentication and authorization
 
-Current staff roles are resolved from server-side allowlists, not request payloads. Existing TOTP, recovery-code hashing, encrypted-secret storage, replay prevention and append-only MFA audit primitives exist, but are not wired into login.
+Current staff roles are resolved from server-side allowlists, not request payloads. The development branch now wires TOTP enrollment, password reauthentication, recovery codes, replay prevention, append-only MFA audit, and a session-bound step-up gate into the shared staff authorization function. Password login alone does not grant staff-workspace access.
 
 Before operational records are enabled:
 - Require a dedicated MFA encryption key from the hosting secret manager; do not reuse the account-session secret or document-vault key.
 - Complete enrollment, confirmation, login challenge, recovery-code, lockout, reset and session-revocation flows end to end.
-- Do not create an authenticated staff session after password verification alone. Use a short-lived, server-side pending-authentication state that cannot call staff APIs.
+- A password-authenticated account session is not a staff-authorized session. Require a fresh MFA step-up stored server-side against that exact session; the step-up expires after 10 minutes and cannot be copied to another device/session.
 - After MFA succeeds, rotate into a new authenticated session and invalidate the pending challenge.
 - Enforce MFA in the shared staff authorization dependency so no staff route can accidentally bypass it.
 - Require stronger step-up authentication for evidence export, decision reversal, staff-role changes and account recovery.
 - Audit successful and failed challenges, enrollment, recovery use, resets, role changes and sensitive evidence access.
 - Fail closed if the dedicated encryption key is missing, malformed or cannot decrypt existing MFA secrets. Never silently regenerate or rotate it.
 
-The production inventory previously showed no dedicated staff MFA encryption key. Therefore the current branch must not activate staff MFA or enable records until the key is provisioned through an approved deployment change and recovery plan. No production secrets were changed.
+The production inventory previously showed no dedicated staff MFA encryption key. The new code fails closed for staff operations when the key is absent or cannot decrypt the enrolled secret. The key must be provisioned through an approved deployment change with backup and recovery controls before staff access can be enabled. No production secrets were changed.
 
 ## 6. Session and browser security
 
@@ -92,8 +92,8 @@ No real applicant intake or public advocate profile until all are evidenced:
 ## 8. Engineering sequence
 
 1. Keep the current browser-only preview and local export.
-2. Complete session revocation, CSRF and authentication regression tests.
-3. Wire staff MFA behind a dedicated secret only after key custody and recovery are approved.
+2. Complete session revocation, CSRF and staff MFA end-to-end regression tests.
+3. Provision the dedicated MFA secret through the hosting secret manager, with backup/recovery and key-loss procedures, before staff access is enabled.
 4. Add application schema and authenticated intake with no file upload initially.
 5. Add evidence upload only after storage controls pass.
 6. Add reviewer queue, authoritative checks, decisions and audit.
