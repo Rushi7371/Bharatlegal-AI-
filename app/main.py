@@ -3646,14 +3646,22 @@ STRICT ACCURACY RULES
 
 @app.get("/", include_in_schema=False)
 def workspace_home():
-    # Serve the current workspace directly and prevent stale mobile/browser caches.
+    # The Editorial Chamber is the primary product dashboard on this development branch.
+    # Keep the previous workspace available at /classic during the staged rollout.
     return FileResponse(
-        BASE / "static" / "workspace.html",
+        BASE / "static" / "editorial-preview" / "index.html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
     )
 
 @app.get("/classic", include_in_schema=False)
 def classic_workspace():
+    return FileResponse(
+        BASE / "static" / "workspace.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
+    )
+
+@app.get("/legacy", include_in_schema=False)
+def legacy_workspace():
     return FileResponse(BASE / "static" / "index.html")
 
 @app.get("/mobile", include_in_schema=False)
