@@ -61,5 +61,20 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('/editorial-preview/research-workspace.html', self.html)
 
 
+    def test_scan_workspace_uses_existing_upload_poll_and_export_contracts(self):
+        scan = ROOT / "static" / "editorial-preview" / "scan-translate-workspace.html"
+        html = scan.read_text(encoding="utf-8")
+        self.assertIn('fetch("/api/scan/translate"', html)
+        self.assertIn('"/api/scan/jobs/"+encodeURIComponent(jobId)', html)
+        self.assertIn('"/api/scan/export/"+kind', html)
+        self.assertIn('body.append("file",file)', html)
+        self.assertIn('body.append("target_language"', html)
+        self.assertIn("PRIVACY", html.upper())
+        self.assertIn("15*1024*1024", html)
+
+    def test_dashboard_links_to_scan_workspace(self):
+        self.assertIn('/editorial-preview/scan-translate-workspace.html', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
