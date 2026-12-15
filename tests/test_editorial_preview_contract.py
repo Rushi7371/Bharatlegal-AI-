@@ -120,5 +120,23 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('/editorial-preview/ecourts-workspace.html', self.html)
 
 
+    def test_exam_academy_uses_existing_lesson_questions_and_translation_contracts(self):
+        page = ROOT / "static" / "editorial-preview" / "exam-academy.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('"/api/exams/lesson"', html)
+        self.assertIn('"/api/exams/questions"', html)
+        self.assertIn("guest_consent:true", html)
+        self.assertIn("JMFC / Civil Judge", html)
+        self.assertIn("AIBE", html)
+        self.assertIn("Marathi", html)
+        self.assertIn("BNS", html)
+        self.assertIn("Score: ", html)
+        self.assertIn("q.a", html)
+        self.assertIn("q.e", html)
+
+    def test_dashboard_links_to_exam_academy(self):
+        self.assertIn('/editorial-preview/exam-academy.html', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
