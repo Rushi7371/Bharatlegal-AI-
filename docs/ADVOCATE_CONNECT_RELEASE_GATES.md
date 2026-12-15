@@ -8,6 +8,8 @@ Endpoints:
 
 - `POST /api/advocates/applications` — submit one application per signed-in account.
 - `GET /api/advocates/applications/me` — read only the signed-in applicant's application.
+- `PUT /api/advocates/applications/me` — correct and resubmit a non-final application.
+- `DELETE /api/advocates/applications/me` — withdraw a non-final application and replace the encrypted personal payload with a minimal encrypted tombstone; retain only the minimum audit metadata.
 - `GET /api/advocates/staff/applications` — staff queue; disabled by default.
 - `POST /api/advocates/staff/applications/{id}/decision` — staff decision; disabled by default.
 - `GET /api/advocates/staff/applications/{id}/audit` — staff audit history; disabled by default.
@@ -27,7 +29,7 @@ Approval records an internal workflow decision only. It does not verify the advo
 
 - Independent Bar Council verification procedure and evidence-handling SOP.
 - Staff MFA/step-up enforcement for reviewer endpoints.
-- Applicant correction, withdrawal and retention/deletion workflow.
+- Applicant correction and withdrawal are implemented; a documented retention schedule, account-level deletion handling and backup-expiry process still require operator/legal approval.
 - Security review, abuse/rate limiting and operational monitoring for the new endpoints.
 - Staging tests with persistent storage and backup/restore verification.
 - Legal and privacy review of applicant notices and data lifecycle.
