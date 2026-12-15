@@ -2032,6 +2032,7 @@ async def upload_matter_document(matter_id: str, request: Request, file: UploadF
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _document_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         _owned_matter(conn, user["id"], matter_id)
         conn.execute("""INSERT INTO matter_documents(id,user_id,matter_id,filename,content_type,size_bytes,sha256,encrypted_content,created_at)
                         VALUES(?,?,?,?,?,?,?,?,?)""",
@@ -2104,6 +2105,7 @@ def legal_hold_create(body: LegalHoldCreate, request: Request):
     hold_id=secrets.token_urlsafe(18); now=datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         matter=conn.execute("SELECT user_id FROM matters WHERE id=?",(body.matter_id,)).fetchone()
         if not matter: raise HTTPException(404,"Matter not found.")
         conn.execute("INSERT INTO legal_holds(id,matter_id,user_id,reason,reference,status,created_by,created_at) VALUES(?,?,?,?,?,'active',?,?)",
@@ -2150,10 +2152,11 @@ def soft_delete_matter_document(document_id: str, request: Request):
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _document_schema(conn)
+        _legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT id,matter_id FROM matter_documents WHERE id=? AND user_id=? AND status='active'",(document_id,user["id"])).fetchone()
         if not row:
             raise HTTPException(404,"Document not found.")
-        _legal_hold_schema(conn)
         hold = conn.execute("SELECT id FROM legal_holds WHERE matter_id=? AND user_id=? AND status='active' LIMIT 1",(row["matter_id"],user["id"])).fetchone()
         if hold:
             raise HTTPException(423,{"code":"LEGAL_HOLD_ACTIVE","message":"This matter is under an active legal hold. Document deletion is blocked until an authorised administrator releases the hold."})
@@ -2214,10 +2217,11 @@ def save_cloud_matter(matter_id: str, body: MatterPayload, request: Request):
 def delete_cloud_matter(matter_id: str, request: Request):
     user = _current_user(request)
     with _account_db() as conn:
-        # Serialize matter deletion against hold creation and document writes.
-        conn.execute("BEGIN IMMEDIATE")
+        # Schema helpers use executescript(), which commits pending transactions.
+        # Run them first, then acquire the write lock before checking invariants.
         _legal_hold_schema(conn)
         _document_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         matter = conn.execute(
             "SELECT 1 FROM matters WHERE user_id=? AND id=?", (user["id"], matter_id)
         ).fetchone()
