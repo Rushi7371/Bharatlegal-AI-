@@ -5,6 +5,9 @@
 **Purpose:** build a professional collaboration layer without activating potentially impermissible advertising, solicitation, paid lead generation or referral economics.
 
 ## Delivered in this increment
+- Private legal issue preparation page at /connect/prepare with category, jurisdiction, factual summary, desired outcome, deadline, chronology, document-type checklist and questions for counsel.
+- Browser-only summary generation and local text export; no API submission, server persistence, lead routing or advocate matching.
+- Privacy warnings advise users to omit sensitive identifiers and client-confidential details.
 - Dedicated mobile-first Connect page at /connect.
 - Clear separation between citizen preparation, advocate profile preparation and AI-assisted legal workflows.
 - Private advocate profile draft builder. All field processing is client-side in the current browser tab.
@@ -15,6 +18,7 @@
 ## Product scope
 ### Safe preview capabilities
 1. Private profile draft preparation for an advocate's own records.
+2. Citizen-side legal issue and chronology preparation, with local export only.
 2. Citizen-side issue/timeline preparation can be added as a separate non-referral tool.
 3. AI document and research tools remain in the existing BharatLegal AI workspace; professional review is explicit.
 
