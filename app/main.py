@@ -1679,7 +1679,11 @@ def privacy_export(request: Request):
             for row in consents
         ],
         "privacy_requests": [dict(row) for row in requests],
-        "scope_note": "This export covers records currently stored in the BharatLegal AI account database. It does not include provider-side copies, transient server logs, backups or data held independently by third parties.",
+        "scope_note": (
+            "This is a limited account export, not a complete account archive. It currently includes account details, owned cloud matters, privacy preferences and privacy requests. "
+            "It does not currently include matter-share grants or audit history, encrypted matter documents, private FIR records or their attachments/briefs/timelines/checklists, advocate application data or review audit, staff authentication/security records, court-data records held in the separate court database, provider-side copies, transient server logs, backups or data held independently by third parties. "
+            "Security secrets, session credentials, MFA secrets and recovery-code digests are never included. Contact the privacy team to request review of omitted categories."
+        ),
     }
 
 
