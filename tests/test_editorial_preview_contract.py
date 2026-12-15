@@ -47,6 +47,15 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertNotIn("sk-", self.html)
 
 
+    def test_shared_stylesheet_hardens_mobile_controls_and_overflow(self):
+        css = (ROOT / "static" / "editorial-preview" / "editorial-chamber.css").read_text(encoding="utf-8")
+        self.assertIn("@media (max-width:760px)", css)
+        self.assertIn("font-size:16px", css)
+        self.assertIn("min-height:44px", css)
+        self.assertIn("overflow-x:hidden", css)
+        self.assertIn("overflow-wrap:anywhere", css)
+
+
     def test_research_workspace_uses_existing_chat_contract(self):
         research = ROOT / "static" / "editorial-preview" / "research-workspace.html"
         html = research.read_text(encoding="utf-8")
