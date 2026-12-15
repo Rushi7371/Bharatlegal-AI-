@@ -243,8 +243,8 @@ class EditorialPreviewContractTests(unittest.TestCase):
         for name in workspace_names:
             with self.subTest(workspace=name):
                 html = (ROOT / "static" / "editorial-preview" / name).read_text(encoding="utf-8")
-                self.assertRegex(html, r'aria-live=["\\']polite["\\']')
-                self.assertRegex(html, r'role=["\\']status["\\']|aria-live=["\\']polite["\\']')
+                self.assertRegex(html, r"aria-live=['\\"]polite['\\"]")
+                self.assertRegex(html, r"role=['\\"]status['\\"]|aria-live=['\\"]polite['\\"]")
 
     def test_workspace_form_labels_are_explicitly_associated(self):
         import re
