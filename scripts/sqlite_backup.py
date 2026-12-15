@@ -59,9 +59,10 @@ def _copy_sqlite_atomically(source: Path, destination: Path) -> dict[str, object
         os.chmod(temporary, 0o600)
         with closing(_readonly_connection(source)) as source_conn:
             _integrity_check(source_conn)
-            with sqlite3.connect(str(temporary), timeout=30) as destination_conn:
+            with closing(sqlite3.connect(str(temporary), timeout=30)) as destination_conn:
                 source_conn.backup(destination_conn, pages=256, sleep=0.05)
                 _integrity_check(destination_conn)
+                destination_conn.commit()
         with temporary.open("rb") as handle:
             os.fsync(handle.fileno())
         # A hard link gives create-if-absent semantics even if another process
