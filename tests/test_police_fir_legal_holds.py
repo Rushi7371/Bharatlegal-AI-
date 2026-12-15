@@ -65,6 +65,20 @@ class PoliceFIRLegalHoldTests(unittest.TestCase):
                     ("check-1",self.user["id"],"fir-1","FIR copy","required",
                      "2026-12-01T00:00:00Z","2026-12-01T00:00:00Z")
                 )
+                conn.execute(
+                    """INSERT INTO police_fir_documents
+                       (id,user_id,record_id,filename,content_type,size_bytes,sha256,encrypted_content,status,created_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    ("doc-1",self.user["id"],"fir-1","fir.pdf","application/pdf",7,
+                     "test-sha256",b"encrypted-payload","active","2026-12-01T00:00:00Z")
+                )
+                conn.execute(
+                    """INSERT INTO police_fir_briefs
+                       (id,user_id,record_id,source_document_id,analysis,metadata,created_at)
+                       VALUES(?,?,?,?,?,?,?)""",
+                    ("brief-1",self.user["id"],"fir-1","doc-1","Saved AI analysis",
+                     "{}", "2026-12-01T00:00:00Z")
+                )
 
     def tearDown(self):
         self.temp.cleanup()
@@ -85,6 +99,15 @@ class PoliceFIRLegalHoldTests(unittest.TestCase):
                 self.assertIsNotNone(conn.execute("SELECT 1 FROM police_fir_records WHERE id='fir-1'").fetchone())
                 self.assertIsNotNone(conn.execute("SELECT 1 FROM police_fir_timeline_events WHERE id='timeline-1'").fetchone())
                 self.assertIsNone(conn.execute("SELECT deleted_at FROM police_fir_document_checklist WHERE id='check-1'").fetchone()["deleted_at"])
+                document = conn.execute(
+                    "SELECT encrypted_content,status FROM police_fir_documents WHERE id='doc-1'"
+                ).fetchone()
+                self.assertEqual(bytes(document["encrypted_content"]),b"encrypted-payload")
+                self.assertEqual(document["status"],"active")
+                self.assertEqual(
+                    conn.execute("SELECT analysis FROM police_fir_briefs WHERE id='brief-1'").fetchone()["analysis"],
+                    "Saved AI analysis"
+                )
                 self.assertEqual(conn.execute("SELECT status FROM police_fir_legal_holds WHERE id=?",(hold["hold_id"],)).fetchone()["status"],"active")
 
     def test_release_with_reason_allows_later_delete_and_keeps_hold_audit(self):
