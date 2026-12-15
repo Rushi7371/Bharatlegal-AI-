@@ -93,7 +93,7 @@ Run it from the repository root:
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-The checks cover the preview's isolation links, mobile breakpoint and keyboard focus styling, English/Marathi toggle, verified same-origin API paths and response envelopes, and the distinction between detecting an AI provider key and proving a live inference call. These are static contract checks only; they do not replace browser/device testing, authenticated multi-user tests, live provider verification, or a production deployment smoke test.
+The checks cover the preview's isolation links, mobile breakpoint and keyboard focus styling, English/Marathi toggle, verified same-origin API paths and response envelopes, and the distinction between detecting an AI provider key and proving a live inference call. These are static contract checks only; they do not replace browser/device testing, authenticated multi-user tests, live provider verification, or a production deployment smoke test. They also verify that each of the eight connected workspace pages exposes polite live status announcements and that every explicitly associated form label targets an existing element ID.
 
 The preview now has a working English/Marathi toggle. AI status wording deliberately reports key presence only: `/api/health` checks environment configuration, not whether a paid provider request succeeds.
 
