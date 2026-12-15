@@ -113,8 +113,8 @@ class PoliceFIRLegalHoldTests(unittest.TestCase):
                 self.assertEqual(conn.execute("SELECT status FROM police_fir_legal_holds WHERE id=?",(hold["hold_id"],)).fetchone()["status"],"active")
 
     def test_active_hold_blocks_individual_timeline_checklist_and_attachment_deletion(self):
-        with patch("app.main._ACCOUNT_DB",self.db), \\
-             patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"a"*40}), \\
+        with patch("app.main._ACCOUNT_DB",self.db), \
+             patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"a"*40}), \
              patch("app.main._require_privacy_consent",return_value=self.user):
             hold = police_fir_legal_hold_create(
                 PoliceFIRLegalHoldCreate(record_id="fir-1",reason="Preserve all evidence for pending proceedings."),
