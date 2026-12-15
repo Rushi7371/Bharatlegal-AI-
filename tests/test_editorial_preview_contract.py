@@ -170,5 +170,19 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('/editorial-preview/fir-register.html', self.html)
 
 
+    def test_fir_case_file_uses_existing_attachment_timeline_and_checklist_routes(self):
+        page = ROOT / "static" / "editorial-preview" / "fir-register.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn("/documents", html)
+        self.assertIn("/timeline", html)
+        self.assertIn("/checklist", html)
+        self.assertIn("confirmation_note", html)
+        self.assertIn("source_document_id", html)
+        self.assertIn("user_confirmed", html)
+        self.assertIn("not_applicable", html)
+        self.assertIn("12 MB", html)
+        self.assertIn("Open case file", html)
+
+
 if __name__ == "__main__":
     unittest.main()
