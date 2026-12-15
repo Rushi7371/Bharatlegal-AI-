@@ -67,6 +67,19 @@ Before operational records are enabled:
 
 The production inventory previously showed no dedicated staff MFA encryption key. The new code fails closed for staff operations when the key is absent or cannot decrypt the enrolled secret. The key must be provisioned through an approved deployment change with backup and recovery controls before staff access can be enabled. No production secrets were changed.
 
+### Staff MFA implementation on the development branch
+
+- `POST /api/account/staff-mfa/enroll`: staff allowlist plus current password reauthentication; returns a one-time TOTP secret and provisioning URI.
+- `POST /api/account/staff-mfa/enroll/confirm`: requires password reauthentication again and a valid six-digit TOTP; enables MFA and returns ten one-time recovery codes.
+- `POST /api/account/staff-mfa/verify`: accepts a fresh TOTP or one unused recovery code and marks only the current session as MFA-verified.
+- `POST /api/account/staff-mfa/recovery-codes`: requires a recent staff step-up plus a fresh TOTP; replaces all previous recovery codes.
+- The shared `_require_staff` guard requires the dedicated encryption key, an enabled and decryptable TOTP secret, and a recent MFA step-up on the exact session.
+- Step-up expires after 10 minutes; it is not inherited by another browser/device session.
+- Secret, provisioning URI and recovery-code responses are marked `Cache-Control: no-store` and `Pragma: no-cache`.
+- Missing or wrong encryption key fails closed. There is intentionally no self-service MFA disable/reset endpoint; account recovery requires an audited operator procedure.
+
+These endpoints and tests are committed to the development branch only. They have not been CI-verified or deployed. The production key is not configured in the previously inspected inventory, so staff operations will remain blocked until an approved key-provisioning and recovery process exists.
+
 ## 6. Session and browser security
 
 - Session cookie remains Secure, HttpOnly and SameSite=Lax, with opaque random bearer tokens stored only as SHA-256 digests.
