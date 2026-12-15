@@ -350,6 +350,8 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("api('/api/matters')", html)
         self.assertIn("filter(m=>m.type==='citizen_matter_brief')", html)
         self.assertIn("cloud matter-storage consent", html)
+        self.assertIn("not end-to-end encrypted", html)
+        self.assertIn("do not enter highly sensitive, confidential or privileged details", html)
         app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn('@app.put("/api/matters/{matter_id}")', app_source)
         self.assertIn('@app.get("/api/matters")', app_source)
