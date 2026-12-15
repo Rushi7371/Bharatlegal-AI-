@@ -212,5 +212,16 @@ class EditorialPreviewContractTests(unittest.TestCase):
     def test_dashboard_links_to_client_chamber(self):
         self.assertIn('/editorial-preview/client-chamber.html', self.html)
 
+    def test_fir_timeline_extraction_and_confirmation_use_verified_routes(self):
+        page = ROOT / "static" / "editorial-preview" / "fir-register.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('"/timeline/extract"', html)
+        self.assertIn('"/confirm"', html)
+        self.assertIn("Extract date candidates", html)
+        self.assertIn("Verify against source", html)
+        self.assertIn("confirmation_note", html)
+        self.assertIn("needs_review", html)
+        self.assertIn("user_confirmed", html)
+
 if __name__ == "__main__":
     unittest.main()
