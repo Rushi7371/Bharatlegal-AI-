@@ -109,3 +109,16 @@ The preview now has a working English/Marathi toggle. AI status wording delibera
 - Includes English, Marathi and Hindi response-language choices, a criminal-law applicable-date reminder, and official-source starting links.
 
 This is a connected UI against the existing chat endpoint, not a new legal research retrieval engine. The current `/api/chat` implementation returns an AI answer and does not itself return verified case citations or a sourced research bundle. Browser/device testing and a live authenticated consent-path test remain necessary.
+
+
+## Connected OCR and translation workspace added
+
+- New isolated page: `/editorial-preview/scan-translate-workspace.html`
+- Dashboard entry: **OCR & Marathi translation**
+- Uploads a user-selected file as multipart `file`, `source_language`, and `target_language` to the existing `POST /api/scan/translate`.
+- Polls the authenticated user's `GET /api/scan/jobs/{job_id}` until completion or error; the UI does not invent OCR or translation results.
+- Displays the returned `extracted_text` and `translated_text` in editable fields.
+- Exports the reviewed translated text through the existing `POST /api/scan/export/docx` and `POST /api/scan/export/pdf` JSON contract.
+- Enforces the server's 15 MB limit in the UI as an early check; server validation remains authoritative.
+
+The scanner job store is process-local and jobs expire. The UI therefore explains that a job may expire and the document may need to be uploaded again. It requires a signed-in session and the existing AI-processing privacy consent. The page has not been browser-tested against a live configured OCR/translation provider.
