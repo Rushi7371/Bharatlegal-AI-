@@ -366,5 +366,26 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("d.client,d.title,d.court,d.case_number,d.status,m.type,m.issue,m.jurisdiction", html)
         self.assertIn("No matters match that search", html)
 
+
+    def test_primary_workspace_has_account_access_and_matter_crud_controls(self):
+        page = ROOT / "static" / "redesign-preview" / "index.html"
+        html = page.read_text(encoding="utf-8")
+        for marker in (
+            'id="authBackdrop"', 'id="loginForm"', "'/api/account/login'",
+            "'/api/account/me'", "'/api/account/logout'",
+            'id="matterTitle"', 'id="saveMatter"', 'id="matterRows"',
+            "'/api/matters/'+encodeURIComponent(id)",
+            "data-delete-matter", "'/api/matters/'+encodeURIComponent(id),{method:'DELETE'}",
+            "New account registration is temporarily closed",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, html)
+        app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('@app.post("/api/account/login")', app_source)
+        self.assertIn('@app.get("/api/account/me")', app_source)
+        self.assertIn('@app.put("/api/matters/{matter_id}")', app_source)
+        self.assertIn('@app.delete("/api/matters/{matter_id}")', app_source)
+        self.assertIn('cloud_matter_storage', app_source)
+
 if __name__ == "__main__":
     unittest.main()
