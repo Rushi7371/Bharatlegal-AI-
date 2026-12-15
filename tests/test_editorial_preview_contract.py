@@ -154,5 +154,21 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('/editorial-preview/matter-document-desk.html', self.html)
 
 
+    def test_fir_register_uses_existing_private_fir_endpoints(self):
+        page = ROOT / "static" / "editorial-preview" / "fir-register.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('"/api/police-fir/records"', html)
+        self.assertIn('"/api/police-fir/records/"+encodeURIComponent(id)+"/audit"', html)
+        self.assertIn('"/api/police-fir/records/"+encodeURIComponent(r.id)', html)
+        self.assertIn("police FIR storage", html)
+        self.assertIn("access_basis", html)
+        self.assertIn("source_name", html)
+        self.assertIn("allegations, not proof of guilt", html)
+        self.assertIn("confirm(", html)
+
+    def test_dashboard_links_to_fir_register(self):
+        self.assertIn('/editorial-preview/fir-register.html', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
