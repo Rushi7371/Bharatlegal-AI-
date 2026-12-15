@@ -1317,21 +1317,54 @@ class MatterPayload(BaseModel):
     id: str = Field(min_length=1, max_length=100)
     data: dict
 
-# Basic database-backed throttling for account endpoints, shared across app workers.
-def _account_rate_limit(key: str, limit: int = 10, window_seconds: int = 900):
+# Database-backed throttling is shared across app workers. Each login/register
+# request consumes both an IP+account bucket and (when supplied) an IP-wide bucket,
+# preventing a caller from bypassing limits by cycling through email addresses.
+def _account_rate_limit(
+    key: str,
+    limit: int = 10,
+    window_seconds: int = 900,
+    ip_key: str | None = None,
+    ip_limit: int | None = None,
+):
     now = int(time.time())
+    scopes = [(key, limit)]
+    if ip_key:
+        scopes.append((ip_key, ip_limit if ip_limit is not None else max(limit, 60)))
     with _account_db() as conn:
-        conn.execute("CREATE TABLE IF NOT EXISTS auth_attempts (key TEXT NOT NULL, attempted_at INTEGER NOT NULL)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS auth_attempts (key TEXT NOT NULL, attempted_at INTEGER NOT NULL)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_auth_attempts_key_time ON auth_attempts(key, attempted_at)"
+        )
+        # Acquire the SQLite write reservation before counting so concurrent workers
+        # cannot all pass the same remaining slot.
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute("DELETE FROM auth_attempts WHERE attempted_at < ?", (now - window_seconds,))
-        count = conn.execute("SELECT COUNT(*) FROM auth_attempts WHERE key=? AND attempted_at>?",
-                             (key, now - window_seconds)).fetchone()[0]
-        if count >= limit:
-            raise HTTPException(429, "Too many account attempts. Please wait 15 minutes and try again.")
-        conn.execute("INSERT INTO auth_attempts(key,attempted_at) VALUES(?,?)", (key, now))
+        for scope_key, scope_limit in scopes:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM auth_attempts WHERE key=? AND attempted_at>?",
+                (scope_key, now - window_seconds),
+            ).fetchone()[0]
+            if count >= scope_limit:
+                raise HTTPException(
+                    429, "Too many account attempts. Please wait 15 minutes and try again."
+                )
+        conn.executemany(
+            "INSERT INTO auth_attempts(key,attempted_at) VALUES(?,?)",
+            [(scope_key, now) for scope_key, _ in scopes],
+        )
+
 
 def _account_attempt_key(request: Request, email: str) -> str:
     ip = request.client.host if request.client else "unknown"
     return hashlib.sha256((ip + "|" + email.strip().lower()).encode()).hexdigest()
+
+
+def _account_ip_attempt_key(request: Request) -> str:
+    ip = request.client.host if request.client else "unknown"
+    return hashlib.sha256(("account-ip|" + ip).encode()).hexdigest()
 
 def _public_registration_enabled() -> bool:
     """Keep unverified public sign-ups closed until email verification is implemented."""
@@ -1342,7 +1375,7 @@ def account_register(body: AccountCredentials, request: Request, response: Respo
     if not _public_registration_enabled():
         raise HTTPException(503, "New account registration is temporarily closed until email verification is available. Existing accounts can still sign in.")
     email = body.email.strip().lower()
-    _account_rate_limit(_account_attempt_key(request, email), limit=5)
+    _account_rate_limit(_account_attempt_key(request, email), limit=5, ip_key=_account_ip_attempt_key(request), ip_limit=15)
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         raise HTTPException(422, "Enter a valid email address.")
     if len(body.password) < 12 or not re.search(r"[A-Za-z]", body.password) or not re.search(r"\d", body.password):
@@ -1362,7 +1395,7 @@ def account_register(body: AccountCredentials, request: Request, response: Respo
 @app.post("/api/account/login")
 def account_login(body: AccountCredentials, request: Request, response: Response):
     email = body.email.strip().lower()
-    _account_rate_limit(_account_attempt_key(request, email), limit=10)
+    _account_rate_limit(_account_attempt_key(request, email), limit=10, ip_key=_account_ip_attempt_key(request), ip_limit=60)
     with _account_db() as conn:
         row = conn.execute("SELECT id,email,password_hash,password_salt FROM users WHERE email=?", (email,)).fetchone()
     if row:
