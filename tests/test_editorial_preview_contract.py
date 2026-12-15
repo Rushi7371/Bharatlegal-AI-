@@ -281,6 +281,19 @@ class EditorialPreviewContractTests(unittest.TestCase):
                 for target in targets:
                     self.assertIn('href="' + target + '"', html)
 
+    def test_workspace_privacy_navigation_and_backend_consent_gates_are_real(self):
+        app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('@app.get("/privacy")', app_source)
+        self.assertIn('BASE / "static" / "privacy.html"', app_source)
+        exam = (ROOT / "static" / "editorial-preview" / "exam-academy.html").read_text(encoding="utf-8")
+        matters = (ROOT / "static" / "editorial-preview" / "matter-document-desk.html").read_text(encoding="utf-8")
+        self.assertIn('href="/privacy"', exam)
+        self.assertIn('href="/privacy"', matters)
+        self.assertIn('_require_privacy_consent(request, "ai_processing")', app_source)
+        self.assertIn('_require_privacy_consent(request, "cloud_matter_storage")', app_source)
+        self.assertIn("cloud matter-storage consent enabled", matters)
+        self.assertIn("guest_consent:true", exam)
+
     def test_workspace_status_messages_are_announced_accessibly(self):
         workspace_names = (
             "research-workspace.html",
