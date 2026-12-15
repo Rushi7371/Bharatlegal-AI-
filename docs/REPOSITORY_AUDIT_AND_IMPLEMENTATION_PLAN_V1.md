@@ -226,3 +226,11 @@ Railway reports deployment and replica health, not full application correctness.
 3. Check /api/bhashini/status and /api/courts/data-status.
 4. Run a controlled provider request only in staging, with explicit cost and data controls.
 5. Verify current deployed source SHA against the repository and confirm a rollback plan.
+
+
+### Additional deployment configuration discrepancy
+
+- The repository's railway.json specifies the Dockerfile builder, Uvicorn start command and /api/health health check.
+- The live Railway service description currently reports builder RAILPACK and does not expose those same start/health fields in the returned service config.
+- This may reflect dashboard-level configuration overriding repository configuration. It must be reconciled before changing the builder: inspect Railway build/deploy settings, confirm the actual deployed image/build logs, and verify that the runtime includes the Dockerfile's Tesseract language packs and other system dependencies.
+- Do not switch the live builder or redeploy until the discrepancy is understood and a rollback is available.
