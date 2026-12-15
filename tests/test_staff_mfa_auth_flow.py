@@ -66,9 +66,13 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
     def test_password_reauthenticated_enrollment_confirms_and_unlocks_staff_session(self):
         request = request_with_cookie(self.token)
         with patch("app.main._ACCOUNT_DB", self.db), self._env():
-            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request, Response())
+            enrollment_response = Response()
+            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request, enrollment_response)
+            self.assertEqual(enrollment_response.headers["Cache-Control"], "no-store, max-age=0")
             code = totp_at(enrollment["secret"], int(time.time()))
-            confirmed = staff_mfa_enroll_confirm(StaffMfaEnrollmentConfirmation(password=self.password, code=code), request, Response())
+            confirmation_response = Response()
+            confirmed = staff_mfa_enroll_confirm(StaffMfaEnrollmentConfirmation(password=self.password, code=code), request, confirmation_response)
+            self.assertEqual(confirmation_response.headers["Cache-Control"], "no-store, max-age=0")
             self.assertTrue(confirmed["enabled"])
             self.assertEqual(len(confirmed["recovery_codes"]), 10)
             staff = _require_staff(request)
@@ -141,7 +145,7 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
             "os.environ", {"BHARATLEGAL_ADMIN_EMAILS": self.user["email"]}, clear=True
         ):
             with self.assertRaises(HTTPException) as caught:
-                staff_mfa_enroll(StaffMfaPassword(password=self.password), request)
+                staff_mfa_enroll(StaffMfaPassword(password=self.password), request, Response())
         self.assertEqual(caught.exception.status_code, 503)
 
 
