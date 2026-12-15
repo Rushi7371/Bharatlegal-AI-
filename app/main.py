@@ -58,6 +58,8 @@ from app.chhatrapati_sambhajinagar_city_stations import search_chhatrapati_sambh
 from app.mumbai_city_police_stations import search_mumbai_city_police_stations
 from app.chhatrapati_sambhajinagar_rural_stations import search_chhatrapati_sambhajinagar_rural_stations
 
+from app.csrf_protection import SameOriginCsrfMiddleware
+
 from app.runtime_config import (
     BASE,
     _ACCOUNT_DB,
@@ -67,6 +69,7 @@ from app.runtime_config import (
 )
 
 app = FastAPI(title="BharatLegal AI", version="0.3.0", description="India-focused legal workflow assistant")
+app.add_middleware(SameOriginCsrfMiddleware)
 
 # Persistent user accounts and cloud-synchronised matter records.
 import sqlite3, secrets, hashlib, hmac, time, re
