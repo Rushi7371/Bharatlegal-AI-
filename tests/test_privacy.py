@@ -55,6 +55,18 @@ class PrivacyFoundationTests(unittest.TestCase):
         self.assertEqual(result["stored_matters"][0]["id"], "matter-own")
         self.assertIn("does not include provider-side copies", result["scope_note"])
 
+    def test_export_discloses_omitted_sensitive_account_categories(self):
+        with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
+            result = privacy_export(fake_request())
+        note = result["scope_note"]
+        self.assertIn("not a complete account archive", note)
+        self.assertIn("matter-share grants", note)
+        self.assertIn("encrypted matter documents", note)
+        self.assertIn("private FIR records", note)
+        self.assertIn("advocate application data", note)
+        self.assertIn("separate court database", note)
+        self.assertIn("MFA secrets", note)
+
     def test_dashboard_is_account_scoped_and_initially_has_no_optional_grants(self):
         with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
             result = privacy_dashboard(fake_request())
