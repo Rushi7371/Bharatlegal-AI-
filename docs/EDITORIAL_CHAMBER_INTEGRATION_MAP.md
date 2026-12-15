@@ -232,3 +232,14 @@ The FIR Register now includes an expandable case-file workspace per saved record
 - CI runs the isolated Python static contract suite and validates inline JavaScript syntax for every top-level HTML page in `static/editorial-preview/` using Node.js.
 - These checks are intentionally static. They do not replace browser/device testing, authenticated API integration tests, OCR/provider verification, security review or production smoke tests.
 - The first CI execution exposed two stale test expectations that did not match the actual implemented draft payload and matter-ID expression. Those assertions were corrected to check the current source contract; the next workflow run is being evaluated.
+
+## Shared mobile usability hardening
+
+The opt-in Editorial Chamber stylesheet now adds cross-workspace mobile safeguards without changing the production application's global styles:
+- 16px form-control text on narrow screens to avoid mobile browser auto-zoom on focus.
+- Minimum 44px input/select/textarea height and 42px button targets for touch use.
+- Horizontal overflow containment and safe wrapping for long legal text, code, and headings.
+- Responsive overflow handling for wide tables and preformatted provider responses.
+- Strong visible keyboard focus and reduced-motion support.
+
+These are shared CSS-level safeguards, not a substitute for device/browser visual QA. The original Stitch mobile HTML screens remain design references and are not represented as imported production components.
