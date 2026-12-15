@@ -1274,6 +1274,12 @@ def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Requ
     if _configured_account_role(user["email"]) == "user":
         raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
     key = _staff_mfa_encryption_key()
+    _account_rate_limit(
+        _account_attempt_key(request, user["email"] + ":staff-mfa-enroll-confirm"),
+        limit=10,
+        ip_key=_account_ip_attempt_key(request),
+        ip_limit=30,
+    )
     _staff_reauthentication(user["id"], body.password)
     codes = generate_recovery_codes()
     token = request.cookies.get(_SESSION_COOKIE, "")
