@@ -83,6 +83,12 @@ Other useful existing routes:
 - This is groundwork, not a claim that the Stitch screens have been integrated or deployed.
 
 
+## Browser response security headers added
+
+The FastAPI application now adds baseline response headers: MIME sniffing protection, clickjacking protection, a restrictive referrer policy, and disabled camera/microphone/geolocation permissions. HSTS is emitted only when the ASGI request scheme is HTTPS. A regression test checks the baseline headers on the health endpoint.
+
+These headers are defense-in-depth; they do not replace CSRF protections, authentication/authorization testing, a tailored Content Security Policy, TLS/proxy verification, or a security review. The preview uses inline scripts and styles, so a CSP must be designed and tested before enforcement rather than added as a breaking default.
+
 ## Preview QA added
 
 A standard-library static contract test is now included at `tests/test_editorial_preview_contract.py`.
