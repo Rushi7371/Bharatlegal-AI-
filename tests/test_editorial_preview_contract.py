@@ -1,0 +1,51 @@
+"""Contract checks for the isolated Editorial Chamber dashboard preview.
+
+Run with: python -m unittest discover -s tests -p 'test_*.py'
+These checks are intentionally static; they do not claim to test live provider credentials,
+authenticated account data, browser rendering, or production deployment.
+"""
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DASHBOARD = ROOT / "static" / "editorial-preview" / "index.html"
+
+
+class EditorialPreviewContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = DASHBOARD.read_text(encoding="utf-8")
+
+    def test_preview_is_separate_from_existing_workspace(self):
+        self.assertIn('href="/"', self.html)
+        self.assertIn('href="/classic"', self.html)
+        self.assertIn("Design preview.", self.html)
+
+    def test_mobile_layout_and_keyboard_focus_are_present(self):
+        self.assertIn("@media(max-width:720px)", self.html)
+        self.assertIn(":focus-visible", self.html)
+
+    def test_english_and_marathi_toggle_are_present(self):
+        self.assertIn('id="language-toggle"', self.html)
+        self.assertIn('let activeLanguage="en"', self.html)
+        self.assertIn("तुमचे कायदेशीर कार्यक्षेत्र", self.html)
+
+    def test_dashboard_uses_verified_account_endpoints(self):
+        self.assertIn("check('/api/health')", self.html)
+        self.assertIn("check('/api/matters')", self.html)
+        self.assertIn("check('/api/saved-cases')", self.html)
+        self.assertIn("m.data?.matters", self.html)
+        self.assertIn("c.data?.cases", self.html)
+
+    def test_ai_status_does_not_claim_live_inference(self):
+        self.assertIn("live inference not tested", self.html)
+        self.assertIn("Key present", self.html)
+
+    def test_no_browser_embedded_provider_secret(self):
+        self.assertNotIn("AIza", self.html)
+        self.assertNotIn("sk-", self.html)
+
+
+if __name__ == "__main__":
+    unittest.main()
