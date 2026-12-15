@@ -11,7 +11,9 @@ from app.main import (
     police_fir_legal_hold_create, police_fir_legal_hold_release,
     police_fir_legal_hold_audit, police_fir_record_delete,
     delete_police_fir_timeline_event, delete_police_fir_document_checklist_item,
-    delete_police_fir_document,
+    delete_police_fir_document, add_police_fir_timeline_event,
+    update_police_fir_document_checklist_item, confirm_police_fir_timeline_event,
+    PoliceFIRTimelineEventCreate, PoliceFIRDocumentChecklistItem,
     PoliceFIRLegalHoldCreate, PoliceFIRLegalHoldRelease,
 )
 
@@ -145,6 +147,32 @@ class PoliceFIRLegalHoldTests(unittest.TestCase):
                 self.assertEqual(conn.execute(
                     "SELECT status FROM police_fir_legal_holds WHERE id=?",(hold["hold_id"],)
                 ).fetchone()["status"],"active")
+
+    def test_active_hold_blocks_timeline_checklist_and_confirmation_mutations(self):
+        with patch("app.main._ACCOUNT_DB",self.db), \\
+             patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"a"*40}), \\
+             patch("app.main._require_privacy_consent",return_value=self.user):
+            hold = police_fir_legal_hold_create(
+                PoliceFIRLegalHoldCreate(record_id="fir-1",reason="Preserve all evidence for pending proceedings."),
+                request_with_admin_token()
+            )
+            operations = (
+                lambda: add_police_fir_timeline_event(
+                    "fir-1",PoliceFIRTimelineEventCreate(event_date="2026-12-02",description="New event record"),user_request()),
+                lambda: update_police_fir_document_checklist_item(
+                    "fir-1","check-1",PoliceFIRDocumentChecklistItem(document_type="Updated FIR copy",status="received"),user_request()),
+                lambda: confirm_police_fir_timeline_event("fir-1","timeline-1",{"confirmation_note":"Checked against source"},user_request()),
+            )
+            for operation in operations:
+                with self.subTest(operation=operation), self.assertRaises(HTTPException) as caught:
+                    operation()
+                self.assertEqual(caught.exception.status_code,423)
+                self.assertEqual(caught.exception.detail["code"],"LEGAL_HOLD_ACTIVE")
+            with _account_db() as conn:
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM police_fir_timeline_events WHERE record_id='fir-1'").fetchone()[0],1)
+                self.assertEqual(conn.execute("SELECT document_type,status FROM police_fir_document_checklist WHERE id='check-1'").fetchone()["document_type"],"FIR copy")
+                self.assertEqual(conn.execute("SELECT verification_status FROM police_fir_timeline_events WHERE id='timeline-1'").fetchone()["verification_status"],"needs_review")
+                self.assertEqual(conn.execute("SELECT status FROM police_fir_legal_holds WHERE id=?",(hold["hold_id"],)).fetchone()["status"],"active")
 
     def test_release_with_reason_allows_later_delete_and_keeps_hold_audit(self):
         with patch("app.main._ACCOUNT_DB",self.db), \
