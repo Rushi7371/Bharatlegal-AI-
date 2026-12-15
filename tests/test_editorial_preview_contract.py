@@ -81,7 +81,7 @@ class EditorialPreviewContractTests(unittest.TestCase):
         html = page.read_text(encoding="utf-8")
         self.assertIn('fetch("/api/draft"', html)
         self.assertIn("document_type:", html)
-        self.assertIn("jurisdiction:", html)
+        self.assertIn("facts,jurisdiction,tone:", html)
         self.assertIn("facts,", html)
         self.assertIn('"/api/draft/export/"+kind', html)
         self.assertIn("PRIVACY", html.upper())
@@ -147,7 +147,7 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("cloud matter-storage consent", html)
         self.assertIn("12 MB", html)
         self.assertIn("legal holds can block deletion", html)
-        self.assertIn("matter:"+ "crypto.randomUUID()", html)
+        self.assertIn('"matter:"+crypto.randomUUID()', html)
         self.assertIn("application/json", html)
 
     def test_dashboard_links_to_matter_document_desk(self):
