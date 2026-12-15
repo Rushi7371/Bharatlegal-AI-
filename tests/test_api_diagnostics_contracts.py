@@ -19,7 +19,7 @@ from app.bhashini import bhashini_status, router as bhashini_router
 
 class ApiDiagnosticsContractTests(unittest.TestCase):
     def _csrf_request(self, method="POST", headers=None):
-        values = [(b"host", b"testserver"), (b"cookie", b"session=test-session")]
+        values = [(b"host", b"testserver"), (b"cookie", b"bharatlegal_session=test-session")]
         values.extend(headers or [])
         return Request({
             "type": "http",
