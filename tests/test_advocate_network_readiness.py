@@ -24,6 +24,32 @@ class AdvocateNetworkReadinessTests(unittest.TestCase):
         self.assertNotIn("<form", page.lower())
         self.assertNotIn('type="submit"', page.lower())
 
+
+    def test_connect_exposes_client_and_advocate_local_preparation_tabs(self):
+        page = (ROOT / "static" / "advocate-network.html").read_text()
+        for element_id in (
+            "clientTab", "advocateTab", "clientPanel", "advocatePanel",
+            "buildBrief", "downloadBrief", "clearBrief", "briefPreview",
+            "buildAdvocate", "downloadAdvocate", "clearAdvocate",
+        ):
+            self.assertIn(f'id="{element_id}"', page)
+        self.assertIn("aria-selected", page)
+        self.assertIn("role=\"tabpanel\"", page)
+        self.assertIn("BHARATLEGAL CONNECT — PRIVATE MATTER PREPARATION", page)
+        self.assertIn("BHARATLEGAL CONNECT — PRIVATE ADVOCATE INFORMATION SHEET", page)
+
+    def test_connect_drafts_are_browser_local_and_clearable(self):
+        page = (ROOT / "static" / "advocate-network.html").read_text()
+        self.assertIn("Nothing is submitted to BharatLegal servers", page)
+        self.assertIn("Nothing has been submitted", page)
+        self.assertIn("Nothing was transmitted", page)
+        self.assertIn("URL.createObjectURL", page)
+        self.assertIn("clearBrief", page)
+        self.assertIn("clearAdvocate", page)
+        self.assertNotIn("fetch(", page)
+        self.assertNotIn("XMLHttpRequest", page)
+        self.assertNotIn("sendBeacon", page)
+
     def test_verification_desk_is_non_persistent_demo_only(self):
         page = (ROOT / "static" / "advocate-verification-desk.html").read_text()
         workspace = (ROOT / "static" / "workspace.html").read_text()
