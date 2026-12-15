@@ -10,6 +10,7 @@ from app.msme_compliance import build_issue_map as build_msme_issue_map, SOURCES
 from app.maharashtra_police_coverage import maharashtra_police_coverage
 from app.newsroom import router as newsroom_router
 from app.bhashini import router as bhashini_router
+from app.bhashini import bhashini_status as _bhashini_status
 from app.matter_sharing import router as matter_sharing_router, ensure_schema as _matter_share_schema, access as _matter_access
 from app.police_data import public_police_catalogue
 from app.maharashtra_police_units import list_maharashtra_police_units
@@ -3609,6 +3610,11 @@ def mobile_redirect():
 
 app.include_router(newsroom_router)
 app.include_router(bhashini_router)
+
+# Keep the lightweight provider status route explicit for diagnostics and health checks.
+@app.get("/api/bhashini/status", include_in_schema=False, name="bhashini_status_diagnostic")
+def bhashini_status_diagnostic():
+    return _bhashini_status()
 app.include_router(matter_sharing_router)
 
 @app.get("/news", include_in_schema=False)
