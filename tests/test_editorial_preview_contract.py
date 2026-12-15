@@ -146,7 +146,7 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('"/documents"', html)
         self.assertIn("cloud matter-storage consent", html)
         self.assertIn("12 MB", html)
-        self.assertIn("LEGAL_HOLD", html)
+        self.assertIn("legal holds can block deletion", html)
         self.assertIn("matter:"+ "crypto.randomUUID()", html)
         self.assertIn("application/json", html)
 
