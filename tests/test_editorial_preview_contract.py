@@ -19,7 +19,8 @@ class EditorialPreviewContractTests(unittest.TestCase):
 
     def test_primary_dashboard_and_legacy_fallback_routes_are_wired(self):
         app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-        self.assertIn('BASE / "static" / "editorial-preview" / "index.html"', app_source)
+        self.assertIn('BASE / "static" / "redesign-preview" / "index.html"', app_source)
+        self.assertIn('@app.get("/redesign-preview/", include_in_schema=False)', app_source)
         self.assertIn('@app.get("/classic", include_in_schema=False)', app_source)
         self.assertIn('BASE / "static" / "workspace.html"', app_source)
         self.assertIn('@app.get("/legacy", include_in_schema=False)', app_source)
@@ -336,6 +337,64 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("confirmation_note", html)
         self.assertIn("needs_review", html)
         self.assertIn("user_confirmed", html)
+
+
+    def test_bharatlegal_connect_citizen_workspace_saves_and_lists_private_matters(self):
+        page = ROOT / "static" / "redesign-preview" / "index.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('id="saveClientMatter"', html)
+        self.assertIn('id="refreshCitizenMatters"', html)
+        self.assertIn("citizenBriefData()", html)
+        self.assertIn("type:'citizen_matter_brief'", html)
+        self.assertIn("api('/api/matters/'+encodeURIComponent(id)", html)
+        self.assertIn("api('/api/matters')", html)
+        self.assertIn("filter(m=>m.type==='citizen_matter_brief')", html)
+        self.assertIn("cloud matter-storage consent", html)
+        self.assertIn("not end-to-end encrypted", html)
+        self.assertIn("do not enter highly sensitive, confidential or privileged details", html)
+        app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('@app.put("/api/matters/{matter_id}")', app_source)
+        self.assertIn('@app.get("/api/matters")', app_source)
+        self.assertIn('_require_privacy_consent(request, "cloud_matter_storage")', app_source)
+
+    def test_matter_document_desk_has_live_accessible_search(self):
+        page = ROOT / "static" / "editorial-preview" / "matter-document-desk.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('id="matter-search"', html)
+        self.assertIn('type="search"', html)
+        self.assertIn('addEventListener("input",renderList)', html)
+        self.assertIn("d.client,d.title,d.court,d.case_number,d.status,m.type,m.issue,m.jurisdiction", html)
+        self.assertIn("No matters match that search", html)
+
+
+    def test_primary_workspace_has_account_access_and_matter_crud_controls(self):
+        page = ROOT / "static" / "redesign-preview" / "index.html"
+        html = page.read_text(encoding="utf-8")
+        for marker in (
+            'id="authBackdrop"', 'id="loginForm"', "'/api/account/login'",
+            "'/api/account/me'", "'/api/account/logout'",
+            'id="matterTitle"', 'id="saveMatter"', 'id="matterRows"',
+            "'/api/matters/'+encodeURIComponent(id)",
+            "data-delete-matter", "'/api/matters/'+encodeURIComponent(id),{method:'DELETE'}",
+            "Public registration remains closed.",
+            'id="bootstrapPanel"', 'id="bootstrapForm"', 'id="bootstrapToken"',
+            "'/api/account/bootstrap-status'", "'/api/account/bootstrap'",
+            'id="storageText"', 'id="courtText"', 'id="courtConnectivity"',
+            'id="bhashiniText"', "'Live inference not tested'", "'/api/system/storage-health'",
+            "'/api/courts/data-status'", "'/api/bhashini/status'", "'/api/courts/provider-health'",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, html)
+        app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('@app.post("/api/account/login")', app_source)
+        self.assertIn('@app.post("/api/account/bootstrap")', app_source)
+        self.assertIn('@app.get("/api/account/bootstrap-status")', app_source)
+        self.assertIn('BEGIN IMMEDIATE', app_source)
+        self.assertIn('bootstrap_admins', app_source)
+        self.assertIn('@app.get("/api/account/me")', app_source)
+        self.assertIn('@app.put("/api/matters/{matter_id}")', app_source)
+        self.assertIn('@app.delete("/api/matters/{matter_id}")', app_source)
+        self.assertIn('cloud_matter_storage', app_source)
 
 if __name__ == "__main__":
     unittest.main()

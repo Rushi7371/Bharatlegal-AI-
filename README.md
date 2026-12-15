@@ -54,6 +54,7 @@ Set secrets in the deployment platform's secret-variable store. Never commit cre
 | `BHARATLEGAL_SESSION_SECRET` | Required for account/session functionality; use a high-entropy value of at least 32 characters. |
 | `BHARATLEGAL_DB_PATH` | SQLite database path. On Railway, use `/app/data/bharatlegal.sqlite3` on the persistent volume. |
 | `BHARATLEGAL_ALLOW_UNVERIFIED_SIGNUPS` | Keep unset/false in production; true is only for a controlled private pilot. |
+| `BHARATLEGAL_BOOTSTRAP_TOKEN` | One-time high-entropy token for creating the first owner/admin account on an empty database. Remove it from Railway after setup. |
 | `BHARATLEGAL_PRIVACY_ADMIN_TOKEN` | Optional high-entropy secret (at least 32 characters) for operator-only privacy request review APIs. Configure only in Railway's secret-variable store; never commit or share it. Admin routes fail closed when unset. |
 | `BHARATLEGAL_PRIVACY_ADMIN_ID` | Optional non-secret reviewer label recorded in the privacy audit trail. |
 | `BHASHINI_USER_ID`, `BHASHINI_API_KEY`, `BHASHINI_PIPELINE_ID` | Bhashini user, API key and pipeline configuration. |
@@ -65,7 +66,7 @@ Mount a Railway volume at `/app/data` and set `BHARATLEGAL_DB_PATH=/app/data/bha
 
 Use `GET /api/system/storage-health` to check whether the configured database is inside the persistent mount and whether its directory is writable. A successful health response must be inspected; an attached volume alone does not prove that the application database is using it.
 
-Before public account registration is enabled, implement and verify email ownership/verification, password recovery and abuse controls. The production registration gate currently remains closed by default.
+Public account registration remains closed until email ownership verification and recovery are implemented. For the isolated new service only, the first owner can be provisioned through the one-time bootstrap flow: generate a token with `python -c "import secrets; print(secrets.token_urlsafe(48))"`, set it as `BHARATLEGAL_BOOTSTRAP_TOKEN` in Railway, open **Sign in → First-time owner setup**, and create the owner account. The endpoint is limited to an empty database, rate-limited, compares the token in constant time, serializes concurrent first-user creation, and grants admin only to that first account. Remove `BHARATLEGAL_BOOTSTRAP_TOKEN` from Railway after setup. Do not enable unverified public sign-ups.
 
 ## Verification
 
