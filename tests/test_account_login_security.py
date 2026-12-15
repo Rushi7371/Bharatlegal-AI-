@@ -43,6 +43,17 @@ class AccountLoginSecurityTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_valid_login_creates_a_session_for_the_matching_account(self):
+        with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._account_rate_limit"), patch(
+            "app.main._session_secret"
+        ), patch("app.main._new_session") as new_session:
+            result = account_login(
+                AccountCredentials(email=self.email, password=self.password),
+                login_request(), Response(),
+            )
+        self.assertEqual(result["user"], {"id": "known-user", "email": self.email})
+        new_session.assert_called_once()
+
     def test_valid_password_verifies(self):
         self.assertTrue(_verify_password(
             self.password, _password_digest(self.password, self.salt), self.salt.hex()
