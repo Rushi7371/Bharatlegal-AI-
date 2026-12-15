@@ -257,8 +257,8 @@ class EditorialPreviewContractTests(unittest.TestCase):
         for name in workspace_names:
             with self.subTest(workspace=name):
                 html = (ROOT / "static" / "editorial-preview" / name).read_text(encoding="utf-8")
-                ids = set(re.findall(r"\bid=['"]([^'"]+)['"]", html))
-                for target in re.findall(r"<label\b[^>]*\bfor=['"]([^'"]+)['"]", html):
+                ids = set(re.findall(r"\bid=['\"]([^'\"]+)['\"]", html))
+                for target in re.findall(r"<label\b[^>]*\bfor=['\"]([^'\"]+)['\"]", html):
                     self.assertIn(target, ids, f"{name}: label target #{target} does not exist")
 
     def test_fir_timeline_extraction_and_confirmation_use_verified_routes(self):
