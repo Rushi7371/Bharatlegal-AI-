@@ -161,3 +161,15 @@ The UI renders provider-returned JSON as text and does not manufacture case reco
 - Lesson and question generation support English, Marathi and Hindi through the existing backend prompt-language handling.
 
 The backend exposes `POST /api/exams/translate` for JSON payload translation; the current page requests the selected language directly from the generation endpoints rather than running a redundant second translation call. Guest practice consent is explicit and per request. This interface does not store attempts or progress as an account record because no exam-attempt persistence endpoint was found in the inspected backend. It does not claim official syllabus coverage or past-paper provenance.
+
+
+## Matter & Document Desk added
+
+- Isolated route: `/editorial-preview/matter-document-desk.html`; linked from the preview dashboard.
+- Matter listing and persistence use existing `GET /api/matters` and `PUT /api/matters/{matter_id}`. The frontend creates stable browser-generated matter IDs and stores structured client/party, title, court/forum, case number, status, next hearing and notes fields inside the existing `data` object.
+- Matter deletion uses existing `DELETE /api/matters/{matter_id}`.
+- Document upload/list/download/removal use existing `POST/GET /api/matters/{matter_id}/documents`, `GET /api/documents/{document_id}/download`, and `DELETE /api/documents/{document_id}`.
+- Upload UI enforces the backend's 12 MB maximum and PDF, DOCX, TXT, PNG, JPEG extension allowlist. It surfaces API errors, including legal-hold deletion blocks.
+- Existing backend consent enforcement remains authoritative. The user must be signed in and have the cloud matter-storage purpose enabled; the preview does not bypass consent.
+- The document deletion route is a soft delete; encrypted bytes can remain pending retention controls. The interface explains this.
+- No client CRM contact directory, billing, fee-memo, invoice, payment collection or calendar integration is claimed: those API routes were not found in the inspected backend. No backend routes or database schema were changed for this UI.
