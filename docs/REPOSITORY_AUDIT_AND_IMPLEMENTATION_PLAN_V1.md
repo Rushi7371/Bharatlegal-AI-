@@ -275,3 +275,40 @@ The six-route smoke test passing confirms those public page/health markers were 
 3. Keep the six-route read-only production smoke check in Stage 5 QA.
 4. Add a dedicated non-secret storage/provider diagnostics job only after defining which endpoints are safe to expose to CI and how their response is asserted.
 5. Prioritize route inventory, configuration/health tests and module boundaries before restructuring app/main.py.
+
+
+## 13. Expanded production smoke verification (15 December 2026)
+
+The smoke test was expanded from six route checks to nine checks by adding safe, read-only diagnostics:
+- `GET /api/system/storage-health`: requires the app's safe `ok` field to be true and reports only persistent-mount/database-existence/writability booleans.
+- `GET /api/bhashini/status`: checks the expected provider/configuration response schema and reports configured/enabled booleans without exposing credentials.
+- `GET /api/courts/data-status`: checks the provider/configuration response schema and reports only whether the partner key is configured.
+
+GitHub Actions Stage 5 QA run #581 on commit `8a84d957f55e8fd295fbe85c5add244672029e1d` completed successfully:
+- Full unittest regression job: success.
+- Read-only production route smoke job: success (all nine checks passed, because the script exits nonzero if any check fails).
+- Court data foundation checks run #414 on the same commit: success.
+
+The storage-health pass confirms that the running application's configured database directory is on the persistent mount and writable. The endpoint separately reports whether the database file exists; this is not a backup/restore verification. Bhashini/court status checks confirm route/schema availability and configuration booleans only; they do not prove authenticated provider connectivity or legal-data correctness.
+
+## 14. Revised Sprint 0 status
+
+**Completed with evidence**
+- [x] Full recursive Git tree inventory (231 entries; no truncation).
+- [x] Test/workflow inventory (85 test files; three workflows).
+- [x] Full unittest discovery regression suite passed in Stage 5 QA.
+- [x] Six original public production route checks passed.
+- [x] Expanded nine-check production smoke test passed, including storage-health and safe provider configuration endpoints.
+- [x] Court-data compilation, tests, police source-catalogue checks and source-registry validation passed.
+- [x] Railway production deployment and volume inventory inspected read-only.
+
+**Still outstanding**
+- [ ] Confirm database backup exists and complete a restore drill.
+- [ ] Confirm database file existence and review storage-health JSON evidence from CI logs.
+- [ ] Validate Bhashini credentials/pipeline and actual translation in a controlled staging environment.
+- [ ] Validate court-partner authenticated health and data correctness in staging.
+- [ ] Resolve Railway RAILPACK vs repository Dockerfile configuration discrepancy without changing production until tested.
+- [ ] Determine whether document encryption key is intentionally absent or must be provisioned; preserve existing ciphertext and never rotate without a migration plan.
+- [ ] Complete authentication/authorization, tenant isolation, dependency and security review.
+
+No production configuration, user data, volume contents, credentials or live deployment were modified during this sprint.
