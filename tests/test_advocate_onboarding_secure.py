@@ -124,6 +124,12 @@ class EncryptedAdvocateOnboardingTests(unittest.TestCase):
         audit = self.client.get(f"/api/advocates/staff/applications/{app_id}/audit").json()["events"]
         self.assertEqual([x["action"] for x in audit], ["submitted", "decision:needs_information"])
 
+    def test_reviewer_actions_fail_closed_when_operator_gate_is_disabled(self):
+        self.client.cookies.set("test_session", "reviewer")
+        os.environ["BHARATLEGAL_ADVOCATE_REVIEWER_WORKFLOW_ENABLED"] = "false"
+        response = self.client.get("/api/advocates/staff/applications")
+        self.assertEqual(response.status_code, 503)
+
     def test_missing_encryption_key_fails_closed(self):
         self.client.cookies.set("test_session", "applicant")
         os.environ.pop("BHARATLEGAL_DOCUMENT_ENCRYPTION_KEY", None)
