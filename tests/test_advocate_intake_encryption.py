@@ -7,10 +7,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from cryptography.fernet import Fernet
-from fastapi import FastAPI, HTTPException
-from fastapi.testclient import TestClient
+from fastapi import HTTPException
+from starlette.requests import Request
+from starlette.responses import Response
 
-from app.advocate_intake import build_advocate_router
+from app.advocate_intake import AdvocateApplicationInput, build_advocate_router
 
 
 class AdvocateIntakeSecurityTests(unittest.TestCase):
@@ -45,9 +46,19 @@ class AdvocateIntakeSecurityTests(unittest.TestCase):
                 conn.close()
 
         self.account_db = account_db
+        self.router = build_advocate_router(self.account_db, self.applicant, self.staff)
+        self.endpoints = {route.path: route.endpoint for route in self.router.routes}
 
     def tearDown(self):
         self.temp.cleanup()
+
+    @staticmethod
+    def request():
+        return Request({
+            "type": "http", "http_version": "1.1", "method": "POST", "scheme": "https",
+            "path": "/", "raw_path": b"/", "query_string": b"", "headers": [],
+            "server": ("testserver", 443), "client": ("testclient", 50000),
+        })
 
     @staticmethod
     def applicant(_request):
@@ -56,13 +67,6 @@ class AdvocateIntakeSecurityTests(unittest.TestCase):
     @staticmethod
     def staff(_request):
         return {"id": "staff-1", "role": "admin"}
-
-    def build_client(self, require_staff=None):
-        app = FastAPI()
-        app.include_router(build_advocate_router(
-            self.account_db, self.applicant, require_staff or self.staff
-        ))
-        return TestClient(app)
 
     def payload(self):
         return {
@@ -80,11 +84,11 @@ class AdvocateIntakeSecurityTests(unittest.TestCase):
 
     def test_application_is_encrypted_and_staff_review_requires_gate(self):
         with patch.dict(os.environ, {"BHARATLEGAL_ADVOCATE_DATA_ENCRYPTION_KEY": self.key}):
-            client = self.build_client()
-            submitted = client.post("/api/advocate/applications", json=self.payload())
-            self.assertEqual(submitted.status_code, 200, submitted.text)
-            app_id = submitted.json()["application_id"]
-
+            response = Response()
+            submitted = self.endpoints["/api/advocate/applications"](
+                AdvocateApplicationInput(**self.payload()), self.request(), response
+            )
+            app_id = submitted["application_id"]
             with self.account_db() as conn:
                 row = conn.execute(
                     "SELECT encrypted_payload,status FROM advocate_applications WHERE id=?",
@@ -98,19 +102,20 @@ class AdvocateIntakeSecurityTests(unittest.TestCase):
             self.assertNotIn(b"Test Advocate", bytes(row["encrypted_payload"]))
             self.assertGreaterEqual(audit_count, 1)
 
-            own = client.get("/api/advocate/applications/me")
-            self.assertEqual(own.status_code, 200)
-            self.assertEqual(own.json()["application"]["status"], "pending")
-
-            queue = client.get("/api/advocate/staff/applications")
-            self.assertEqual(queue.status_code, 200, queue.text)
-            self.assertEqual(queue.json()["applications"][0]["application"]["full_name"], "Test Advocate")
+            own = self.endpoints["/api/advocate/applications/me"](self.request(), Response())
+            self.assertEqual(own["application"]["status"], "pending")
+            queue = self.endpoints["/api/advocate/staff/applications"](
+                self.request(), Response(), "pending", 50
+            )
+            self.assertEqual(queue["applications"][0]["application"]["full_name"], "Test Advocate")
 
     def test_missing_key_fails_closed_without_storing_plaintext(self):
         with patch.dict(os.environ, {}, clear=True):
-            client = self.build_client()
-            response = client.post("/api/advocate/applications", json=self.payload())
-            self.assertEqual(response.status_code, 503)
+            with self.assertRaises(HTTPException) as caught:
+                self.endpoints["/api/advocate/applications"](
+                    AdvocateApplicationInput(**self.payload()), self.request(), Response()
+                )
+            self.assertEqual(caught.exception.status_code, 503)
             with self.account_db() as conn:
                 tables = conn.execute(
                     "SELECT name FROM sqlite_master WHERE type='table' AND name='advocate_applications'"
@@ -120,19 +125,23 @@ class AdvocateIntakeSecurityTests(unittest.TestCase):
     def test_staff_queue_uses_injected_mfa_gate(self):
         def deny_staff(_request):
             raise HTTPException(403, "STAFF_MFA_STEP_UP_REQUIRED")
+        router = build_advocate_router(self.account_db, self.applicant, deny_staff)
+        endpoint = next(r.endpoint for r in router.routes if r.path == "/api/advocate/staff/applications")
         with patch.dict(os.environ, {"BHARATLEGAL_ADVOCATE_DATA_ENCRYPTION_KEY": self.key}):
-            client = self.build_client(require_staff=deny_staff)
-            response = client.get("/api/advocate/staff/applications")
-            self.assertEqual(response.status_code, 403)
-            self.assertEqual(response.json()["detail"], "STAFF_MFA_STEP_UP_REQUIRED")
+            with self.assertRaises(HTTPException) as caught:
+                endpoint(self.request(), Response(), "pending", 50)
+        self.assertEqual(caught.exception.status_code, 403)
+        self.assertEqual(caught.exception.detail, "STAFF_MFA_STEP_UP_REQUIRED")
 
     def test_withdrawal_removes_encrypted_application_payload(self):
         with patch.dict(os.environ, {"BHARATLEGAL_ADVOCATE_DATA_ENCRYPTION_KEY": self.key}):
-            client = self.build_client()
-            submitted = client.post("/api/advocate/applications", json=self.payload())
-            self.assertEqual(submitted.status_code, 200, submitted.text)
-            withdrawn = client.post("/api/advocate/applications/me/withdraw", json={})
-            self.assertEqual(withdrawn.status_code, 200, withdrawn.text)
+            submitted = self.endpoints["/api/advocate/applications"](
+                AdvocateApplicationInput(**self.payload()), self.request(), Response()
+            )
+            withdrawn = self.endpoints["/api/advocate/applications/me/withdraw"](
+                self.request(), Response()
+            )
+            self.assertEqual(withdrawn["status"], "withdrawn")
             with self.account_db() as conn:
                 row = conn.execute(
                     "SELECT encrypted_payload,status FROM advocate_applications WHERE user_id='applicant-1'"
@@ -146,9 +155,9 @@ class AdvocateIntakeSecurityTests(unittest.TestCase):
 
     def test_audit_log_rejects_mutation(self):
         with patch.dict(os.environ, {"BHARATLEGAL_ADVOCATE_DATA_ENCRYPTION_KEY": self.key}):
-            client = self.build_client()
-            submitted = client.post("/api/advocate/applications", json=self.payload())
-            self.assertEqual(submitted.status_code, 200, submitted.text)
+            self.endpoints["/api/advocate/applications"](
+                AdvocateApplicationInput(**self.payload()), self.request(), Response()
+            )
             with self.account_db() as conn:
                 app_id = conn.execute("SELECT id FROM advocate_applications").fetchone()[0]
                 with self.assertRaises(sqlite3.IntegrityError):
