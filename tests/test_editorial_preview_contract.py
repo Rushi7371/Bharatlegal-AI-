@@ -376,7 +376,7 @@ class EditorialPreviewContractTests(unittest.TestCase):
             'id="matterTitle"', 'id="saveMatter"', 'id="matterRows"',
             "'/api/matters/'+encodeURIComponent(id)",
             "data-delete-matter", "'/api/matters/'+encodeURIComponent(id),{method:'DELETE'}",
-            "New account registration is temporarily closed",
+            "Public registration remains closed.",
             'id="bootstrapPanel"', 'id="bootstrapForm"', 'id="bootstrapToken"',
             "'/api/account/bootstrap-status'", "'/api/account/bootstrap'",
             'id="storageText"', 'id="courtText"', 'id="courtConnectivity"',
