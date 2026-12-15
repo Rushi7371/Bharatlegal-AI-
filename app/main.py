@@ -3928,6 +3928,9 @@ app.include_router(newsroom_router)
 app.include_router(bhashini_router)
 app.include_router(matter_sharing_router)
 
+from app.advocate_intake import build_advocate_router
+app.include_router(build_advocate_router(_account_db, _current_user, _require_staff))
+
 @app.get("/news", include_in_schema=False)
 def newsroom_page():
     return FileResponse(BASE / "static" / "news.html")
@@ -3947,6 +3950,20 @@ def advocate_verification_desk_page():
 @app.get("/advocate-network", include_in_schema=False)
 def advocate_network_page():
     return FileResponse(BASE / "static" / "advocate-network.html", headers={"Cache-Control": "no-store"})
+
+@app.get("/account", include_in_schema=False, name="account_page")
+def account_page():
+    return FileResponse(BASE / "static" / "account.html", headers={"Cache-Control": "no-store, private"})
+
+@app.get("/advocate-application", include_in_schema=False, name="advocate_application_page")
+def advocate_application_page(request: Request):
+    try:
+        _current_user(request)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            return RedirectResponse(url="/account?next=%2Fadvocate-application", status_code=303)
+        raise
+    return FileResponse(BASE / "static" / "advocate-application.html", headers={"Cache-Control": "no-store, private"})
 
 @app.get("/connect", include_in_schema=False)
 def connect_page():
