@@ -115,8 +115,21 @@ function showOut(id,data){document.getElementById(id).textContent=typeof data===
 
 // Authenticated, encrypted advocate application workflow.
 async function refreshAdvocateApplication(){
- try{const data=await api('/api/advocates/applications/me');const a=data.application;showOut('advocateAppStatus',a?{status:a.status,full_name:a.full_name,bar_council:a.bar_council,practice_areas:a.practice_areas,reviewer_note:a.reviewer_note||'No reviewer note yet',updated_at:a.updated_at}:'No application found for this signed-in account.');}
- catch(e){showOut('advocateAppStatus',e.message);}
+ try{
+  const data=await api('/api/advocates/applications/me');const a=data.application;
+  if(a&&a.status!=='withdrawn'){
+   document.getElementById('appFullName').value=a.full_name||'';
+   document.getElementById('appBarCouncil').value=a.bar_council||'';
+   document.getElementById('appEnrollment').value=a.enrollment_number||'';
+   document.getElementById('appYear').value=a.enrollment_year||'';
+   document.getElementById('appState').value=a.practice_state||'';
+   document.getElementById('appCity').value=a.practice_city||'';
+   document.getElementById('appAreas').value=(a.practice_areas||[]).join(', ');
+   document.getElementById('appEvidence').value=a.evidence_reference||'';
+   document.getElementById('appDeclaration').checked=true;
+  }
+  showOut('advocateAppStatus',a?{status:a.status,full_name:a.full_name,bar_council:a.bar_council,practice_city:a.practice_city,practice_areas:a.practice_areas,reviewer_note:a.reviewer_note||'No reviewer note yet',updated_at:a.updated_at}:'No application found for this signed-in account.');
+ }catch(e){showOut('advocateAppStatus',e.message);}
 }
 document.getElementById('submitAdvocateApp').onclick=async()=>{
  const areas=document.getElementById('appAreas').value.split(',').map(x=>x.trim()).filter(Boolean);
