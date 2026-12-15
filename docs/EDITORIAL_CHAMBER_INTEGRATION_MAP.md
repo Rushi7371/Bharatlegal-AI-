@@ -89,6 +89,10 @@ The FastAPI application now adds baseline response headers: MIME sniffing protec
 
 These headers are defense-in-depth; they do not replace authentication/authorization testing, a tailored Content Security Policy, TLS/proxy verification, or a security review. A cookie-session CSRF guard now rejects unsafe `/api/*` requests carrying the session cookie unless the `Origin` (or fallback `Referer`) host matches the request host. This protects browser cookie-authenticated writes against cross-origin form submissions and origin-less requests. Non-cookie API clients are not affected. Reverse-proxy and browser integration testing is still required before release. The preview uses inline scripts and styles, so a CSP must be designed and tested before enforcement rather than added as a breaking default.
 
+## Production backup blocker
+
+The production Railway volume is mounted at `/app/data`, but the workspace currently has no volume backups or backup schedule. Railway reports that manual backups and scheduled backups require a Pro workspace; the attempted pre-release backup was refused and did not change production. Do not deploy data-affecting changes until the owner enables an eligible backup plan or establishes and verifies an independent encrypted backup/export and restore procedure. A backup is not considered complete until a restore has been tested against a separate environment.
+
 ## Preview QA added
 
 A standard-library static contract test is now included at `tests/test_editorial_preview_contract.py`.
