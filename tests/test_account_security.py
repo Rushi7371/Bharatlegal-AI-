@@ -166,6 +166,49 @@ class AccountSecurityRegressionTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 403)
         self.assertEqual(caught.exception.detail["code"], "STAFF_MFA_STEP_UP_REQUIRED")
 
+    def test_staff_mfa_step_up_rotates_session_and_preserves_original_expiry(self):
+        from app.main import _rotate_staff_mfa_session
+        old_token = "pre-step-up-session-token"
+        expires_at = int(time.time()) + 3600
+        self._insert_session(old_token, expires_at)
+        response = Response()
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with _account_db() as conn:
+                rotated = _rotate_staff_mfa_session(
+                    conn, old_token, self.user["id"], response, now=int(time.time())
+                )
+            self.assertTrue(rotated)
+            with _account_db() as conn:
+                old_count = conn.execute(
+                    "SELECT COUNT(*) FROM sessions WHERE token_hash=?",
+                    (hashlib.sha256(old_token.encode()).hexdigest(),),
+                ).fetchone()[0]
+                rows = conn.execute(
+                    "SELECT token_hash,expires_at,mfa_verified_until FROM sessions WHERE user_id=?",
+                    (self.user["id"],),
+                ).fetchall()
+        self.assertEqual(old_count, 0)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["expires_at"], expires_at)
+        self.assertGreater(rows[0]["mfa_verified_until"], int(time.time()))
+        cookie = response.headers.get("set-cookie", "")
+        self.assertIn("httponly", cookie.lower())
+        self.assertIn("secure", cookie.lower())
+        self.assertIn("samesite=lax", cookie.lower())
+        new_token = cookie.split(";", 1)[0].split("=", 1)[1]
+        self.assertNotEqual(new_token, old_token)
+        self.assertEqual(rows[0]["token_hash"], hashlib.sha256(new_token.encode()).hexdigest())
+
+    def test_staff_mfa_session_rotation_fails_for_expired_or_unknown_session(self):
+        from app.main import _rotate_staff_mfa_session
+        response = Response()
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with _account_db() as conn:
+                self.assertFalse(_rotate_staff_mfa_session(
+                    conn, "unknown-session", self.user["id"], response
+                ))
+        self.assertEqual(response.headers.get("set-cookie"), None)
+
     def test_new_session_uses_secure_cookie_and_stores_only_token_digest(self):
         from app.main import _new_session, _SESSION_COOKIE, _SESSION_TTL
         response = Response()
