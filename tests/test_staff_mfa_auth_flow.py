@@ -152,6 +152,13 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
                 )
         self.assertEqual(caught.exception.status_code, 401)
 
+    def test_invalid_dedicated_key_fails_closed(self):
+        from app.main import _staff_mfa_encryption_key
+        with patch.dict("os.environ", {"BHARATLEGAL_STAFF_MFA_ENCRYPTION_KEY": "not-a-fernet-key"}, clear=True):
+            with self.assertRaises(HTTPException) as caught:
+                _staff_mfa_encryption_key()
+        self.assertEqual(caught.exception.status_code, 503)
+
     def test_missing_dedicated_key_fails_closed(self):
         request = request_with_cookie(self.token)
         with patch("app.main._ACCOUNT_DB", self.db), patch.dict(
