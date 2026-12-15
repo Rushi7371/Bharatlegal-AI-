@@ -122,7 +122,7 @@ class AdvocateOnboardingApiTests(unittest.TestCase):
         self.assertEqual(
             self.client.post(
                 f"/api/advocates/staff/applications/{application_id}/decision",
-                {"decision": "rejected", "note": "Second decision should be blocked."},
+                json={"decision": "rejected", "note": "Second decision should be blocked."},
             ).status_code,
             409,
         )
