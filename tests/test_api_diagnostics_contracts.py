@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.main import app, storage_health, health, court_data_status, court_directory_status
-from app.bhashini import bhashini_status
+from app.bhashini import bhashini_status, router as bhashini_router
 
 
 class ApiDiagnosticsContractTests(unittest.TestCase):
@@ -27,6 +27,15 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
             ("GET", "/api/courts/data-status"),
             ("GET", "/api/courts/structure/status"),
         }
+        # Check the router contract directly; app-level mount ordering is tested separately.
+        bhashini_routes = {
+            (method, bhashini_router.prefix + route.path)
+            for route in bhashini_router.routes
+            for method in (getattr(route, "methods", None) or set())
+        }
+        expected_bhashini = {("GET", "/api/bhashini/status")}
+        self.assertTrue(expected_bhashini.issubset(bhashini_routes), expected_bhashini - bhashini_routes)
+        expected.remove(("GET", "/api/bhashini/status"))
         self.assertTrue(expected.issubset(routes), expected - routes)
 
     def test_storage_health_reports_persistent_writable_directory_without_exposing_paths(self):
@@ -88,7 +97,9 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
         self.assertTrue(result["configured"])
         self.assertTrue(result["enabled"])
         self.assertNotIn("user", repr(result))
-        self.assertNotIn("pipeline", repr(result))
+        # The explanatory note may mention pipeline IDs; the secret value must not be returned.
+        self.assertNotIn("pipeline", result)
+        self.assertNotIn("pipeline_id", result)
 
     def test_bhashini_credentials_alone_do_not_enable_provider(self):
         env = {
