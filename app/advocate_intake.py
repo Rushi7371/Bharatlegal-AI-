@@ -81,6 +81,7 @@ def build_advocate_router(account_db, current_user, require_staff):
             id TEXT PRIMARY KEY,
             user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
             encrypted_payload BLOB,
+            key_version TEXT NOT NULL DEFAULT 'fernet-v1',
             status TEXT NOT NULL CHECK(status IN (
               'pending','needs_information','verified_for_limited_purpose',
               'rejected','suspended','expired','withdrawn'
@@ -245,7 +246,6 @@ def build_advocate_router(account_db, current_user, require_staff):
                 audit(conn, row["id"], staff["id"], "staff_queue_record_accessed")
                 items.append({
                     "id": row["id"],
-                    "applicant_user_id": row["user_id"],
                     "status": row["status"],
                     "notice_version": row["notice_version"],
                     "consent_at": row["consent_at"],
