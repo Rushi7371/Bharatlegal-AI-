@@ -3646,10 +3646,16 @@ STRICT ACCURACY RULES
 
 @app.get("/", include_in_schema=False)
 def workspace_home():
-    # The Editorial Chamber is the primary product dashboard on this development branch.
-    # Keep the previous workspace available at /classic during the staged rollout.
+    # Premium responsive BharatLegal AI workspace. Previous dashboard remains at /editorial-preview/ and /classic.
     return FileResponse(
-        BASE / "static" / "editorial-preview" / "index.html",
+        BASE / "static" / "redesign-preview" / "index.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
+    )
+
+@app.get("/redesign-preview/", include_in_schema=False)
+def redesign_preview_page():
+    return FileResponse(
+        BASE / "static" / "redesign-preview" / "index.html",
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
     )
 
