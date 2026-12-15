@@ -87,5 +87,29 @@ class MatterSharingTests(unittest.TestCase):
             with self.assertRaises(Exception):
                 c.execute("DELETE FROM matter_share_audit WHERE share_id=?",(grant["share"]["id"],))
 
+    def test_unshared_account_cannot_read_or_modify_another_owners_matter(self):
+        from app.main import delete_cloud_matter
+        with patch("app.main._current_user", return_value=self.viewer):
+            self.assertEqual(list_cloud_matters(req())["matters"], [])
+            with self.assertRaises(HTTPException) as denied:
+                save_cloud_matter("matter-A", MatterPayload(id="matter-A", data={"title": "Intrusion"}), req())
+            self.assertEqual(denied.exception.status_code, 404)
+            result = delete_cloud_matter("matter-A", req())
+            self.assertTrue(result["ok"])
+        from app.main import _account_db
+        with _account_db() as c:
+            row = c.execute("SELECT payload FROM matters WHERE id='matter-A' AND user_id='owner-1'").fetchone()
+        self.assertIsNotNone(row)
+        self.assertIn("Client matter", row["payload"])
+
+    def test_revoked_share_is_removed_from_shared_matter_listing(self):
+        grant = grant_share("matter-A", MatterShareCreate(email=self.editor["email"], role="viewer"), req())
+        revoke_share("matter-A", grant["share"]["id"], req())
+        with patch("app.main._current_user", return_value=self.editor):
+            self.assertEqual(list_cloud_matters(req())["matters"], [])
+            with self.assertRaises(HTTPException) as denied:
+                save_cloud_matter("matter-A", MatterPayload(id="matter-A", data={"title": "After revoke"}), req())
+        self.assertEqual(denied.exception.status_code, 404)
+
 if __name__=="__main__":
     unittest.main()

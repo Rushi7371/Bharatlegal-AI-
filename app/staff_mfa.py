@@ -1,7 +1,7 @@
-"""Staff MFA primitives. Not wired to login routes until the deployment key and full workflow are approved.
+"""Cryptographic primitives used by the authenticated staff MFA routes.
 
-This module contains only cryptographic helpers; it does not create sessions, assign roles,
-or enable applicant-record access.
+This module does not create sessions, assign roles, or enable applicant-record access.
+The application layer owns those authorization and session transitions.
 """
 import base64
 import hashlib

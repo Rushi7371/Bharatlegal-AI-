@@ -58,20 +58,41 @@ from app.chhatrapati_sambhajinagar_city_stations import search_chhatrapati_sambh
 from app.mumbai_city_police_stations import search_mumbai_city_police_stations
 from app.chhatrapati_sambhajinagar_rural_stations import search_chhatrapati_sambhajinagar_rural_stations
 
-BASE = Path(__file__).resolve().parent.parent
-_TRANSLATION_MODELS = {}
-_TRANSLATION_MODEL_LOCK = threading.Lock()
+from app.csrf_protection import SameOriginCsrfMiddleware
+from app.staff_mfa import (
+    decrypt_totp_secret,
+    generate_recovery_codes,
+    new_totp_secret,
+    provisioning_uri,
+)
+from app.staff_mfa_store import (
+    accept_totp_counter,
+    confirm_enrollment,
+    consume_recovery_code,
+    ensure_staff_mfa_schema,
+    mfa_status,
+    replace_recovery_codes,
+    store_pending_enrollment,
+)
+from app.staff_mfa_auth import session_has_recent_mfa
+from cryptography.fernet import Fernet
+
+from app.runtime_config import (
+    BASE,
+    _ACCOUNT_DB,
+    _PERSISTENT_DATA_DIR,
+    _TRANSLATION_MODEL_LOCK,
+    _TRANSLATION_MODELS,
+)
+
 app = FastAPI(title="BharatLegal AI", version="0.3.0", description="India-focused legal workflow assistant")
+app.add_middleware(SameOriginCsrfMiddleware)
 
 # Persistent user accounts and cloud-synchronised matter records.
-import sqlite3, secrets, hashlib, hmac, time, re
+import sqlite3, secrets, hashlib, hmac, time, re, ipaddress
 from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field
-
-_ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqlite3")))
-
-_PERSISTENT_DATA_DIR = Path("/app/data")
 
 
 @app.get("/api/police-fir/chhatrapati-sambhajinagar-rural-stations")
@@ -538,14 +559,182 @@ def police_fir_record_search(request: Request, q: str = "", jurisdiction: str = 
             "notice":"Account-private records only. FIR contents are allegations, not proof of guilt."}
 
 
+class PoliceFIRLegalHoldCreate(BaseModel):
+    record_id: str = Field(min_length=1, max_length=100)
+    reason: str = Field(min_length=10, max_length=2000)
+    reference: str = Field(default="", max_length=160)
+
+
+class PoliceFIRLegalHoldRelease(BaseModel):
+    release_note: str = Field(min_length=10, max_length=2000)
+
+
+def _police_fir_legal_hold_schema(conn):
+    conn.executescript("""
+      CREATE TABLE IF NOT EXISTS police_fir_legal_holds(
+        id TEXT PRIMARY KEY, record_id TEXT NOT NULL, user_id TEXT NOT NULL,
+        reason TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','released')),
+        created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+        released_by TEXT, released_at TEXT, release_note TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_legal_holds_record
+        ON police_fir_legal_holds(record_id,user_id,status);
+      CREATE TABLE IF NOT EXISTS police_fir_legal_hold_audit(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, hold_id TEXT NOT NULL,
+        actor TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_police_fir_legal_hold_audit
+        ON police_fir_legal_hold_audit(hold_id,id);
+      CREATE TRIGGER IF NOT EXISTS police_fir_legal_hold_audit_no_update
+        BEFORE UPDATE ON police_fir_legal_hold_audit
+        BEGIN SELECT RAISE(ABORT,'FIR legal hold audit is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS police_fir_legal_hold_audit_no_delete
+        BEFORE DELETE ON police_fir_legal_hold_audit
+        BEGIN SELECT RAISE(ABORT,'FIR legal hold audit is append-only'); END;
+    """)
+
+
+@app.post("/api/privacy/admin/police-fir-legal-holds")
+def police_fir_legal_hold_create(body: PoliceFIRLegalHoldCreate, request: Request):
+    actor = _privacy_admin_authorized(request)
+    hold_id = secrets.token_urlsafe(18)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_tables(conn)
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        record = conn.execute(
+            "SELECT id,user_id FROM police_fir_records WHERE id=?",
+            (body.record_id,)
+        ).fetchone()
+        if not record:
+            raise HTTPException(404, "FIR record not found.")
+        conn.execute(
+            """INSERT INTO police_fir_legal_holds
+               (id,record_id,user_id,reason,reference,status,created_by,created_at)
+               VALUES(?,?,?,?,?,'active',?,?)""",
+            (hold_id,record["id"],record["user_id"],body.reason.strip(),
+             body.reference.strip(),actor,now)
+        )
+        conn.execute(
+            """INSERT INTO police_fir_legal_hold_audit
+               (hold_id,actor,action,note,created_at) VALUES(?,?,?,?,?)""",
+            (hold_id,actor,"hold_created",body.reason.strip(),now)
+        )
+    return {"ok":True,"hold_id":hold_id,"record_id":body.record_id,"status":"active"}
+
+
+@app.get("/api/privacy/admin/police-fir-legal-holds")
+def police_fir_legal_hold_list(request: Request, status: str = "active"):
+    _privacy_admin_authorized(request)
+    if status not in {"active","released","all"}:
+        raise HTTPException(422,"Status must be active, released or all.")
+    with _account_db() as conn:
+        _police_fir_legal_hold_schema(conn)
+        query = """SELECT id,record_id,user_id,reason,reference,status,created_by,
+                          created_at,released_by,released_at,release_note
+                   FROM police_fir_legal_holds"""
+        args = ()
+        if status != "all":
+            query += " WHERE status=?"
+            args = (status,)
+        rows = conn.execute(query + " ORDER BY created_at DESC LIMIT 500",args).fetchall()
+    return {"items":[dict(row) for row in rows]}
+
+
+@app.post("/api/privacy/admin/police-fir-legal-holds/{hold_id}/release")
+def police_fir_legal_hold_release(hold_id: str, body: PoliceFIRLegalHoldRelease, request: Request):
+    actor = _privacy_admin_authorized(request)
+    now = datetime.now(timezone.utc).isoformat()
+    with _account_db() as conn:
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT status FROM police_fir_legal_holds WHERE id=?",(hold_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404,"FIR legal hold not found.")
+        if row["status"] != "active":
+            raise HTTPException(409,"Only an active FIR legal hold can be released.")
+        conn.execute(
+            """UPDATE police_fir_legal_holds
+               SET status='released',released_by=?,released_at=?,release_note=? WHERE id=?""",
+            (actor,now,body.release_note.strip(),hold_id)
+        )
+        conn.execute(
+            """INSERT INTO police_fir_legal_hold_audit
+               (hold_id,actor,action,note,created_at) VALUES(?,?,?,?,?)""",
+            (hold_id,actor,"hold_released",body.release_note.strip(),now)
+        )
+    return {"ok":True,"hold_id":hold_id,"status":"released"}
+
+
+@app.get("/api/privacy/admin/police-fir-legal-holds/{hold_id}/audit")
+def police_fir_legal_hold_audit(hold_id: str, request: Request):
+    _privacy_admin_authorized(request)
+    with _account_db() as conn:
+        _police_fir_legal_hold_schema(conn)
+        exists = conn.execute(
+            "SELECT 1 FROM police_fir_legal_holds WHERE id=?",(hold_id,)
+        ).fetchone()
+        if not exists:
+            raise HTTPException(404,"FIR legal hold not found.")
+        rows = conn.execute(
+            """SELECT actor,action,note,created_at FROM police_fir_legal_hold_audit
+               WHERE hold_id=? ORDER BY id""",(hold_id,)
+        ).fetchall()
+    return {"hold_id":hold_id,"events":[dict(row) for row in rows]}
+
+
+def _ensure_police_fir_not_on_legal_hold(conn, user_id, record_id):
+    active_hold = conn.execute(
+        """SELECT id FROM police_fir_legal_holds
+           WHERE record_id=? AND user_id=? AND status='active' LIMIT 1""",
+        (record_id,user_id)
+    ).fetchone()
+    if active_hold:
+        raise HTTPException(423, {
+            "code":"LEGAL_HOLD_ACTIVE",
+            "message":"This FIR record is under an active legal hold. Changes that remove or alter its evidence are blocked.",
+            "hold_id":active_hold["id"]
+        })
+
+
+def _lock_police_fir_for_write(conn, user_id, record_id):
+    """Serialize every FIR mutation against legal-hold creation and release."""
+    _police_fir_tables(conn)
+    _police_fir_document_schema(conn)
+    _police_fir_legal_hold_schema(conn)
+    conn.execute("BEGIN IMMEDIATE")
+    _owned_police_fir_record(conn,user_id,record_id)
+    _ensure_police_fir_not_on_legal_hold(conn,user_id,record_id)
+
+
 @app.delete("/api/police-fir/records/{record_id}")
 def police_fir_record_delete(record_id: str, request: Request):
     user=_require_privacy_consent(request,"police_fir_storage")
     with _account_db() as conn:
         _police_fir_tables(conn)
+        _police_fir_document_schema(conn)
+        _police_fir_legal_hold_schema(conn)
+        # Serialize hold creation/release against deletion. The hold check happens
+        # before any FIR parent or child data is changed.
+        conn.execute("BEGIN IMMEDIATE")
         row=conn.execute("SELECT id FROM police_fir_records WHERE id=? AND user_id=?",(record_id,user["id"])).fetchone()
         if not row: raise HTTPException(404,"FIR record not found in your account.")
-        _police_fir_document_schema(conn)
+        active_hold = conn.execute(
+            """SELECT id FROM police_fir_legal_holds
+               WHERE record_id=? AND user_id=? AND status='active' LIMIT 1""",
+            (record_id,user["id"])
+        ).fetchone()
+        if active_hold:
+            raise HTTPException(423, {
+                "code":"LEGAL_HOLD_ACTIVE",
+                "message":"This FIR record is under an active legal hold and cannot be deleted.",
+                "hold_id":active_hold["id"]
+            })
         # A deleted private FIR must not leave downloadable attachments or saved
         # AI briefs orphaned in the account database. Keep append-only audit events.
         document_rows = conn.execute(
@@ -563,9 +752,7 @@ def police_fir_record_delete(record_id: str, request: Request):
             (now,now,record_id,user["id"])
         )
         if checklist_update.rowcount:
-            _police_fir_audit(
-                conn,user["id"],record_id,"document_checklist_items_parent_deleted"
-            )
+            _police_fir_audit(conn,user["id"],record_id,"document_checklist_items_parent_deleted")
         conn.execute("UPDATE police_fir_timeline_events SET deleted_at=? WHERE record_id=? AND user_id=? AND deleted_at IS NULL",
                      (now,record_id,user["id"]))
         conn.execute("DELETE FROM police_fir_briefs WHERE record_id=? AND user_id=?",(record_id,user["id"]))
@@ -671,8 +858,7 @@ async def upload_police_fir_document(record_id: str, request: Request, file: Upl
     document_id = secrets.token_urlsafe(18)
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         conn.execute("""INSERT INTO police_fir_documents
           (id,user_id,record_id,filename,content_type,size_bytes,sha256,encrypted_content,created_at)
           VALUES(?,?,?,?,?,?,?,?,?)""",
@@ -776,9 +962,7 @@ def add_police_fir_timeline_event(record_id: str, body: PoliceFIRTimelineEventCr
     now = datetime.now(timezone.utc).isoformat()
     event_id = secrets.token_urlsafe(18)
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         if body.source_document_id:
             source = conn.execute("""SELECT id FROM police_fir_documents WHERE id=? AND
                 record_id=? AND user_id=? AND status='active'""",
@@ -815,9 +999,7 @@ def extract_police_fir_timeline(record_id: str, request: Request):
     now = datetime.now(timezone.utc).isoformat()
     added = 0
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         briefs = conn.execute("""SELECT id,source_document_id,analysis FROM police_fir_briefs
             WHERE user_id=? AND record_id=? ORDER BY created_at DESC LIMIT 50""",
             (user["id"],record_id)).fetchall()
@@ -863,9 +1045,7 @@ def confirm_police_fir_timeline_event(record_id: str, event_id: str, body: dict,
     if len(note)<8 or len(note)>1000:
         raise HTTPException(422,"Add a short note confirming what source you checked (8–1,000 characters).")
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         cursor = conn.execute("""UPDATE police_fir_timeline_events SET verification_status='user_confirmed',
             confirmation_note=? WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
             (note,event_id,record_id,user["id"]))
@@ -880,7 +1060,10 @@ def delete_police_fir_timeline_event(record_id: str, event_id: str, request: Req
     with _account_db() as conn:
         _police_fir_tables(conn)
         _police_fir_document_schema(conn)
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         _owned_police_fir_record(conn,user["id"],record_id)
+        _ensure_police_fir_not_on_legal_hold(conn,user["id"],record_id)
         cursor = conn.execute("""UPDATE police_fir_timeline_events SET deleted_at=?
             WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
             (datetime.now(timezone.utc).isoformat(),event_id,record_id,user["id"]))
@@ -928,9 +1111,7 @@ def add_police_fir_document_checklist_item(record_id: str, body: PoliceFIRDocume
     now = datetime.now(timezone.utc).isoformat()
     item_id = secrets.token_urlsafe(18)
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         _validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)
         conn.execute("""INSERT INTO police_fir_document_checklist
             (id,user_id,record_id,document_type,status,source_document_id,notes,created_at,updated_at)
@@ -947,9 +1128,7 @@ def update_police_fir_document_checklist_item(record_id: str, item_id: str, body
     _validate_police_fir_checklist_status(body.status)
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
-        _police_fir_tables(conn)
-        _police_fir_document_schema(conn)
-        _owned_police_fir_record(conn,user["id"],record_id)
+        _lock_police_fir_for_write(conn,user["id"],record_id)
         _validate_police_fir_checklist_source(conn,user["id"],record_id,body.source_document_id)
         cursor = conn.execute("""UPDATE police_fir_document_checklist SET document_type=?,status=?,
             source_document_id=?,notes=?,updated_at=? WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
@@ -968,7 +1147,10 @@ def delete_police_fir_document_checklist_item(record_id: str, item_id: str, requ
     with _account_db() as conn:
         _police_fir_tables(conn)
         _police_fir_document_schema(conn)
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         _owned_police_fir_record(conn,user["id"],record_id)
+        _ensure_police_fir_not_on_legal_hold(conn,user["id"],record_id)
         cursor = conn.execute("""UPDATE police_fir_document_checklist SET deleted_at=?,updated_at=?
             WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
             (now,now,item_id,record_id,user["id"]))
@@ -984,7 +1166,10 @@ def delete_police_fir_document(record_id: str, document_id: str, request: Reques
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _police_fir_document_schema(conn)
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         _owned_police_fir_record(conn,user["id"],record_id)
+        _ensure_police_fir_not_on_legal_hold(conn,user["id"],record_id)
         row = conn.execute("""SELECT id FROM police_fir_documents
           WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
           (document_id,record_id,user["id"])).fetchone()
@@ -1046,6 +1231,9 @@ def _account_db():
             PRIMARY KEY(user_id, id)
           );
         """)
+        session_columns = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
+        if "mfa_verified_until" not in session_columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN mfa_verified_until INTEGER")
         yield conn
         conn.commit()
     except Exception:
@@ -1055,6 +1243,28 @@ def _account_db():
         conn.close()
 def _password_digest(password: str, salt: bytes) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, _PASSWORD_ITERATIONS).hex()
+
+
+# Run the same PBKDF2 work for unknown accounts so login failures do not expose
+# account existence through a cheap, distinguishable response path.
+_DUMMY_PASSWORD_SALT = b"bharatlegal-login-dummy-salt-v1"
+_DUMMY_PASSWORD_HASH = _password_digest("not-a-real-user-password", _DUMMY_PASSWORD_SALT)
+
+
+def _verify_password(password: str, stored_hash: str | None, stored_salt_hex: str | None) -> bool:
+    try:
+        if not stored_hash or not stored_salt_hex:
+            raise ValueError("Missing password verifier")
+        salt = bytes.fromhex(stored_salt_hex)
+        if len(salt) < 16:
+            raise ValueError("Invalid password salt")
+        candidate = _password_digest(password, salt)
+        return hmac.compare_digest(candidate, stored_hash)
+    except (TypeError, ValueError):
+        candidate = _password_digest(password, _DUMMY_PASSWORD_SALT)
+        hmac.compare_digest(candidate, _DUMMY_PASSWORD_HASH)
+        return False
+
 
 def _session_secret() -> bytes:
     value = os.getenv("BHARATLEGAL_SESSION_SECRET", "")
@@ -1071,6 +1281,44 @@ def _new_session(user_id: str, response):
                       datetime.now(timezone.utc).isoformat()))
     response.set_cookie(_SESSION_COOKIE, token, max_age=_SESSION_TTL, httponly=True,
                         secure=True, samesite="lax", path="/")
+
+
+def _rotate_staff_mfa_session(conn, old_token: str, user_id: str, response, *, now: int | None = None) -> bool:
+    """Replace the pre-step-up bearer token with a fresh, session-bound MFA session."""
+    current = int(time.time() if now is None else now)
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    old_digest = hashlib.sha256(old_token.encode()).hexdigest()
+    row = conn.execute(
+        "SELECT expires_at FROM sessions WHERE token_hash=? AND user_id=? AND expires_at>?",
+        (old_digest, user_id, current),
+    ).fetchone()
+    if not row:
+        return False
+    expires_at = int(row["expires_at"])
+    new_token = secrets.token_urlsafe(48)
+    new_digest = hashlib.sha256(new_token.encode()).hexdigest()
+    verified_until = min(current + 600, expires_at)
+    conn.execute(
+        "INSERT INTO sessions(token_hash,user_id,expires_at,created_at,mfa_verified_until) VALUES(?,?,?,?,?)",
+        (new_digest, user_id, expires_at, datetime.now(timezone.utc).isoformat(), verified_until),
+    )
+    revoked = conn.execute(
+        "DELETE FROM sessions WHERE token_hash=? AND user_id=?",
+        (old_digest, user_id),
+    ).rowcount
+    if revoked != 1:
+        raise RuntimeError("Could not atomically rotate the staff MFA session.")
+    response.set_cookie(
+        _SESSION_COOKIE,
+        new_token,
+        max_age=max(1, expires_at - current),
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+    )
+    return True
     
 def _current_user(request: Request):
     token = request.cookies.get(_SESSION_COOKIE)
@@ -1095,12 +1343,179 @@ def _configured_account_role(email: str) -> str:
         return "advocate_reviewer"
     return "user"
 
+def _staff_mfa_encryption_key() -> str:
+    key = os.getenv("BHARATLEGAL_STAFF_MFA_ENCRYPTION_KEY", "").strip()
+    if not key:
+        raise HTTPException(503, "Staff MFA is not configured. Contact the BharatLegal administrator.")
+    try:
+        Fernet(key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        raise HTTPException(503, "Staff MFA encryption configuration is invalid. Contact the BharatLegal administrator.")
+    return key
+
+
+def _staff_reauthentication(user_id: str, password: str):
+    with _account_db() as conn:
+        row = conn.execute(
+            "SELECT password_hash,password_salt FROM users WHERE id=?", (user_id,)
+        ).fetchone()
+    if not row or not _verify_password(password, row["password_hash"], row["password_salt"]):
+        raise HTTPException(401, "Password confirmation failed.")
+
+
 def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer")):
     user = _current_user(request)
     role = _configured_account_role(user["email"])
     if role not in allowed_roles:
         raise HTTPException(403, "This workspace is restricted to authorised BharatLegal operations staff.")
+    key = _staff_mfa_encryption_key()
+    token = request.cookies.get(_SESSION_COOKIE, "")
+    with _account_db() as conn:
+        ensure_staff_mfa_schema(conn)
+        status = mfa_status(conn, user["id"])
+        if not status["enabled"]:
+            raise HTTPException(403, "Staff MFA enrollment is required before accessing this workspace.")
+        secret_row = conn.execute(
+            "SELECT encrypted_secret FROM staff_mfa WHERE user_id=? AND status='enabled'",
+            (user["id"],),
+        ).fetchone()
+        try:
+            decrypt_totp_secret(bytes(secret_row["encrypted_secret"]), key)
+        except (ValueError, TypeError):
+            raise HTTPException(503, "Staff MFA key cannot decrypt the enrolled authenticator secret. Contact the administrator.")
+        if not session_has_recent_mfa(conn, token):
+            raise HTTPException(403, {
+                "code": "STAFF_MFA_STEP_UP_REQUIRED",
+                "message": "Complete staff MFA verification to access this workspace.",
+                "verify_url": "/api/account/staff-mfa/verify",
+            })
     return {**user, "role": role}
+
+
+class StaffMfaPassword(BaseModel):
+    password: str = Field(min_length=12, max_length=256)
+
+
+class StaffMfaCode(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class StaffMfaEnrollmentConfirmation(BaseModel):
+    password: str = Field(min_length=12, max_length=256)
+    code: str = Field(min_length=6, max_length=6)
+
+
+@app.post("/api/account/staff-mfa/enroll")
+def staff_mfa_enroll(body: StaffMfaPassword, request: Request, response: Response):
+    user = _current_user(request)
+    if _configured_account_role(user["email"]) == "user":
+        raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
+    key = _staff_mfa_encryption_key()
+    _account_rate_limit(_account_attempt_key(request, user["email"] + ":staff-mfa-enroll"), limit=5, ip_key=_account_ip_attempt_key(request), ip_limit=30)
+    _staff_reauthentication(user["id"], body.password)
+    secret = new_totp_secret()
+    try:
+        with _account_db() as conn:
+            ensure_staff_mfa_schema(conn)
+            store_pending_enrollment(conn, user["id"], secret, key, ttl_seconds=600)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return {
+        "ok": True,
+        "status": "pending_confirmation",
+        "secret": secret,
+        "provisioning_uri": provisioning_uri(secret, user["email"]),
+        "expires_in_seconds": 600,
+        "notice": "Add this account to an authenticator app. The secret is shown once; confirm with the current six-digit code.",
+    }
+
+
+@app.post("/api/account/staff-mfa/enroll/confirm")
+def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Request, response: Response):
+    user = _current_user(request)
+    if _configured_account_role(user["email"]) == "user":
+        raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
+    key = _staff_mfa_encryption_key()
+    _account_rate_limit(
+        _account_attempt_key(request, user["email"] + ":staff-mfa-enroll-confirm"),
+        limit=10,
+        ip_key=_account_ip_attempt_key(request),
+        ip_limit=30,
+    )
+    _staff_reauthentication(user["id"], body.password)
+    codes = generate_recovery_codes()
+    token = request.cookies.get(_SESSION_COOKIE, "")
+    with _account_db() as conn:
+        ensure_staff_mfa_schema(conn)
+        confirmed = confirm_enrollment(conn, user["id"], body.code, key)
+        if confirmed:
+            replace_recovery_codes(conn, user["id"], codes)
+            session_marked = _rotate_staff_mfa_session(conn, token, user["id"], response)
+        else:
+            session_marked = False
+    if not confirmed:
+        raise HTTPException(400, "MFA confirmation failed. Check the current code or restart enrollment.")
+    if not session_marked:
+        raise HTTPException(401, "Your session expired. Sign in again.")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return {
+        "ok": True,
+        "enabled": True,
+        "step_up_expires_in_seconds": 600,
+        "recovery_codes": codes,
+        "recovery_notice": "Save these recovery codes securely. They are shown only once.",
+    }
+
+
+@app.post("/api/account/staff-mfa/verify")
+def staff_mfa_verify(body: StaffMfaCode, request: Request, response: Response):
+    user = _current_user(request)
+    if _configured_account_role(user["email"]) == "user":
+        raise HTTPException(403, "Staff MFA verification is restricted to authorised operations staff.")
+    key = _staff_mfa_encryption_key()
+    _account_rate_limit(_account_attempt_key(request, user["email"] + ":staff-mfa"), limit=10, ip_key=_account_ip_attempt_key(request), ip_limit=60)
+    token = request.cookies.get(_SESSION_COOKIE, "")
+    with _account_db() as conn:
+        ensure_staff_mfa_schema(conn)
+        status = mfa_status(conn, user["id"])
+        if not status["enabled"]:
+            raise HTTPException(403, "Complete staff MFA enrollment before verification.")
+        if len(body.code) == 6 and body.code.isdigit():
+            accepted = accept_totp_counter(conn, user["id"], body.code, key)
+        else:
+            accepted = consume_recovery_code(conn, user["id"], body.code)
+        if accepted:
+            session_marked = _rotate_staff_mfa_session(conn, token, user["id"], response)
+        else:
+            session_marked = False
+    if not accepted:
+        raise HTTPException(401, "Staff MFA code is invalid, expired, already used or temporarily locked.")
+    if not session_marked:
+        raise HTTPException(401, "Your session expired. Sign in again.")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return {"ok": True, "verified": True, "step_up_expires_in_seconds": 600}
+
+
+@app.post("/api/account/staff-mfa/recovery-codes")
+def staff_mfa_regenerate_recovery_codes(body: StaffMfaCode, request: Request, response: Response):
+    staff = _require_staff(request)
+    key = _staff_mfa_encryption_key()
+    _account_rate_limit(_account_attempt_key(request, staff["email"] + ":staff-mfa-recovery"), limit=5, ip_key=_account_ip_attempt_key(request), ip_limit=30)
+    with _account_db() as conn:
+        ensure_staff_mfa_schema(conn)
+        accepted = accept_totp_counter(conn, staff["id"], body.code, key)
+        if accepted:
+            codes = generate_recovery_codes()
+            replace_recovery_codes(conn, staff["id"], codes)
+    if not accepted:
+        raise HTTPException(401, "A fresh authenticator code is required.")
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return {"ok": True, "recovery_codes": codes, "notice": "Previous recovery codes are invalid. Save these new codes securely."}
 
 class AccountCredentials(BaseModel):
     email: str = Field(min_length=5, max_length=254)
@@ -1110,21 +1525,73 @@ class MatterPayload(BaseModel):
     id: str = Field(min_length=1, max_length=100)
     data: dict
 
-# Basic database-backed throttling for account endpoints, shared across app workers.
-def _account_rate_limit(key: str, limit: int = 10, window_seconds: int = 900):
+# Database-backed throttling is shared across app workers. Each login/register
+# request consumes both an IP+account bucket and (when supplied) an IP-wide bucket,
+# preventing a caller from bypassing limits by cycling through email addresses.
+def _account_rate_limit(
+    key: str,
+    limit: int = 10,
+    window_seconds: int = 900,
+    ip_key: str | None = None,
+    ip_limit: int | None = None,
+):
     now = int(time.time())
+    scopes = [(key, limit)]
+    if ip_key:
+        scopes.append((ip_key, ip_limit if ip_limit is not None else max(limit, 60)))
     with _account_db() as conn:
-        conn.execute("CREATE TABLE IF NOT EXISTS auth_attempts (key TEXT NOT NULL, attempted_at INTEGER NOT NULL)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS auth_attempts (key TEXT NOT NULL, attempted_at INTEGER NOT NULL)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_auth_attempts_key_time ON auth_attempts(key, attempted_at)"
+        )
+        # Acquire the SQLite write reservation before counting so concurrent workers
+        # cannot all pass the same remaining slot.
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute("DELETE FROM auth_attempts WHERE attempted_at < ?", (now - window_seconds,))
-        count = conn.execute("SELECT COUNT(*) FROM auth_attempts WHERE key=? AND attempted_at>?",
-                             (key, now - window_seconds)).fetchone()[0]
-        if count >= limit:
-            raise HTTPException(429, "Too many account attempts. Please wait 15 minutes and try again.")
-        conn.execute("INSERT INTO auth_attempts(key,attempted_at) VALUES(?,?)", (key, now))
+        for scope_key, scope_limit in scopes:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM auth_attempts WHERE key=? AND attempted_at>?",
+                (scope_key, now - window_seconds),
+            ).fetchone()[0]
+            if count >= scope_limit:
+                raise HTTPException(
+                    429, "Too many account attempts. Please wait 15 minutes and try again."
+                )
+        conn.executemany(
+            "INSERT INTO auth_attempts(key,attempted_at) VALUES(?,?)",
+            [(scope_key, now) for scope_key, _ in scopes],
+        )
+
+
+def _account_client_ip(request: Request) -> str:
+    """Resolve the rate-limit IP without trusting arbitrary forwarding headers.
+
+    Railway's public HTTP edge overwrites X-Real-IP. Trust it only after an
+    operator explicitly confirms that this service is reachable only through
+    that edge and trusted workloads in the same environment.
+    """
+    socket_ip = request.client.host if request.client else "unknown"
+    if os.getenv("BHARATLEGAL_TRUST_RAILWAY_X_REAL_IP", "").strip().lower() != "true":
+        return socket_ip
+    values = request.headers.getlist("x-real-ip")
+    if len(values) != 1:
+        return socket_ip
+    try:
+        return str(ipaddress.ip_address(values[0].strip()))
+    except ValueError:
+        return socket_ip
+
 
 def _account_attempt_key(request: Request, email: str) -> str:
-    ip = request.client.host if request.client else "unknown"
+    ip = _account_client_ip(request)
     return hashlib.sha256((ip + "|" + email.strip().lower()).encode()).hexdigest()
+
+
+def _account_ip_attempt_key(request: Request) -> str:
+    ip = _account_client_ip(request)
+    return hashlib.sha256(("account-ip|" + ip).encode()).hexdigest()
 
 def _public_registration_enabled() -> bool:
     """Keep unverified public sign-ups closed until email verification is implemented."""
@@ -1135,7 +1602,7 @@ def account_register(body: AccountCredentials, request: Request, response: Respo
     if not _public_registration_enabled():
         raise HTTPException(503, "New account registration is temporarily closed until email verification is available. Existing accounts can still sign in.")
     email = body.email.strip().lower()
-    _account_rate_limit(_account_attempt_key(request, email), limit=5)
+    _account_rate_limit(_account_attempt_key(request, email), limit=5, ip_key=_account_ip_attempt_key(request), ip_limit=15)
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         raise HTTPException(422, "Enter a valid email address.")
     if len(body.password) < 12 or not re.search(r"[A-Za-z]", body.password) or not re.search(r"\d", body.password):
@@ -1155,10 +1622,15 @@ def account_register(body: AccountCredentials, request: Request, response: Respo
 @app.post("/api/account/login")
 def account_login(body: AccountCredentials, request: Request, response: Response):
     email = body.email.strip().lower()
-    _account_rate_limit(_account_attempt_key(request, email), limit=10)
+    _account_rate_limit(_account_attempt_key(request, email), limit=10, ip_key=_account_ip_attempt_key(request), ip_limit=60)
     with _account_db() as conn:
         row = conn.execute("SELECT id,email,password_hash,password_salt FROM users WHERE email=?", (email,)).fetchone()
-    if not row or not hmac.compare_digest(_password_digest(body.password, bytes.fromhex(row["password_salt"])), row["password_hash"]):
+    if row:
+        valid_password = _verify_password(body.password, row["password_hash"], row["password_salt"])
+    else:
+        _verify_password(body.password, _DUMMY_PASSWORD_HASH, _DUMMY_PASSWORD_SALT.hex())
+        valid_password = False
+    if not valid_password:
         raise HTTPException(401, "Email or password is incorrect.")
     _session_secret()
     _new_session(row["id"], response)
@@ -1201,6 +1673,15 @@ def account_logout(request: Request, response: Response):
             conn.execute("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
     response.delete_cookie(_SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
     return {"ok": True}
+
+@app.post("/api/account/sessions/revoke-all")
+def account_revoke_all_sessions(request: Request, response: Response):
+    """Revoke every active session for the authenticated account, including this one."""
+    user = _current_user(request)
+    with _account_db() as conn:
+        revoked = conn.execute("DELETE FROM sessions WHERE user_id=?", (user["id"],)).rowcount
+    response.delete_cookie(_SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    return {"ok": True, "revoked_sessions": revoked}
 
 
 # Privacy and data-rights foundation. This is an operational workflow, not a legal-compliance certification.
@@ -1362,7 +1843,11 @@ def privacy_export(request: Request):
             for row in consents
         ],
         "privacy_requests": [dict(row) for row in requests],
-        "scope_note": "This export covers records currently stored in the BharatLegal AI account database. It does not include provider-side copies, transient server logs, backups or data held independently by third parties.",
+        "scope_note": (
+            "This is a limited account export, not a complete account archive. It currently includes account details, owned cloud matters, privacy preferences and privacy requests. "
+            "It does not currently include matter-share grants or audit history, encrypted matter documents, private FIR records or their attachments/briefs/timelines/checklists, advocate application data or review audit, staff authentication/security records, or court-data records held in the separate court database. It does not include provider-side copies, transient server logs, backups or data held independently by third parties. "
+            "Security secrets, session credentials, MFA secrets and recovery-code digests are never included. Contact the privacy team to request review of omitted categories."
+        ),
     }
 
 
@@ -1715,6 +2200,7 @@ async def upload_matter_document(matter_id: str, request: Request, file: UploadF
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _document_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         _owned_matter(conn, user["id"], matter_id)
         conn.execute("""INSERT INTO matter_documents(id,user_id,matter_id,filename,content_type,size_bytes,sha256,encrypted_content,created_at)
                         VALUES(?,?,?,?,?,?,?,?,?)""",
@@ -1787,6 +2273,7 @@ def legal_hold_create(body: LegalHoldCreate, request: Request):
     hold_id=secrets.token_urlsafe(18); now=datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         matter=conn.execute("SELECT user_id FROM matters WHERE id=?",(body.matter_id,)).fetchone()
         if not matter: raise HTTPException(404,"Matter not found.")
         conn.execute("INSERT INTO legal_holds(id,matter_id,user_id,reason,reference,status,created_by,created_at) VALUES(?,?,?,?,?,'active',?,?)",
@@ -1833,10 +2320,11 @@ def soft_delete_matter_document(document_id: str, request: Request):
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _document_schema(conn)
+        _legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT id,matter_id FROM matter_documents WHERE id=? AND user_id=? AND status='active'",(document_id,user["id"])).fetchone()
         if not row:
             raise HTTPException(404,"Document not found.")
-        _legal_hold_schema(conn)
         hold = conn.execute("SELECT id FROM legal_holds WHERE matter_id=? AND user_id=? AND status='active' LIMIT 1",(row["matter_id"],user["id"])).fetchone()
         if hold:
             raise HTTPException(423,{"code":"LEGAL_HOLD_ACTIVE","message":"This matter is under an active legal hold. Document deletion is blocked until an authorised administrator releases the hold."})
@@ -1897,6 +2385,36 @@ def save_cloud_matter(matter_id: str, body: MatterPayload, request: Request):
 def delete_cloud_matter(matter_id: str, request: Request):
     user = _current_user(request)
     with _account_db() as conn:
+        # Schema helpers use executescript(), which commits pending transactions.
+        # Run them first, then acquire the write lock before checking invariants.
+        _legal_hold_schema(conn)
+        _document_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        matter = conn.execute(
+            "SELECT 1 FROM matters WHERE user_id=? AND id=?", (user["id"], matter_id)
+        ).fetchone()
+        if not matter:
+            # Preserve the endpoint's non-disclosing behavior for absent or
+            # non-owned matter IDs; never reveal another account's records.
+            return {"ok": True}
+        hold = conn.execute(
+            "SELECT 1 FROM legal_holds WHERE user_id=? AND matter_id=? AND status='active' LIMIT 1",
+            (user["id"], matter_id),
+        ).fetchone()
+        if hold:
+            raise HTTPException(423, {
+                "code": "LEGAL_HOLD_ACTIVE",
+                "message": "This matter is under an active legal hold and cannot be deleted.",
+            })
+        documents = conn.execute(
+            "SELECT COUNT(*) FROM matter_documents WHERE user_id=? AND matter_id=?",
+            (user["id"], matter_id),
+        ).fetchone()[0]
+        if documents:
+            raise HTTPException(409, {
+                "code": "MATTER_DOCUMENTS_REMAIN",
+                "message": "Delete or resolve the matter's documents before deleting the matter. Document bytes are retained until a reviewed purge process exists.",
+            })
         conn.execute("DELETE FROM matters WHERE user_id=? AND id=?", (user["id"], matter_id))
     return {"ok": True}
 @app.get("/api/saved-cases")
@@ -1932,7 +2450,34 @@ def delete_cloud_saved_case(cnr: str, request: Request):
     if not re.fullmatch(r"[A-Z]{4}[0-9]{12}", cnr):
         raise HTTPException(422, "Enter a valid 16-character CNR.")
     with _account_db() as conn:
-        conn.execute("DELETE FROM matters WHERE user_id=? AND id=?", (user["id"], "case:"+cnr))
+        _legal_hold_schema(conn)
+        _document_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        matter_id = "case:" + cnr
+        matter = conn.execute(
+            "SELECT 1 FROM matters WHERE user_id=? AND id=?", (user["id"],matter_id)
+        ).fetchone()
+        if not matter:
+            return {"ok":True}
+        hold = conn.execute(
+            "SELECT 1 FROM legal_holds WHERE user_id=? AND matter_id=? AND status='active' LIMIT 1",
+            (user["id"],matter_id)
+        ).fetchone()
+        if hold:
+            raise HTTPException(423, {
+                "code":"LEGAL_HOLD_ACTIVE",
+                "message":"This saved case is under an active legal hold and cannot be deleted."
+            })
+        documents = conn.execute(
+            "SELECT COUNT(*) FROM matter_documents WHERE user_id=? AND matter_id=?",
+            (user["id"],matter_id)
+        ).fetchone()[0]
+        if documents:
+            raise HTTPException(409, {
+                "code":"MATTER_DOCUMENTS_REMAIN",
+                "message":"Resolve the saved case's documents before deleting it. Encrypted bytes are retained pending reviewed deletion controls."
+            })
+        conn.execute("DELETE FROM matters WHERE user_id=? AND id=?", (user["id"],matter_id))
     return {"ok": True}
 
 
@@ -3316,6 +3861,7 @@ Return a structured document review with these sections:\n1. Document identity: 
                 "ocr": ocr_metadata, "extraction_truncated": was_truncated,
                 "language": language
             }
+            _lock_police_fir_for_write(conn,fir_user["id"],save_record_id)
             conn.execute("""CREATE TABLE IF NOT EXISTS police_fir_briefs(
                 id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 record_id TEXT NOT NULL, source_document_id TEXT NOT NULL,
@@ -3611,6 +4157,9 @@ app.include_router(newsroom_router)
 app.include_router(bhashini_router)
 app.include_router(matter_sharing_router)
 
+from app.advocate_intake import build_advocate_router
+app.include_router(build_advocate_router(_account_db, _current_user, _require_staff))
+
 @app.get("/news", include_in_schema=False)
 def newsroom_page():
     return FileResponse(BASE / "static" / "news.html")
@@ -3630,6 +4179,30 @@ def advocate_verification_desk_page():
 @app.get("/advocate-network", include_in_schema=False)
 def advocate_network_page():
     return FileResponse(BASE / "static" / "advocate-network.html", headers={"Cache-Control": "no-store"})
+
+@app.get("/account", include_in_schema=False, name="account_page")
+def account_page():
+    return FileResponse(BASE / "static" / "account.html", headers={"Cache-Control": "no-store, private"})
+
+@app.get("/advocate-application", include_in_schema=False, name="advocate_application_page")
+def advocate_application_page(request: Request):
+    try:
+        _current_user(request)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            return RedirectResponse(url="/account?next=%2Fadvocate-application", status_code=303)
+        raise
+    return FileResponse(BASE / "static" / "advocate-application.html", headers={"Cache-Control": "no-store, private"})
+
+@app.get("/connect", include_in_schema=False)
+def connect_page():
+    """Private browser-only professional workspace preview; no public listings or referrals."""
+    return FileResponse(BASE / "static" / "connect.html", headers={"Cache-Control": "no-store"})
+
+@app.get("/connect/prepare", include_in_schema=False)
+def connect_issue_preparation_page():
+    """Browser-only legal issue summary and chronology preparation; no server submission."""
+    return FileResponse(BASE / "static" / "connect-issue-prep.html", headers={"Cache-Control": "no-store"})
 
 @app.get("/exams", include_in_schema=False)
 def exams_page():

@@ -319,8 +319,20 @@ No production configuration, user data, volume contents, credentials or live dep
 A first, deliberately narrow refactor was committed on `architecture/master-v1`:
 - Added `app/runtime_config.py` to centralise the repository root, SQLite database path default, persistent-data directory and process-local translation cache primitives.
 - Updated `app/main.py` to import those existing names from the new module; their names and runtime defaults are preserved.
-- Added `tests/test_runtime_config.py` with standard-library `unittest` checks for the shared path and cache primitives, including a subprocess check that `BHARATLEGAL_DB_PATH` overrides the default.
+- Added `tests/test_runtime_config.py` with standard-library `unittest` checks for the shared path and cache primitives.
 - No secrets were moved into this module. Provider credentials continue to be read at their point of use.
 - No database migration, data write, production variable change, deployment-builder change or Railway deployment was performed.
 
 Verification status: source files were read back from the branch and the import replacement was confirmed. GitHub Actions did not return a workflow run for the latest commit at the time of this audit update; the new test is therefore committed but not yet reported as CI-passing. Run the repository's standard `python -m unittest discover -s tests -v` suite before treating this refactor as verified.
+
+
+## 16. API diagnostics and route-contract regression coverage
+
+Added `tests/test_api_diagnostics_contracts.py` to exercise existing diagnostic handlers without network calls or production data access. Coverage includes:
+- Registration of the health, storage, Bhashini and court-provider diagnostic routes.
+- Storage-health reporting for a writable persistent directory and for a database path outside the configured persistent mount.
+- Bhashini configuration semantics: all three credentials are required, and the explicit enabled flag is independently required.
+- Court-provider status disclosure: eCourtsIndia is identified as an independent third-party provider, not a Government of India API; partner tokens are not returned in status payloads.
+- AI health output is tested as configuration-presence metadata, not proof of live provider connectivity.
+
+The tests call handlers directly and do not contact Bhashini, eCourtsIndia, Gemini or OpenAI. They do not upload documents or modify production state. Verification remains pending until the full GitHub Actions regression workflow reports success for this commit.
