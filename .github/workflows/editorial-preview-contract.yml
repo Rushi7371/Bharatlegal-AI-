@@ -44,7 +44,7 @@ jobs:
           with tempfile.TemporaryDirectory() as tmp:
               for page in pages:
                   html = page.read_text(encoding="utf-8")
-                  for index, script in enumerate(re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, re.I | re.S)):
+                  for index, script in enumerate(re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.I | re.S)):
                       if not script.strip():
                           continue
                       path = Path(tmp) / f"preview-{checked}.js"
