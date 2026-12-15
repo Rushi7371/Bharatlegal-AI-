@@ -13,11 +13,73 @@ from unittest.mock import patch
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.main import app, baseline_security_headers, storage_health, health, court_data_status, court_directory_status
+from app.main import app, baseline_security_headers, cookie_session_csrf_guard, storage_health, health, court_data_status, court_directory_status
 from app.bhashini import bhashini_status, router as bhashini_router
 
 
 class ApiDiagnosticsContractTests(unittest.TestCase):
+    def _csrf_request(self, method="POST", headers=None):
+        values = [(b"host", b"testserver"), (b"cookie", b"session=test-session")]
+        values.extend(headers or [])
+        return Request({
+            "type": "http",
+            "http_version": "1.1",
+            "method": method,
+            "scheme": "https",
+            "path": "/api/matters",
+            "raw_path": b"/api/matters",
+            "query_string": b"",
+            "headers": values,
+            "server": ("testserver", 443),
+            "client": ("127.0.0.1", 12345),
+        })
+
+    def test_cookie_authenticated_write_rejects_cross_origin_request(self):
+        request = self._csrf_request(headers=[(b"origin", b"https://attacker.example")])
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("unexpected")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 403)
+        self.assertIn(b"CSRF_ORIGIN_REJECTED", response.body)
+
+    def test_cookie_authenticated_write_rejects_missing_origin_and_referer(self):
+        request = self._csrf_request()
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("unexpected")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 403)
+
+    def test_cookie_authenticated_write_accepts_same_origin(self):
+        request = self._csrf_request(headers=[(b"origin", b"https://testserver")])
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("accepted")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.body, b"accepted")
+
+    def test_safe_read_is_not_blocked_by_csrf_guard(self):
+        request = self._csrf_request(method="GET")
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("read")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 200)
+
     def test_baseline_browser_security_headers_are_present(self):
         scope = {
             "type": "http",
