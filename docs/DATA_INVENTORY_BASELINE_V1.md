@@ -123,3 +123,44 @@ The court schema includes case party/advocate fields and extracted document text
 ## 9. Revised safe next step
 
 Create a synthetic-data lifecycle test matrix spanning account deletion, matter deletion, share revocation, FIR parent/derived records, advocate withdrawal, staff offboarding and court-source removal. Verify that each operation preserves legal holds and required audit evidence, and that no unrelated account or independently governed court record is deleted. Keep this as test-only work until a privacy/legal reviewer approves the retention and erasure policy.
+
+## 10. Export and deletion route audit — confirmed functional gaps
+
+A read-only review of `privacy_export`, matter sharing, advocate intake and private FIR routes found the following. These findings describe the current source implementation, not legal conclusions.
+
+### 10.1 Account export is narrower than the complete account data inventory
+
+The current `GET /api/privacy/export` implementation exports:
+- Account email and account creation timestamp.
+- Owned matter JSON payloads and their timestamps.
+- Privacy consent preferences.
+- Privacy request messages, status and timestamps.
+
+The route does **not** currently export the following source-confirmed account-linked records:
+- Matter-share grants and share audit history.
+- Encrypted matter documents or a safe document manifest.
+- Advocate application data (which requires the dedicated advocate encryption key to decrypt) and its review audit.
+- Private FIR records, attachment manifests, saved briefs, timelines, checklists and related audit history.
+- Staff MFA data. This is security-authenticator material and should not be returned as ordinary user export; instead it needs a separate security/account-recovery disclosure policy.
+- Court-data PostgreSQL records are a separate store and are not included.
+
+The existing export scope note already excludes provider-side copies, transient server logs, backups and independently held third-party data. It should also make the above in-app omissions explicit until a reviewed export implementation covers them.
+
+### 10.2 Deletion route coverage is not uniform
+
+- Cloud matter deletion now blocks active legal holds and any remaining matter-document rows. It does not implement physical document purge.
+- Matter-share revocation disables current access and retains share audit history. No complete account-closure/share-owner lifecycle was confirmed in the reviewed routes.
+- Advocate withdrawal nulls the encrypted application payload and retains audit events. This is an application withdrawal action, not complete account erasure.
+- Private FIR parent deletion removes the parent FIR, attachment rows and saved brief rows; it writes document/parent audit events and soft-deletes checklist/timeline rows. No legal-hold check was found in the inspected FIR deletion route. Treat FIR preservation under litigation hold as an unresolved gap.
+- Court-data source/case/document retention is managed in a separate PostgreSQL-oriented subsystem; no account-level erasure route was confirmed for those source-governed records.
+
+### 10.3 Required follow-up before claiming complete data access or erasure
+
+1. Amend the export response scope note immediately to list the omitted in-app categories; do not imply the current export is a complete account archive.
+2. Design a versioned export manifest that enumerates each account-linked category, reports included/excluded and why, and never emits password hashes, session tokens/hashes, MFA secrets, recovery-code digests, encryption keys or raw audit secrets.
+3. Define whether encrypted document bytes are exportable as files or whether the export provides a manifest and authenticated download workflow.
+4. Add a legal-hold model and preservation check for private FIR records and their child records before implementing deletion changes.
+5. Define account closure across matter shares, advocate applications, FIR data, documents, audit events and staff security state; distinguish data subject records from append-only security/audit evidence and independent court-source records.
+6. Add synthetic multi-account tests for export completeness, share revocation, FIR hold blocking, child-record handling and account closure. Keep physical purge disabled until retention rules, hold exceptions and backup expiry are approved.
+
+**Acceptance boundary:** This audit does not modify export or deletion runtime behaviour. No live account records or production database were accessed.
