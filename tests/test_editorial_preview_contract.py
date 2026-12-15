@@ -26,6 +26,12 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('href="/classic"', self.html)
         self.assertIn("Live workspace.", self.html)
 
+
+    def test_dashboard_legacy_workspace_links_do_not_loop_to_new_homepage(self):
+        self.assertIn('<a href="/classic"><span class="ico">▦</span> Current workspace</a>', self.html)
+        self.assertIn('<a href="/classic">Open current workspace ↗</a>', self.html)
+        self.assertNotIn('<a href="/">Open current workspace', self.html)
+
     def test_mobile_layout_and_keyboard_focus_are_present(self):
         self.assertIn("@media(max-width:720px)", self.html)
         self.assertIn(":focus-visible", self.html)
