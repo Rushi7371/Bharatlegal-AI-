@@ -89,7 +89,7 @@ app = FastAPI(title="BharatLegal AI", version="0.3.0", description="India-focuse
 app.add_middleware(SameOriginCsrfMiddleware)
 
 # Persistent user accounts and cloud-synchronised matter records.
-import sqlite3, secrets, hashlib, hmac, time, re
+import sqlite3, secrets, hashlib, hmac, time, re, ipaddress
 from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field
@@ -1357,13 +1357,32 @@ def _account_rate_limit(
         )
 
 
+def _account_client_ip(request: Request) -> str:
+    """Resolve the rate-limit IP without trusting arbitrary forwarding headers.
+
+    Railway's public HTTP edge overwrites X-Real-IP. Trust it only after an
+    operator explicitly confirms that this service is reachable only through
+    that edge and trusted workloads in the same environment.
+    """
+    socket_ip = request.client.host if request.client else "unknown"
+    if os.getenv("BHARATLEGAL_TRUST_RAILWAY_X_REAL_IP", "").strip().lower() != "true":
+        return socket_ip
+    values = request.headers.getlist("x-real-ip")
+    if len(values) != 1:
+        return socket_ip
+    try:
+        return str(ipaddress.ip_address(values[0].strip()))
+    except ValueError:
+        return socket_ip
+
+
 def _account_attempt_key(request: Request, email: str) -> str:
-    ip = request.client.host if request.client else "unknown"
+    ip = _account_client_ip(request)
     return hashlib.sha256((ip + "|" + email.strip().lower()).encode()).hexdigest()
 
 
 def _account_ip_attempt_key(request: Request) -> str:
-    ip = request.client.host if request.client else "unknown"
+    ip = _account_client_ip(request)
     return hashlib.sha256(("account-ip|" + ip).encode()).hexdigest()
 
 def _public_registration_enabled() -> bool:
