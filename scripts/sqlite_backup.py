@@ -7,6 +7,7 @@ Restore always targets a new path; this tool never replaces a live database.
 from __future__ import annotations
 
 import argparse
+import hashlib
 from contextlib import closing
 import hashlib
 import os
@@ -28,6 +29,14 @@ def _integrity_check(conn: sqlite3.Connection) -> None:
         raise RuntimeError(f"SQLite integrity_check failed: {detail}")
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def verify_database(path: str | Path) -> dict[str, object]:
     source = Path(path)
     if not source.is_file():
@@ -37,7 +46,7 @@ def verify_database(path: str | Path) -> dict[str, object]:
         page_count = conn.execute("PRAGMA page_count").fetchone()[0]
         page_size = conn.execute("PRAGMA page_size").fetchone()[0]
     return {"path": str(source), "integrity": "ok", "page_count": page_count,
-            "size_bytes": page_count * page_size}
+            "size_bytes": page_count * page_size, "sha256": _sha256_file(source)}
 
 
 def _copy_sqlite_atomically(source: Path, destination: Path) -> dict[str, object]:
