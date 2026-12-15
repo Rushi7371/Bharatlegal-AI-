@@ -117,11 +117,38 @@ class AccountSecurityRegressionTests(unittest.TestCase):
 
     def test_allowlisted_staff_role_is_returned_from_server_configuration(self):
         staff = {"id": "staff-user", "email": "admin@example.com"}
-        with patch("app.main._current_user", return_value=staff), patch.dict(
+        with patch("app.main._current_user", return_value=staff), patch(
+            "app.main._ACCOUNT_DB", self.db
+        ), patch("app.main._staff_mfa_encryption_key", return_value="test-key"), patch(
+            "app.main.mfa_status", return_value={"enabled": True, "pending": False}
+        ), patch("app.main.session_has_recent_mfa", return_value=True), patch.dict(
             "os.environ", {"BHARATLEGAL_ADMIN_EMAILS": " ADMIN@example.com "}
         ):
             result = _require_staff(request_with_cookie("not-used"))
         self.assertEqual(result["role"], "admin")
+
+    def test_staff_access_fails_closed_when_mfa_is_not_configured(self):
+        staff = {"id": "staff-user", "email": "admin@example.com"}
+        with patch("app.main._current_user", return_value=staff), patch.dict(
+            "os.environ", {"BHARATLEGAL_ADMIN_EMAILS": "admin@example.com"}, clear=True
+        ):
+            with self.assertRaises(HTTPException) as caught:
+                _require_staff(request_with_cookie("not-used"))
+        self.assertEqual(caught.exception.status_code, 503)
+
+    def test_staff_access_requires_recent_mfa_step_up(self):
+        staff = {"id": "staff-user", "email": "admin@example.com"}
+        with patch("app.main._current_user", return_value=staff), patch(
+            "app.main._ACCOUNT_DB", self.db
+        ), patch("app.main._staff_mfa_encryption_key", return_value="test-key"), patch(
+            "app.main.mfa_status", return_value={"enabled": True, "pending": False}
+        ), patch("app.main.session_has_recent_mfa", return_value=False), patch.dict(
+            "os.environ", {"BHARATLEGAL_ADMIN_EMAILS": "admin@example.com"}
+        ):
+            with self.assertRaises(HTTPException) as caught:
+                _require_staff(request_with_cookie("not-used"))
+        self.assertEqual(caught.exception.status_code, 403)
+        self.assertEqual(caught.exception.detail["code"], "STAFF_MFA_STEP_UP_REQUIRED")
 
     def test_new_session_uses_secure_cookie_and_stores_only_token_digest(self):
         from app.main import _new_session, _SESSION_COOKIE, _SESSION_TTL
