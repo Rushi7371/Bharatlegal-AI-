@@ -254,6 +254,27 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("min-height:44px", css)
         self.assertIn("font-size:16px", css)
 
+
+    def test_every_workspace_has_consistent_cross_module_navigation(self):
+        pages = ("research-workspace.html", "scan-translate-workspace.html",
+                 "drafting-workspace.html", "ecourts-workspace.html",
+                 "exam-academy.html", "matter-document-desk.html",
+                 "fir-register.html", "client-chamber.html")
+        targets = ("/editorial-preview/", "/editorial-preview/research-workspace.html",
+                   "/editorial-preview/drafting-workspace.html",
+                   "/editorial-preview/ecourts-workspace.html",
+                   "/editorial-preview/scan-translate-workspace.html",
+                   "/editorial-preview/exam-academy.html",
+                   "/editorial-preview/matter-document-desk.html",
+                   "/editorial-preview/fir-register.html",
+                   "/editorial-preview/client-chamber.html", "/privacy")
+        for name in pages:
+            with self.subTest(page=name):
+                html = (ROOT / "static" / "editorial-preview" / name).read_text(encoding="utf-8")
+                self.assertIn('aria-label="Workspace navigation"', html)
+                for target in targets:
+                    self.assertIn('href="' + target + '"', html)
+
     def test_workspace_status_messages_are_announced_accessibly(self):
         workspace_names = (
             "research-workspace.html",
