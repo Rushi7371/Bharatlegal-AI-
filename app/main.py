@@ -1146,7 +1146,7 @@ def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer"
     role = _configured_account_role(user["email"])
     if role not in allowed_roles:
         raise HTTPException(403, "This workspace is restricted to authorised BharatLegal operations staff.")
-    _staff_mfa_encryption_key()
+    key = _staff_mfa_encryption_key()
     token = request.cookies.get(_SESSION_COOKIE, "")
     with _account_db() as conn:
         ensure_staff_mfa_schema(conn)
@@ -1158,7 +1158,7 @@ def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer"
             (user["id"],),
         ).fetchone()
         try:
-            decrypt_totp_secret(bytes(secret_row["encrypted_secret"]), os.getenv("BHARATLEGAL_STAFF_MFA_ENCRYPTION_KEY", ""))
+            decrypt_totp_secret(bytes(secret_row["encrypted_secret"]), key)
         except (ValueError, TypeError):
             raise HTTPException(503, "Staff MFA key cannot decrypt the enrolled authenticator secret. Contact the administrator.")
         if not session_has_recent_mfa(conn, token):
