@@ -81,6 +81,19 @@ class SameOriginCsrfTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(reached_route)
 
+    def test_cookie_authenticated_mutation_requires_origin_metadata(self):
+        middleware = SameOriginCsrfMiddleware(lambda scope, receive, send: None)
+        request = make_request([(b"cookie", b"bharatlegal_session=session-token")])
+        reached_route = []
+
+        async def call_next(_request):
+            reached_route.append(True)
+            return Response("route reached")
+
+        response = asyncio.run(middleware.dispatch(request, call_next))
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(reached_route)
+
     def test_safe_get_request_is_not_blocked_by_origin_middleware(self):
         middleware = SameOriginCsrfMiddleware(lambda scope, receive, send: None)
         request = make_request([(b"origin", b"https://attacker.example")], method="GET")
