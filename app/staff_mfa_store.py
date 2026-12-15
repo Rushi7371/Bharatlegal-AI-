@@ -1,9 +1,8 @@
-"""SQLite persistence primitives for staff MFA.
+"""SQLite persistence primitives invoked by authenticated staff MFA routes.
 
-These functions are intentionally not wired into app routes. Callers must supply an
-open sqlite3 connection inside the application's transaction context. All state
-transitions use conditional updates so a replay or recovery code cannot be consumed
-twice by concurrent requests.
+Callers supply an open sqlite3 connection inside the application's transaction
+context. State transitions use conditional updates and write reservations so a TOTP
+counter or recovery code cannot be consumed twice by concurrent requests.
 """
 import secrets
 import sqlite3
