@@ -184,5 +184,18 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("Open case file", html)
 
 
+    def test_fir_workspace_uses_existing_document_analysis_and_saved_brief_contracts(self):
+        page = ROOT / "static" / "editorial-preview" / "fir-register.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('api("/api/analyze"', html)
+        self.assertIn('fd.append("save_record_id",activeRecord.id)', html)
+        self.assertIn('fd.append("source_document_id",documentId)', html)
+        self.assertIn('"/api/police-fir/records/"+encodeURIComponent(activeRecord.id)+"/briefs"', html)
+        self.assertIn("saved_to_private_fir", html)
+        self.assertIn("extraction_truncated", html)
+        self.assertIn("brief-source", html)
+        self.assertIn("brief-language", html)
+        self.assertIn("AI-processing plus police FIR storage privacy purposes", html)
+
 if __name__ == "__main__":
     unittest.main()
