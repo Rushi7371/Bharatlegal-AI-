@@ -91,5 +91,34 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('/editorial-preview/drafting-workspace.html', self.html)
 
 
+    def test_ecourts_workspace_uses_verified_case_endpoints(self):
+        page = ROOT / "static" / "editorial-preview" / "ecourts-workspace.html"
+        html = page.read_text(encoding="utf-8")
+        for endpoint in (
+            "/api/courts/structure/status",
+            "/api/courts/structure/states",
+            "/api/courts/structure/districts",
+            "/api/courts/structure/complexes",
+            "/api/courts/structure/courts",
+            "/api/courts/case/",
+            "/api/courts/search?",
+            "/api/courts/causelist?",
+            "/api/saved-cases",
+        ):
+            self.assertIn(endpoint, html)
+        self.assertIn("services.ecourts.gov.in", html)
+        self.assertIn("independent third-party provider", html)
+
+    def test_ecourts_workspace_saves_and_removes_case_references(self):
+        page = ROOT / "static" / "editorial-preview" / "ecourts-workspace.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('method:"PUT"', html)
+        self.assertIn('method:"DELETE"', html)
+        self.assertIn("deleteSavedCase", html)
+
+    def test_dashboard_links_to_ecourts_workspace(self):
+        self.assertIn('/editorial-preview/ecourts-workspace.html', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
