@@ -1,0 +1,46 @@
+/* BharatLegal AI — Editorial Chamber design tokens.
+   Additive stylesheet: do not replace the existing application stylesheet until
+   each workspace has passed visual and functional regression checks. */
+@import url('https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=Crimson+Pro:wght@500;600;700&family=Spline+Sans+Mono:wght@400;500&display=swap');
+
+:root {
+  --bl-navy: #0F1E3D;
+  --bl-blue: #1D4ED8;
+  --bl-bg: #FAF8F5;
+  --bl-surface: #FFFFFF;
+  --bl-surface-low: #F4F1EA;
+  --bl-surface-high: #E5E0D8;
+  --bl-ink: #111827;
+  --bl-muted: #4B5563;
+  --bl-outline: #6B7280;
+  --bl-outline-variant: #E5E0D8;
+  --bl-brass: #8A5A19;
+  --bl-brass-soft: #F5EFE6;
+  --bl-success: #006D30;
+  --bl-success-soft: #C5FFCA;
+  --bl-warning: #9B4500;
+  --bl-warning-soft: #FFDBCA;
+  --bl-error: #BA1A1A;
+  --bl-error-soft: #FFDAD5;
+  --bl-font-display: "Crimson Pro", Georgia, serif;
+  --bl-font-body: "Commissioner", system-ui, sans-serif;
+  --bl-font-mono: "Spline Sans Mono", ui-monospace, monospace;
+  --bl-radius-sm: 6px;
+  --bl-radius-md: 10px;
+  --bl-radius-lg: 14px;
+  --bl-shadow-card: 0 2px 12px rgb(15 30 61 / 5%);
+  --bl-shadow-float: 0 12px 36px rgb(15 30 61 / 12%);
+  --bl-content-max: 1440px;
+}
+.bl-editorial { background:var(--bl-bg); color:var(--bl-ink); font-family:var(--bl-font-body); }
+.bl-editorial h1,.bl-editorial h2,.bl-editorial h3,.bl-editorial .display-type { font-family:var(--bl-font-display); font-weight:600; }
+.bl-editorial .mono,.bl-editorial code,.bl-editorial .cnr,.bl-editorial .citation { font-family:var(--bl-font-mono); font-variant-numeric:tabular-nums; }
+.bl-editorial .surface { background:var(--bl-surface); border:1px solid var(--bl-outline-variant); border-radius:var(--bl-radius-lg); box-shadow:var(--bl-shadow-card); }
+.bl-editorial .primary-action { background:var(--bl-navy); color:#fff; border:1px solid var(--bl-navy); border-radius:var(--bl-radius-md); }
+.bl-editorial .secondary-action { background:#fff; color:var(--bl-navy); border:1px solid var(--bl-outline-variant); border-radius:var(--bl-radius-md); }
+.bl-editorial a,.bl-editorial .interactive { color:var(--bl-blue); }
+.bl-editorial :focus-visible { outline:3px solid rgb(29 78 216 / 35%); outline-offset:2px; }
+.bl-editorial .status-success { color:var(--bl-success); background:var(--bl-success-soft); }
+.bl-editorial .status-warning { color:var(--bl-warning); background:var(--bl-warning-soft); }
+.bl-editorial .status-error { color:var(--bl-error); background:var(--bl-error-soft); }
+@media (prefers-reduced-motion: reduce) { .bl-editorial *, .bl-editorial *::before, .bl-editorial *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
