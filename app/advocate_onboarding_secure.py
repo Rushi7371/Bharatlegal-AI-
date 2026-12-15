@@ -68,7 +68,8 @@ def build_advocate_router(account_db, current_user, require_staff):
             status TEXT NOT NULL CHECK(status IN ('pending','needs_information','approved','rejected')),
             encrypted_payload BLOB NOT NULL,
             created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
+            updated_at TEXT NOT NULL,
+            withdrawn_at TEXT
           );
           CREATE INDEX IF NOT EXISTS idx_advocate_secure_status
             ON advocate_applications_secure(status, created_at);
@@ -80,6 +81,10 @@ def build_advocate_router(account_db, current_user, require_staff):
             created_at TEXT NOT NULL
           );
         """)
+
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(advocate_applications_secure)").fetchall()}
+        if "withdrawn_at" not in columns:
+            conn.execute("ALTER TABLE advocate_applications_secure ADD COLUMN withdrawn_at TEXT")
 
     def audit(conn, app_id, actor_id, action):
         conn.execute(
@@ -99,6 +104,8 @@ def build_advocate_router(account_db, current_user, require_staff):
             data = json.loads(_cipher().decrypt(bytes(row["encrypted_payload"])).decode("utf-8"))
         except Exception:
             raise HTTPException(503, "An encrypted advocate record could not be read. Contact the platform administrator; do not rotate or replace the existing encryption key.")
+        if row["withdrawn_at"]:
+            return {"id": row["id"], "status": "withdrawn", "created_at": row["created_at"], "updated_at": row["updated_at"], "withdrawn_at": row["withdrawn_at"]}
         data.update({"id": row["id"], "status": row["status"], "created_at": row["created_at"], "updated_at": row["updated_at"]})
         return data
 
@@ -116,8 +123,9 @@ def build_advocate_router(account_db, current_user, require_staff):
         encrypted = cipher.encrypt(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
         with account_db() as conn:
             schema(conn)
-            if conn.execute("SELECT 1 FROM advocate_applications_secure WHERE user_id=?", (user["id"],)).fetchone():
-                raise HTTPException(409, "An advocate application already exists for this account.")
+            existing = conn.execute("SELECT withdrawn_at FROM advocate_applications_secure WHERE user_id=?", (user["id"],)).fetchone()
+            if existing:
+                raise HTTPException(409, "An advocate application record already exists for this account. Contact support if a new application is needed.")
             conn.execute(
                 "INSERT INTO advocate_applications_secure(id,user_id,status,encrypted_payload,created_at,updated_at) VALUES(?,?,'pending',?,?,?)",
                 (app_id, user["id"], encrypted, now, now),
@@ -133,6 +141,45 @@ def build_advocate_router(account_db, current_user, require_staff):
             row = conn.execute("SELECT * FROM advocate_applications_secure WHERE user_id=?", (user["id"],)).fetchone()
         return {"application": decode(row) if row else None}
 
+    @router.put("/api/advocates/applications/me")
+    def correct_application(body: AdvocateApplication, request: Request):
+        user = current_user(request)
+        if body.declaration is not True:
+            raise HTTPException(422, "Confirm the advocate declaration before submitting.")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 /()._-]{1,79}", body.enrollment_number.strip()):
+            raise HTTPException(422, "Enter a valid Bar Council enrolment reference.")
+        cipher = _cipher()
+        now = datetime.now(timezone.utc).isoformat()
+        payload = body.model_dump(exclude={"declaration"})
+        encrypted = cipher.encrypt(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+        with account_db() as conn:
+            schema(conn)
+            row = conn.execute("SELECT id,status,withdrawn_at FROM advocate_applications_secure WHERE user_id=?", (user["id"],)).fetchone()
+            if not row or row["withdrawn_at"]:
+                raise HTTPException(404, "No active advocate application was found.")
+            if row["status"] in {"approved", "rejected"}:
+                raise HTTPException(409, "A final decision has been recorded; contact support for a formal appeal or correction.")
+            conn.execute("UPDATE advocate_applications_secure SET status='pending',encrypted_payload=?,updated_at=? WHERE id=?", (encrypted, now, row["id"]))
+            audit(conn, row["id"], user["id"], "applicant_corrected_and_resubmitted")
+        return {"ok": True, "status": "pending", "message": "Your corrected application has been resubmitted for manual review."}
+
+    @router.delete("/api/advocates/applications/me")
+    def withdraw_application(request: Request):
+        user = current_user(request)
+        cipher = _cipher()
+        now = datetime.now(timezone.utc).isoformat()
+        tombstone = cipher.encrypt(b'{"withdrawn":true}')
+        with account_db() as conn:
+            schema(conn)
+            row = conn.execute("SELECT id,status,withdrawn_at FROM advocate_applications_secure WHERE user_id=?", (user["id"],)).fetchone()
+            if not row or row["withdrawn_at"]:
+                raise HTTPException(404, "No active advocate application was found.")
+            if row["status"] in {"approved", "rejected"}:
+                raise HTTPException(409, "A final decision has been recorded; contact support to request a privacy review.")
+            conn.execute("UPDATE advocate_applications_secure SET encrypted_payload=?,withdrawn_at=?,updated_at=? WHERE id=?", (tombstone, now, now, row["id"]))
+            audit(conn, row["id"], user["id"], "applicant_withdrew_and_payload_erased")
+        return {"ok": True, "status": "withdrawn", "message": "Application withdrawn. The encrypted personal application payload was erased; a minimal audit tombstone remains."}
+
     @router.get("/api/advocates/staff/applications")
     def queue(request: Request, status: str = "pending", limit: int = 50):
         reviewer(request)
@@ -141,7 +188,7 @@ def build_advocate_router(account_db, current_user, require_staff):
         limit = max(1, min(limit, 100))
         with account_db() as conn:
             schema(conn)
-            where = "" if status == "all" else "WHERE status=?"
+            where = "WHERE withdrawn_at IS NULL" if status == "all" else "WHERE status=? AND withdrawn_at IS NULL"
             args = () if status == "all" else (status,)
             rows = conn.execute(f"SELECT * FROM advocate_applications_secure {where} ORDER BY created_at ASC LIMIT ?", (*args, limit)).fetchall()
         return {"count": len(rows), "applications": [decode(row) for row in rows], "notice": "Private reviewer queue. Independently verify enrolment with the issuing Bar Council before making a decision."}
@@ -159,6 +206,8 @@ def build_advocate_router(account_db, current_user, require_staff):
             row = conn.execute("SELECT * FROM advocate_applications_secure WHERE id=?", (application_id,)).fetchone()
             if not row:
                 raise HTTPException(404, "Advocate application not found.")
+            if row["withdrawn_at"]:
+                raise HTTPException(409, "This application was withdrawn by the applicant.")
             if row["status"] in {"approved", "rejected"}:
                 raise HTTPException(409, "This application already has a final decision.")
             payload = json.loads(cipher.decrypt(bytes(row["encrypted_payload"])).decode("utf-8"))
