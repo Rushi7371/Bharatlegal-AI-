@@ -79,3 +79,47 @@ A dry-run deletion planner may be considered only after the field-level inventor
 ## 7. Acceptance boundary
 
 This document is a source-derived inventory baseline. It does not certify compliance with the DPDP Act or any other law, does not set legal retention periods, and does not authorise deletion. Production data, secrets, backups and hosting configuration have not been accessed or changed by this inventory exercise.
+
+## 8. Expanded source audit — imported modules and court-data database
+
+A follow-up read-only source review expanded the scope beyond `app/main.py`. The following schema declarations were confirmed in the development branch. This is a code-level inventory; it does not prove that every table has been created in production or contains rows.
+
+### 8.1 Additional SQLite tables
+
+| Source module | Confirmed tables | Data class / purpose |
+|---|---|---|
+| `app/advocate_intake.py` | `advocate_applications`, `advocate_application_audit` | Encrypted advocate application payload, workflow state, consent/notice metadata, reviewer reference and audit events. Withdrawal nulls the active encrypted payload; audit history remains. |
+| `app/matter_sharing.py` | `matter_shares`, `matter_share_audit` | Matter access grants, recipient account reference, role, status and share/revocation audit. |
+| `app/staff_mfa_store.py` | `staff_mfa`, `staff_mfa_recovery_codes`, `staff_mfa_audit` | Encrypted TOTP secret and state, salted recovery-code digests and consumption timestamps, security audit events. |
+| `app/main.py` — police FIR workflow | `police_fir_records`, `police_fir_audit`, `police_fir_documents`, `police_fir_document_audit`, `police_fir_briefs`, `police_fir_timeline_events`, `police_fir_document_checklist` | FIR/case-workflow records, associated documents and derived brief/timeline/checklist records. Treat as highly confidential legal/personal data; field-level retention and access review remains required. |
+
+The 21 SQLite table declarations in `app/main.py` plus the declarations above in imported modules give 28 distinct SQLite table names in the reviewed source set. This count is a static source count, not a production database inventory.
+
+### 8.2 Separate court-data database schema
+
+The court-data subsystem declares a separate PostgreSQL-oriented schema in `app/court_data/schema.sql` and migration tracking in `app/court_data/migrations.py`:
+
+| Table | Confirmed data scope |
+|---|---|
+| `court_sources` | Source identity, jurisdiction, URL, access method, reuse permission, terms review and approval evidence/expiry. |
+| `court_cases` | Canonical case identity, court/jurisdiction, case identifiers, status/dates, source provenance, parties and advocates JSON. |
+| `court_documents` | Document metadata, source provenance, extraction status/text, language, hashes and reuse/restriction status. |
+| `court_ingestion_jobs` | Source ingestion queue, attempts, status and error summaries. |
+| `court_data_audit` | Entity/action/source/actor audit events and JSON details. |
+| `court_schema_migrations` | Migration name, checksum and applied timestamp. |
+
+The court schema includes case party/advocate fields and extracted document text. These fields can contain personal or confidential information and require explicit access, retention, source-licensing and deletion review. The schema alone does not establish whether a particular court source is approved for reuse.
+
+### 8.3 Newly identified lifecycle and governance gaps
+
+1. **Cross-database deletion:** account SQLite matters/documents and the separate court-data PostgreSQL store need distinct ownership and deletion rules. Do not assume account erasure should delete shared/public-source court records.
+2. **FIR-derived records:** define whether briefs, timelines, checklists and attached documents are deleted, retained under a hold, or regenerated when a parent FIR record changes.
+3. **Advocate intake:** encrypted application data and its audit events have different lifecycles. Withdrawal clears the active payload but does not erase audit history; define a reviewed retention rule for both.
+4. **Matter sharing:** owner deletion, share revocation and recipient access must be tested together. Share audit metadata can outlive active access.
+5. **Staff MFA:** encrypted secrets, recovery-code digests and security audit records need separate retention and staff offboarding rules.
+6. **Court source records:** source approvals, source terms, ingestion jobs, case metadata, extracted text and audit records need source-specific retention and lawful-reuse decisions.
+7. **Schema deployment evidence:** migrations are declared in source; verify applied migration state only in an approved non-production environment. No production database was inspected for this review.
+
+## 9. Revised safe next step
+
+Create a synthetic-data lifecycle test matrix spanning account deletion, matter deletion, share revocation, FIR parent/derived records, advocate withdrawal, staff offboarding and court-source removal. Verify that each operation preserves legal holds and required audit evidence, and that no unrelated account or independently governed court record is deleted. Keep this as test-only work until a privacy/legal reviewer approves the retention and erasure policy.
