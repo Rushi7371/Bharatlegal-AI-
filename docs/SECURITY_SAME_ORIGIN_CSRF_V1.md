@@ -7,7 +7,7 @@ The FastAPI application installs `SameOriginCsrfMiddleware`. For state-changing 
 - If an `Origin` header is present, it must match the request's effective scheme, host, and port, or an origin listed in `BHARATLEGAL_TRUSTED_ORIGINS`.
 - If `Origin` is absent but `Referer` is present, the Referer origin is checked using the same comparison.
 - An opaque `Origin: null`, malformed origin, or untrusted origin is rejected with HTTP 403 and code `CSRF_ORIGIN_REJECTED`.
-- Requests without both headers are currently allowed for compatibility with non-browser and legacy API clients.
+- Cookie-authenticated unsafe requests must include at least one of `Origin` or `Referer`; if both are missing, the request is rejected. Requests without a BharatLegal session cookie retain compatibility when both headers are absent.
 
 ## Deployment configuration
 
@@ -27,4 +27,4 @@ The session cookie remains Secure, HttpOnly, and SameSite=Lax. SameSite is helpf
 
 ## Verification
 
-Unit coverage includes same-origin acceptance, cross-origin rejection, opaque-origin rejection, Referer fallback, configured canonical origins behind a proxy, missing-metadata compatibility, and middleware blocking before route execution. CI status must be checked against the exact branch head before calling this change verified.
+Unit coverage includes same-origin acceptance, cross-origin rejection, opaque-origin rejection, scheme/port mismatch, Referer fallback, configured canonical origins behind a proxy, missing-metadata compatibility for non-cookie requests, rejection of cookie-authenticated mutations without origin metadata, safe GET handling, and middleware blocking before route execution. CI status must be checked against the exact branch head before calling this change verified.
