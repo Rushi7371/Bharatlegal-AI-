@@ -29,7 +29,7 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
         }
         # Check the router contract directly; app-level mount ordering is tested separately.
         bhashini_routes = {
-            (method, bhashini_router.prefix + route.path)
+            (method, route.path)
             for route in bhashini_router.routes
             for method in (getattr(route, "methods", None) or set())
         }
