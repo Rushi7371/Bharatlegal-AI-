@@ -95,6 +95,27 @@ class AccountSecurityRegressionTests(unittest.TestCase):
             result = _require_staff(request_with_cookie("not-used"))
         self.assertEqual(result["role"], "admin")
 
+    def test_new_session_uses_secure_cookie_and_stores_only_token_digest(self):
+        from app.main import _new_session, _SESSION_COOKIE, _SESSION_TTL
+        response = Response()
+        with patch("app.main._ACCOUNT_DB", self.db), patch.dict(
+            "os.environ", {"BHARATLEGAL_SESSION_SECRET": "s" * 40}
+        ):
+            _new_session(self.user["id"], response)
+            cookie = response.headers.get("set-cookie", "")
+            self.assertIn(f"{_SESSION_COOKIE}=", cookie)
+            self.assertIn("httponly", cookie.lower())
+            self.assertIn("secure", cookie.lower())
+            self.assertIn("samesite=lax", cookie.lower())
+            token = cookie.split(";", 1)[0].split("=", 1)[1]
+            self.assertGreaterEqual(len(token), 48)
+            with _account_db() as conn:
+                rows = conn.execute("SELECT token_hash,expires_at FROM sessions WHERE user_id=?", (self.user["id"],)).fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["token_hash"], hashlib.sha256(token.encode()).hexdigest())
+        self.assertNotEqual(rows[0]["token_hash"], token)
+        self.assertGreaterEqual(rows[0]["expires_at"], int(time.time()) + _SESSION_TTL - 5)
+
 
 if __name__ == "__main__":
     unittest.main()
