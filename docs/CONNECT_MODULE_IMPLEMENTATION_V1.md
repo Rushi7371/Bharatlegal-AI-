@@ -1,7 +1,7 @@
 # BharatLegal Connect — implementation baseline v1
 
 **Branch:** architecture/master-v1  
-**Status:** private browser-only preview implemented; no public marketplace or advocate onboarding backend  
+**Status:** private Connect preview plus development-only encrypted advocate application workflow; no public marketplace  
 **Purpose:** build a professional collaboration layer without activating potentially impermissible advertising, solicitation, paid lead generation or referral economics.
 
 ## Delivered in this increment
@@ -11,7 +11,10 @@
 - Dedicated mobile-first Connect page at /connect.
 - Clear separation between citizen preparation, advocate profile preparation and AI-assisted legal workflows.
 - Private advocate profile draft builder. All field processing is client-side in the current browser tab.
-- Draft preview and local plain-text export; no API submission, database persistence, analytics event or public publication.
+- Draft preview and local plain-text export; no API submission or public publication from the draft builder.
+- Separate signed-in advocate application page with versioned consent, dedicated Fernet encryption before storage, applicant-only status and withdrawal.
+- MFA-gated staff review queue, source/method/reference recording and append-only audit metadata.
+- Dedicated application-key custody runbook; intake fails closed until the key is provisioned. No production key or deployment change has been made.
 - Explicit non-enabled capability list: public directory, ranking, matching, paid leads, commissions, booking, chat/video and payments.
 - Professional-conduct and privacy warnings embedded in the experience.
 
@@ -29,7 +32,7 @@
 - Booking, consultation payments, escrow, ratings/reviews or promotional claims.
 - Any representation that BharatLegal verifies enrolment or Certificate of Practice without an authorised source and documented human review.
 
-## Required gates before backend onboarding
+## Required gates before production activation and public features
 1. Written Indian professional-conduct opinion addressing Rule 36, permitted profile fields, directory/search design, contact flow, referrals, fees, payments, ratings and platform promotion.
 2. Data-protection review: purpose limitation, notice/consent, data minimisation, retention/deletion, access control, breach handling and processor contracts.
 3. Authoritative verification process with source permission, evidence provenance, reviewer identity, decision states, correction/appeal and periodic re-check.
@@ -38,11 +41,12 @@
 6. Written launch approval and staging test evidence.
 
 ## Next engineering increments
-- Build non-public issue/timeline preparation for citizens without routing leads to advocates.
-- Define Connect domain/API contracts behind a disabled feature flag.
-- Implement authenticated advocate onboarding only after privacy notice, consent, security and retention design are approved.
-- Add operational verification queue and evidence provenance only after authoritative source access is confirmed.
-- Revisit public profile/contact features after written legal clearance.
+- Complete full regression validation for the encrypted intake branch and test the deployment package in an isolated staging environment.
+- Provision and escrow the dedicated application encryption key only through an approved hosting change; complete a database-plus-key restore drill.
+- Provision the separate staff MFA key through an approved change, enroll named reviewers, and test access, recovery and audit end to end.
+- Add retention scheduling, correction/appeal workflow and second-reviewer controls before production application intake.
+- Add private evidence storage only after malware scanning, MIME/size validation, access logging, retention/deletion and incident response are ready.
+- Revisit public profile/contact features only after a separate professional-conduct and privacy assessment.
 
 ## Truthful status
-This increment is a working browser-only prototype, not a production marketplace. It does not accept applications, verify advocates, create bookings, process payments or connect clients with advocates. No production deployment or merge is performed by this work.
+This development increment includes a private browser-only preparation preview and an encrypted, authenticated advocate application workflow. The application workflow is not deployed to production and remains unavailable until its dedicated encryption key and staff operations are configured. It does not publish profiles, certify advocates, create bookings, process payments or connect clients with advocates. No production deployment, secret change or database migration is performed by this work.
