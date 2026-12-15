@@ -1275,6 +1275,19 @@ def _require_privacy_consent(request: Request, purpose: str = "ai_processing"):
 
 
 @app.middleware("http")
+async def baseline_security_headers(request: Request, call_next):
+    """Apply safe browser security headers without changing API or inline-app behavior."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
+
+@app.middleware("http")
 async def privacy_provider_consent_gate(request: Request, call_next):
     """Enforce purpose preferences at cloud-storage and third-party service boundaries."""
     path = request.url.path
