@@ -58,9 +58,14 @@ from app.chhatrapati_sambhajinagar_city_stations import search_chhatrapati_sambh
 from app.mumbai_city_police_stations import search_mumbai_city_police_stations
 from app.chhatrapati_sambhajinagar_rural_stations import search_chhatrapati_sambhajinagar_rural_stations
 
-BASE = Path(__file__).resolve().parent.parent
-_TRANSLATION_MODELS = {}
-_TRANSLATION_MODEL_LOCK = threading.Lock()
+from app.runtime_config import (
+    BASE,
+    _ACCOUNT_DB,
+    _PERSISTENT_DATA_DIR,
+    _TRANSLATION_MODEL_LOCK,
+    _TRANSLATION_MODELS,
+)
+
 app = FastAPI(title="BharatLegal AI", version="0.3.0", description="India-focused legal workflow assistant")
 
 # Persistent user accounts and cloud-synchronised matter records.
@@ -68,10 +73,6 @@ import sqlite3, secrets, hashlib, hmac, time, re
 from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field
-
-_ACCOUNT_DB = Path(os.getenv("BHARATLEGAL_DB_PATH", str(BASE / "bharatlegal.sqlite3")))
-
-_PERSISTENT_DATA_DIR = Path("/app/data")
 
 
 @app.get("/api/police-fir/chhatrapati-sambhajinagar-rural-stations")
