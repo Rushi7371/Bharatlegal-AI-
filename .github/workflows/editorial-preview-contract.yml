@@ -1,0 +1,55 @@
+name: Editorial preview contract checks
+
+on:
+  push:
+    branches:
+      - ui/editorial-charm-handoff
+  pull_request:
+    paths:
+      - "static/editorial-preview/**"
+      - "tests/test_editorial_preview_contract.py"
+      - ".github/workflows/editorial-preview-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run static contract tests
+        run: python -m unittest discover -s tests -p 'test_editorial_preview_contract.py' -v
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate preview JavaScript syntax
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          import tempfile
+
+          pages = sorted(Path("static/editorial-preview").glob("*.html"))
+          checked = 0
+          with tempfile.TemporaryDirectory() as tmp:
+              for page in pages:
+                  html = page.read_text(encoding="utf-8")
+                  for index, script in enumerate(re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, re.I | re.S)):
+                      if not script.strip():
+                          continue
+                      path = Path(tmp) / f"preview-{checked}.js"
+                      path.write_text(script, encoding="utf-8")
+                      subprocess.run(["node", "--check", str(path)], check=True)
+                      checked += 1
+          print(f"Validated {checked} inline script block(s) across {len(pages)} preview page(s).")
+          PY
