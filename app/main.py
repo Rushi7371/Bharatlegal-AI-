@@ -59,6 +59,22 @@ from app.mumbai_city_police_stations import search_mumbai_city_police_stations
 from app.chhatrapati_sambhajinagar_rural_stations import search_chhatrapati_sambhajinagar_rural_stations
 
 from app.csrf_protection import SameOriginCsrfMiddleware
+from app.staff_mfa import (
+    generate_recovery_codes,
+    new_totp_secret,
+    provisioning_uri,
+)
+from app.staff_mfa_store import (
+    accept_totp_counter,
+    confirm_enrollment,
+    consume_recovery_code,
+    ensure_staff_mfa_schema,
+    mfa_status,
+    replace_recovery_codes,
+    store_pending_enrollment,
+)
+from app.staff_mfa_auth import mark_session_mfa_verified, session_has_recent_mfa
+from cryptography.fernet import Fernet
 
 from app.runtime_config import (
     BASE,
@@ -1050,6 +1066,9 @@ def _account_db():
             PRIMARY KEY(user_id, id)
           );
         """)
+        session_columns = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
+        if "mfa_verified_until" not in session_columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN mfa_verified_until INTEGER")
         yield conn
         conn.commit()
     except Exception:
@@ -1099,12 +1118,141 @@ def _configured_account_role(email: str) -> str:
         return "advocate_reviewer"
     return "user"
 
+def _staff_mfa_encryption_key() -> str:
+    key = os.getenv("BHARATLEGAL_STAFF_MFA_ENCRYPTION_KEY", "").strip()
+    if not key:
+        raise HTTPException(503, "Staff MFA is not configured. Contact the BharatLegal administrator.")
+    try:
+        Fernet(key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        raise HTTPException(503, "Staff MFA encryption configuration is invalid. Contact the BharatLegal administrator.")
+    return key
+
+
+def _staff_reauthentication(user_id: str, password: str):
+    with _account_db() as conn:
+        row = conn.execute(
+            "SELECT password_hash,password_salt FROM users WHERE id=?", (user_id,)
+        ).fetchone()
+    if not row or not hmac.compare_digest(
+        _password_digest(password, bytes.fromhex(row["password_salt"])), row["password_hash"]
+    ):
+        raise HTTPException(401, "Password confirmation failed.")
+
+
 def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer")):
     user = _current_user(request)
     role = _configured_account_role(user["email"])
     if role not in allowed_roles:
         raise HTTPException(403, "This workspace is restricted to authorised BharatLegal operations staff.")
+    _staff_mfa_encryption_key()
+    token = request.cookies.get(_SESSION_COOKIE, "")
+    with _account_db() as conn:
+        ensure_staff_mfa_schema(conn)
+        status = mfa_status(conn, user["id"])
+        if not status["enabled"]:
+            raise HTTPException(403, "Staff MFA enrollment is required before accessing this workspace.")
+        if not session_has_recent_mfa(conn, token):
+            raise HTTPException(403, {
+                "code": "STAFF_MFA_STEP_UP_REQUIRED",
+                "message": "Complete staff MFA verification to access this workspace.",
+                "verify_url": "/api/account/staff-mfa/verify",
+            })
     return {**user, "role": role}
+
+
+class StaffMfaPassword(BaseModel):
+    password: str = Field(min_length=12, max_length=256)
+
+
+class StaffMfaCode(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+@app.post("/api/account/staff-mfa/enroll")
+def staff_mfa_enroll(body: StaffMfaPassword, request: Request):
+    user = _current_user(request)
+    if _configured_account_role(user["email"]) == "user":
+        raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
+    key = _staff_mfa_encryption_key()
+    _staff_reauthentication(user["id"], body.password)
+    secret = new_totp_secret()
+    try:
+        with _account_db() as conn:
+            ensure_staff_mfa_schema(conn)
+            store_pending_enrollment(conn, user["id"], secret, key, ttl_seconds=600)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return {
+        "ok": True,
+        "status": "pending_confirmation",
+        "secret": secret,
+        "provisioning_uri": provisioning_uri(secret, user["email"]),
+        "expires_in_seconds": 600,
+        "notice": "Add this account to an authenticator app. The secret is shown once; confirm with the current six-digit code.",
+    }
+
+
+@app.post("/api/account/staff-mfa/enroll/confirm")
+def staff_mfa_enroll_confirm(body: StaffMfaCode, request: Request):
+    user = _current_user(request)
+    if _configured_account_role(user["email"]) == "user":
+        raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
+    key = _staff_mfa_encryption_key()
+    codes = generate_recovery_codes()
+    token = request.cookies.get(_SESSION_COOKIE, "")
+    with _account_db() as conn:
+        ensure_staff_mfa_schema(conn)
+        if not confirm_enrollment(conn, user["id"], body.code, key):
+            raise HTTPException(400, "MFA confirmation failed. Check the current code or restart enrollment.")
+        replace_recovery_codes(conn, user["id"], codes)
+        if not mark_session_mfa_verified(conn, token):
+            raise HTTPException(401, "Your session expired. Sign in again.")
+    return {
+        "ok": True,
+        "enabled": True,
+        "step_up_expires_in_seconds": 600,
+        "recovery_codes": codes,
+        "recovery_notice": "Save these recovery codes securely. They are shown only once.",
+    }
+
+
+@app.post("/api/account/staff-mfa/verify")
+def staff_mfa_verify(body: StaffMfaCode, request: Request):
+    user = _current_user(request)
+    if _configured_account_role(user["email"]) == "user":
+        raise HTTPException(403, "Staff MFA verification is restricted to authorised operations staff.")
+    key = _staff_mfa_encryption_key()
+    _account_rate_limit(_account_attempt_key(request, user["email"] + ":staff-mfa"), limit=10)
+    token = request.cookies.get(_SESSION_COOKIE, "")
+    with _account_db() as conn:
+        ensure_staff_mfa_schema(conn)
+        status = mfa_status(conn, user["id"])
+        if not status["enabled"]:
+            raise HTTPException(403, "Complete staff MFA enrollment before verification.")
+        if len(body.code) == 6 and body.code.isdigit():
+            accepted = accept_totp_counter(conn, user["id"], body.code, key)
+        else:
+            accepted = consume_recovery_code(conn, user["id"], body.code)
+        if not accepted:
+            raise HTTPException(401, "Staff MFA code is invalid, expired, already used or temporarily locked.")
+        if not mark_session_mfa_verified(conn, token):
+            raise HTTPException(401, "Your session expired. Sign in again.")
+    return {"ok": True, "verified": True, "step_up_expires_in_seconds": 600}
+
+
+@app.post("/api/account/staff-mfa/recovery-codes")
+def staff_mfa_regenerate_recovery_codes(body: StaffMfaCode, request: Request):
+    staff = _require_staff(request)
+    key = _staff_mfa_encryption_key()
+    _account_rate_limit(_account_attempt_key(request, staff["email"] + ":staff-mfa-recovery"), limit=5)
+    with _account_db() as conn:
+        ensure_staff_mfa_schema(conn)
+        if not accept_totp_counter(conn, staff["id"], body.code, key):
+            raise HTTPException(401, "A fresh authenticator code is required.")
+        codes = generate_recovery_codes()
+        replace_recovery_codes(conn, staff["id"], codes)
+    return {"ok": True, "recovery_codes": codes, "notice": "Previous recovery codes are invalid. Save these new codes securely."}
 
 class AccountCredentials(BaseModel):
     email: str = Field(min_length=5, max_length=254)
