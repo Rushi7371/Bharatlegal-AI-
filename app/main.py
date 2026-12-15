@@ -1203,6 +1203,15 @@ def account_logout(request: Request, response: Response):
     response.delete_cookie(_SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
     return {"ok": True}
 
+@app.post("/api/account/sessions/revoke-all")
+def account_revoke_all_sessions(request: Request, response: Response):
+    """Revoke every active session for the authenticated account, including this one."""
+    user = _current_user(request)
+    with _account_db() as conn:
+        revoked = conn.execute("DELETE FROM sessions WHERE user_id=?", (user["id"],)).rowcount
+    response.delete_cookie(_SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    return {"ok": True, "revoked_sessions": revoked}
+
 
 # Privacy and data-rights foundation. This is an operational workflow, not a legal-compliance certification.
 _PRIVACY_NOTICE_VERSION = "2026-11-30-v1"
