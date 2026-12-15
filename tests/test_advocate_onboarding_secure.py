@@ -17,7 +17,9 @@ class EncryptedAdvocateOnboardingTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.db_path = Path(self.temp.name) / "accounts.sqlite3"
         self.old_key = os.environ.get("BHARATLEGAL_DOCUMENT_ENCRYPTION_KEY")
+        self.old_reviewer_gate = os.environ.get("BHARATLEGAL_ADVOCATE_REVIEWER_WORKFLOW_ENABLED")
         os.environ["BHARATLEGAL_DOCUMENT_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
+        os.environ["BHARATLEGAL_ADVOCATE_REVIEWER_WORKFLOW_ENABLED"] = "true"
 
         @contextmanager
         def account_db():
@@ -65,6 +67,10 @@ class EncryptedAdvocateOnboardingTests(unittest.TestCase):
             os.environ.pop("BHARATLEGAL_DOCUMENT_ENCRYPTION_KEY", None)
         else:
             os.environ["BHARATLEGAL_DOCUMENT_ENCRYPTION_KEY"] = self.old_key
+        if self.old_reviewer_gate is None:
+            os.environ.pop("BHARATLEGAL_ADVOCATE_REVIEWER_WORKFLOW_ENABLED", None)
+        else:
+            os.environ["BHARATLEGAL_ADVOCATE_REVIEWER_WORKFLOW_ENABLED"] = self.old_reviewer_gate
         self.temp.cleanup()
 
     def payload(self):
