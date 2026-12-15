@@ -1228,6 +1228,9 @@ def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer"
     return {**user, "role": role}
 
 
+from app.advocate_onboarding import build_advocate_router
+app.include_router(build_advocate_router(_account_db, _current_user, _require_staff))
+
 class StaffMfaPassword(BaseModel):
     password: str = Field(min_length=12, max_length=256)
 
