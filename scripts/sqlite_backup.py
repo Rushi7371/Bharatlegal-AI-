@@ -7,6 +7,7 @@ Restore always targets a new path; this tool never replaces a live database.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import hashlib
 import os
 import sqlite3
@@ -31,7 +32,7 @@ def verify_database(path: str | Path) -> dict[str, object]:
     source = Path(path)
     if not source.is_file():
         raise FileNotFoundError(f"Database file does not exist: {source}")
-    with _readonly_connection(source) as conn:
+    with closing(_readonly_connection(source)) as conn:
         _integrity_check(conn)
         page_count = conn.execute("PRAGMA page_count").fetchone()[0]
         page_size = conn.execute("PRAGMA page_size").fetchone()[0]
@@ -56,7 +57,7 @@ def _copy_sqlite_atomically(source: Path, destination: Path) -> dict[str, object
     temporary = Path(temp_name)
     try:
         os.chmod(temporary, 0o600)
-        with _readonly_connection(source) as source_conn:
+        with closing(_readonly_connection(source)) as source_conn:
             _integrity_check(source_conn)
             with sqlite3.connect(str(temporary), timeout=30) as destination_conn:
                 source_conn.backup(destination_conn, pages=256, sleep=0.05)
