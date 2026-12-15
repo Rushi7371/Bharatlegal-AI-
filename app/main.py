@@ -3632,6 +3632,11 @@ def advocate_verification_desk_page():
 def advocate_network_page():
     return FileResponse(BASE / "static" / "advocate-network.html", headers={"Cache-Control": "no-store"})
 
+@app.get("/connect", include_in_schema=False)
+def connect_page():
+    """Private browser-only professional workspace preview; no public listings or referrals."""
+    return FileResponse(BASE / "static" / "connect.html", headers={"Cache-Control": "no-store"})
+
 @app.get("/exams", include_in_schema=False)
 def exams_page():
     return FileResponse(BASE / "static" / "exams.html")
