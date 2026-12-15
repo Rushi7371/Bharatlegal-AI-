@@ -134,3 +134,17 @@ The scanner job store is process-local and jobs expire. The UI therefore explain
 - Exports edited text through `POST /api/draft/export/docx` or `POST /api/draft/export/pdf`.
 
 The UI explicitly labels output as a working draft, not filing-ready. PDF export of Marathi/Hindi content depends on a suitable Devanagari font installed on the server; the existing backend may reject PDF export when that font is unavailable. DOCX is offered as the alternative.
+
+
+## Connected eCourts case desk added
+
+- New isolated page: `/editorial-preview/ecourts-workspace.html`
+- Dashboard entry: **eCourts case desk**
+- CNR detail lookup: `GET /api/courts/case/{cnr}`
+- Case search: `GET /api/courts/search`
+- Cause-list search: `GET /api/courts/causelist`
+- Court directory cascade: states → districts → court complexes → courts, using the four verified `/api/courts/structure/*` endpoints.
+- Saved cases: `GET /api/saved-cases`, `PUT /api/saved-cases/{cnr}`, and `DELETE /api/saved-cases/{cnr}`.
+- Provider configuration status is read from `GET /api/courts/structure/status`.
+
+The UI renders provider-returned JSON as text and does not manufacture case records. The court-directory selector tolerates several common list-envelope shapes, but the provider's live response schema still needs verification against a configured account. Search and cause-list response rows are displayed as raw structured records until a stable live schema is confirmed. The source backend explicitly identifies the eCourtsIndia partner as an independent third-party service, not an official Government of India API; the UI links users to the official eCourts portal for verification. Partner usage may incur charges. Live calls, CNR lookups, directory cascading, and saved-case account flows have not yet been exercised against production credentials.
