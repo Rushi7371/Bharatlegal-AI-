@@ -2451,7 +2451,34 @@ def delete_cloud_saved_case(cnr: str, request: Request):
     if not re.fullmatch(r"[A-Z]{4}[0-9]{12}", cnr):
         raise HTTPException(422, "Enter a valid 16-character CNR.")
     with _account_db() as conn:
-        conn.execute("DELETE FROM matters WHERE user_id=? AND id=?", (user["id"], "case:"+cnr))
+        _legal_hold_schema(conn)
+        _document_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        matter_id = "case:" + cnr
+        matter = conn.execute(
+            "SELECT 1 FROM matters WHERE user_id=? AND id=?", (user["id"],matter_id)
+        ).fetchone()
+        if not matter:
+            return {"ok":True}
+        hold = conn.execute(
+            "SELECT 1 FROM legal_holds WHERE user_id=? AND matter_id=? AND status='active' LIMIT 1",
+            (user["id"],matter_id)
+        ).fetchone()
+        if hold:
+            raise HTTPException(423, {
+                "code":"LEGAL_HOLD_ACTIVE",
+                "message":"This saved case is under an active legal hold and cannot be deleted."
+            })
+        documents = conn.execute(
+            "SELECT COUNT(*) FROM matter_documents WHERE user_id=? AND matter_id=?",
+            (user["id"],matter_id)
+        ).fetchone()[0]
+        if documents:
+            raise HTTPException(409, {
+                "code":"MATTER_DOCUMENTS_REMAIN",
+                "message":"Resolve the saved case's documents before deleting it. Encrypted bytes are retained pending reviewed deletion controls."
+            })
+        conn.execute("DELETE FROM matters WHERE user_id=? AND id=?", (user["id"],matter_id))
     return {"ok": True}
 
 
