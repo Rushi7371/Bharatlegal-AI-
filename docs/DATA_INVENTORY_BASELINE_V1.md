@@ -164,3 +164,32 @@ The existing export scope note already excludes provider-side copies, transient 
 6. Add synthetic multi-account tests for export completeness, share revocation, FIR hold blocking, child-record handling and account closure. Keep physical purge disabled until retention rules, hold exceptions and backup expiry are approved.
 
 **Acceptance boundary:** This audit does not modify export or deletion runtime behaviour. No live account records or production database were accessed.
+
+## 11. Lifecycle validation checkpoint and FIR hold acceptance criteria
+
+### 11.1 Verified CI checkpoint
+
+The expanded-export implementation and regression assertion were validated by the Stage 5 QA workflow:
+- API/export regression suite: **525 tests passed**.
+- Read-only production route smoke test: passed.
+- Court-data foundation checks: passed.
+- Police-directory regression on the same final export-test revision: a separate run was queued/in progress at the time of this checkpoint; do not treat it as passed until its run concludes.
+
+The 525-test run includes the new assertion that the export scope note names the omitted account-data categories and does not expose security secrets.
+
+### 11.2 FIR legal-hold gap — do not delete until addressed
+
+The current FIR parent-delete route removes the FIR record, attachment rows and saved brief rows, soft-deletes checklist/timeline rows, and writes audit events. It does not consult the existing matter-level `legal_holds` table. That table is keyed to cloud matter IDs and its create endpoint validates a row in `matters`; it is not currently a general-purpose hold registry for FIR records.
+
+Required acceptance criteria for a future FIR hold implementation:
+1. Introduce a separately scoped FIR hold target (or a reviewed polymorphic hold model) rather than overloading matter IDs.
+2. Only authorised privacy/legal administrators may create, release or list holds; fail closed when admin authentication is absent.
+3. Hold creation and release must be transactional, append-only audited, and reject invalid state transitions.
+4. FIR deletion must acquire a write lock, verify record ownership, then check active holds before touching any parent or child row.
+5. An active hold must return a stable `423 LEGAL_HOLD_ACTIVE` response and leave every parent/child row and audit stream unchanged except an explicit blocked-deletion audit event if policy approves recording it.
+6. Release must require a reasoned note; a released hold must no longer block deletion.
+7. Synthetic tests must prove owner isolation, cross-account denial, hold creation/release permissions, parent/child preservation while held, deletion after release, and audit append-only behaviour.
+8. The hold must cover all FIR-derived children: encrypted attachments, saved AI briefs, timeline events and document checklist items.
+9. No production migration, hold backfill or deletion is permitted until the legal scope, administrator role model and retention schedule are approved.
+
+**Status:** documented gap; no FIR hold implementation or production data change made.
