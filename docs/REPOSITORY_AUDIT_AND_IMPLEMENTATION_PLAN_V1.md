@@ -234,3 +234,44 @@ Railway reports deployment and replica health, not full application correctness.
 - The live Railway service description currently reports builder RAILPACK and does not expose those same start/health fields in the returned service config.
 - This may reflect dashboard-level configuration overriding repository configuration. It must be reconciled before changing the builder: inspect Railway build/deploy settings, confirm the actual deployed image/build logs, and verify that the runtime includes the Dockerfile's Tesseract language packs and other system dependencies.
 - Do not switch the live builder or redeploy until the discrepancy is understood and a rollback is available.
+
+
+## 11. Full repository-tree and CI baseline (15 December 2026)
+
+A recursive Git tree inventory of main completed without truncation:
+- 231 total entries across the repository.
+- 85 files under tests/.
+- Three existing GitHub Actions workflows: court-data-checks.yml, police-directory-tests.yml and stage5-qa.yml.
+- The project already uses unittest discovery; it does not rely on pytest as the primary test runner.
+- The existing Stage 5 QA workflow runs `python -m unittest discover -s tests -v`, which executes the full test discovery suite.
+- app/main.py is 3,647 lines in the inspected main revision and approximately 213 KB. It contains numerous route declarations, including account, privacy, matter, document, court, FIR, scan, drafting and exam endpoints, plus registered Bhashini/newsroom/matter-sharing routers.
+
+### CI evidence
+
+On the architecture branch commit `3070f793b18e3dacb2cf1b699c090f920212efa0`:
+- GitHub Actions Stage 5 QA run #578 completed successfully. Its regression-tests job passed, including the full unittest discovery command.
+- GitHub Actions Court data foundation checks run #411 completed successfully, including module compilation, court-data unittest discovery, police source catalogue tests and source registry validation.
+
+On commit `cd064d20be3a0bfef1530a84e9646e185ad56033`:
+- A new read-only production smoke job completed successfully in Stage 5 QA run #579. It invokes scripts/smoke_test.py, which checks six public routes (/, /classic, /scanner, /news, /exams and /api/health) for HTTP 200 and expected response markers.
+- The same run's full regression-tests job was still in progress at the time of this audit update; do not report that particular run as completed.
+- Court data foundation checks run #412 was also in progress at the time of this update. Run #411 above is the completed evidence.
+
+The six-route smoke test passing confirms those public page/health markers were available to the GitHub-hosted runner at test time. It does not verify authenticated workflows, provider calls, database health, legal research correctness or confidential document operations.
+
+### Existing route and operational endpoint evidence
+
+- `GET /api/system/storage-health` exists and returns safe booleans for whether the configured account database is on the persistent mount, whether the database file exists and whether its parent directory is writable. The implementation does not reveal the database path.
+- `GET /api/health` returns application status and whether an AI key variable is present; this is not an authenticated provider health test.
+- `GET /api/courts/data-status` and `GET /api/courts/provider-health` exist.
+- Bhashini status is registered by the Bhashini router at `GET /api/bhashini/status`.
+- The Bhashini adapter's status reports configured/enabled state based on BHASHINI_USER_ID, BHASHINI_API_KEY, BHASHINI_PIPELINE_ID and BHASHINI_ENABLED. The live Railway variable-name inventory from the earlier section lacks the user ID, pipeline ID and enable flag.
+- The storage-health endpoint should be called before any data migration or encryption-key change. It was not directly queried in this audit because the web access route to the Railway host was not available from the inspection channel. The production smoke test covers only the six documented public checks.
+
+## 12. Updated implementation decisions
+
+1. Keep the current unittest suite and build on its conventions; do not introduce pytest solely for preference.
+2. Preserve the three existing workflows. Consolidate overlapping checks only after their triggers and coverage are mapped.
+3. Keep the six-route read-only production smoke check in Stage 5 QA.
+4. Add a dedicated non-secret storage/provider diagnostics job only after defining which endpoints are safe to expose to CI and how their response is asserted.
+5. Prioritize route inventory, configuration/health tests and module boundaries before restructuring app/main.py.
