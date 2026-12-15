@@ -3677,6 +3677,8 @@ def mobile_redirect():
 app.include_router(newsroom_router)
 app.include_router(bhashini_router)
 app.include_router(matter_sharing_router)
+from app.advocate_onboarding_secure import build_advocate_router as build_secure_advocate_router
+app.include_router(build_secure_advocate_router(_account_db, _current_user, _require_staff))
 
 @app.get("/news", include_in_schema=False)
 def newsroom_page():
