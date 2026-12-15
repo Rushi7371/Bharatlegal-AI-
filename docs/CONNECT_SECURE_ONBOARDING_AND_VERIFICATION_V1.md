@@ -78,7 +78,7 @@ The production inventory previously showed no dedicated staff MFA encryption key
 - Secret, provisioning URI and recovery-code responses are marked `Cache-Control: no-store` and `Pragma: no-cache`.
 - Missing or wrong encryption key fails closed. There is intentionally no self-service MFA disable/reset endpoint; account recovery requires an audited operator procedure.
 
-These endpoints and tests are committed to the development branch only. They have not been CI-verified or deployed. The production key is not configured in the previously inspected inventory, so staff operations will remain blocked until an approved key-provisioning and recovery process exists.
+These endpoints and their route-guard/authentication regression tests have passed the Stage 5 CI suite on the development branch (499 tests, plus the read-only production route smoke test, at the verified security-test checkpoint). They have not been deployed. The production key was not configured in the previously inspected inventory, so staff operations remain blocked until an approved key-provisioning and recovery process exists.
 
 ## 6. Session and browser security
 
@@ -88,6 +88,7 @@ These endpoints and tests are committed to the development branch only. They hav
 - Continue to assess CSRF protection for all cookie-authenticated state-changing endpoints. SameSite=Lax is useful defense-in-depth, not a substitute for a complete CSRF review.
 - Validate Origin/Referer or use a synchroniser/double-submit CSRF token where appropriate; ensure CORS is restrictive and never combine credentialed requests with wildcard origins.
 - Apply rate limits to login, MFA challenge, recovery, enrollment and reset flows; ensure shared persistent state across workers.
+- Account login and registration now enforce both an IP+account bucket and an IP-wide bucket in shared SQLite state. Login uses a 10-attempt account bucket and 60-attempt IP bucket per 15-minute window; registration uses 5 and 15 respectively. A write reservation is acquired before checking counts to serialize concurrent workers. These limits are a baseline and still need operational monitoring and tuning for shared-NAT environments.
 - Never log session tokens, passwords, TOTP codes, recovery codes, evidence contents or encryption keys.
 
 ### Login verifier hardening
