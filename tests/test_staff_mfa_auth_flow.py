@@ -13,6 +13,7 @@ from starlette.responses import Response
 
 from app.main import (
     StaffMfaCode,
+    StaffMfaEnrollmentConfirmation,
     StaffMfaPassword,
     _account_db,
     _new_session,
@@ -68,7 +69,7 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
         with patch("app.main._ACCOUNT_DB", self.db), self._env():
             enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request)
             code = totp_at(enrollment["secret"], int(time.time()))
-            confirmed = staff_mfa_enroll_confirm(StaffMfaCode(code=code), request)
+            confirmed = staff_mfa_enroll_confirm(StaffMfaEnrollmentConfirmation(password=self.password, code=code), request)
             self.assertTrue(confirmed["enabled"])
             self.assertEqual(len(confirmed["recovery_codes"]), 10)
             staff = _require_staff(request)
@@ -122,6 +123,18 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as caught:
                 staff_mfa_enroll(StaffMfaPassword(password=self.password), request)
         self.assertEqual(caught.exception.status_code, 403)
+
+    def test_wrong_password_cannot_confirm_enrollment(self):
+        request = request_with_cookie(self.token)
+        with patch("app.main._ACCOUNT_DB", self.db), self._env():
+            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request)
+            code = totp_at(enrollment["secret"], int(time.time()))
+            with self.assertRaises(HTTPException) as caught:
+                staff_mfa_enroll_confirm(
+                    StaffMfaEnrollmentConfirmation(password="WrongPassword123", code=code),
+                    request,
+                )
+        self.assertEqual(caught.exception.status_code, 401)
 
     def test_missing_dedicated_key_fails_closed(self):
         request = request_with_cookie(self.token)
