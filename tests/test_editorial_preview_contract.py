@@ -357,5 +357,14 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('@app.get("/api/matters")', app_source)
         self.assertIn('_require_privacy_consent(request, "cloud_matter_storage")', app_source)
 
+    def test_matter_document_desk_has_live_accessible_search(self):
+        page = ROOT / "static" / "editorial-preview" / "matter-document-desk.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('id="matter-search"', html)
+        self.assertIn('type="search"', html)
+        self.assertIn('addEventListener("input",renderList)', html)
+        self.assertIn("d.client,d.title,d.court,d.case_number,d.status,m.type,m.issue,m.jurisdiction", html)
+        self.assertIn("No matters match that search", html)
+
 if __name__ == "__main__":
     unittest.main()
