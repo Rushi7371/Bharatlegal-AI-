@@ -1,0 +1,102 @@
+# BharatLegal Connect — secure onboarding and verification design v1
+
+**Status:** design baseline; applicant-record intake remains disabled  
+**Applies to:** advocate onboarding, verification operations and any future professional profile workflow  
+**Security posture:** fail closed; do not collect identity documents until all gates below are met
+
+## 1. Current implemented boundary
+
+The current Connect preview is intentionally browser-only:
+- Advocate profile draft and citizen issue-preparation pages do not submit data to the backend.
+- They do not create accounts, public profiles, referrals, bookings or payments.
+- They do not claim to verify enrolment or Certificate of Practice.
+- Users are warned not to enter Aadhaar, PAN, home addresses, client-confidential material or unnecessary identifiers.
+- Public directory, search ranking, matching, paid leads, referral fees, booking, chat/video and payment functions remain disabled.
+
+The existing staff verification endpoints only expose an authorised-workspace status response. They explicitly return `records_enabled: false` / `operational_records_enabled: false`. Do not change this until the operational controls below are implemented and independently tested.
+
+## 2. Legal and policy gate
+
+Before accepting an advocate application or publishing any profile, obtain a written Indian professional-conduct opinion covering:
+- BCI Rule 36 and applicable State Bar Council rules, circulars and directions.
+- Whether each proposed profile field and factual directory listing is permitted.
+- Whether search, filtering, contact links, enquiries, appointment requests or introductions amount to advertising or solicitation.
+- Prohibition/conditions around paid placement, rankings, lead fees, commissions, referral fees, reviews, testimonials and promotional claims.
+- Platform disclosures, advocate responsibility, complaint handling and geographic/jurisdiction limits.
+
+A technical feature flag is not legal approval. No public profile or contact workflow should be enabled merely because a lawyer account has been verified.
+
+## 3. Data-minimised onboarding sequence
+
+1. **Pre-screen:** explain the purpose, data categories, retention, recipients, correction/deletion route and that submission does not guarantee verification or publication.
+2. **Consent and purpose:** capture a versioned notice acknowledgement and explicit purpose-specific consent before collecting application data. Do not bundle optional public display consent with verification consent.
+3. **Minimum application:** collect only name, State Bar Council, enrolment identifier, applicant-provided practice jurisdictions and the minimum evidence necessary for the approved check. Avoid Aadhaar/PAN unless a specific lawful necessity is documented and counsel approves it.
+4. **Secure evidence intake:** upload only after private object storage, encryption, malware scanning, strict MIME/size checks, short-lived upload authorisation, access logging, retention/deletion and incident response are live.
+5. **Authoritative check:** verify against the issuing State Bar Council or an authorised service. A card, certificate scan or self-declaration alone is not independent confirmation.
+6. **Human review:** reviewer records source, reference, check date, scope, result and any discrepancy. A second reviewer approves exceptions or adverse decisions.
+7. **Decision:** use explicit states: `received`, `pending_source_check`, `needs_clarification`, `verified_for_limited_purpose`, `rejected`, `suspended`, `expired`. A verification state must never imply endorsement or recommendation.
+8. **Separate publication gate:** only after legal approval, field-by-field applicant consent and a documented publication policy. Default is no public profile.
+9. **Re-check and appeal:** define validity periods, source re-checks, corrections, complaints, suspension, appeal and deletion/retention rules.
+
+## 4. Proposed domain records
+
+All records must be tenant-isolated and access-controlled:
+- `advocate_applications`: random ID, applicant user ID, state, notice version, consent timestamp, created/updated timestamps.
+- `advocate_application_fields`: minimum structured fields; no unneeded identity attributes.
+- `advocate_evidence`: private object key, MIME, size, SHA-256, encryption metadata, malware scan result, uploader, retention date.
+- `advocate_verification_checks`: issuing authority, source method, source reference, checked-at timestamp, result, reviewer ID and evidence reference.
+- `advocate_review_decisions`: decision, reason code, reviewer, second reviewer where required, timestamps.
+- `advocate_publication_consents`: field-level display scope, notice version, granted/revoked timestamps.
+- `advocate_verification_audit`: append-only actor/action/target/time metadata; never store raw documents, secrets or unnecessary personal data in audit text.
+
+Use stable opaque IDs. Do not expose sequential database IDs or reveal whether another applicant exists.
+
+## 5. Staff authentication and authorization
+
+Current staff roles are resolved from server-side allowlists, not request payloads. Existing TOTP, recovery-code hashing, encrypted-secret storage, replay prevention and append-only MFA audit primitives exist, but are not wired into login.
+
+Before operational records are enabled:
+- Require a dedicated MFA encryption key from the hosting secret manager; do not reuse the account-session secret or document-vault key.
+- Complete enrollment, confirmation, login challenge, recovery-code, lockout, reset and session-revocation flows end to end.
+- Do not create an authenticated staff session after password verification alone. Use a short-lived, server-side pending-authentication state that cannot call staff APIs.
+- After MFA succeeds, rotate into a new authenticated session and invalidate the pending challenge.
+- Enforce MFA in the shared staff authorization dependency so no staff route can accidentally bypass it.
+- Require stronger step-up authentication for evidence export, decision reversal, staff-role changes and account recovery.
+- Audit successful and failed challenges, enrollment, recovery use, resets, role changes and sensitive evidence access.
+- Fail closed if the dedicated encryption key is missing, malformed or cannot decrypt existing MFA secrets. Never silently regenerate or rotate it.
+
+The production inventory previously showed no dedicated staff MFA encryption key. Therefore the current branch must not activate staff MFA or enable records until the key is provisioned through an approved deployment change and recovery plan. No production secrets were changed.
+
+## 6. Session and browser security
+
+- Session cookie remains Secure, HttpOnly and SameSite=Lax, with opaque random bearer tokens stored only as SHA-256 digests.
+- Logout revokes the current server-side session.
+- A new account endpoint now supports revoking every active session for that account and clears the current cookie.
+- Continue to assess CSRF protection for all cookie-authenticated state-changing endpoints. SameSite=Lax is useful defense-in-depth, not a substitute for a complete CSRF review.
+- Validate Origin/Referer or use a synchroniser/double-submit CSRF token where appropriate; ensure CORS is restrictive and never combine credentialed requests with wildcard origins.
+- Apply rate limits to login, MFA challenge, recovery, enrollment and reset flows; ensure shared persistent state across workers.
+- Never log session tokens, passwords, TOTP codes, recovery codes, evidence contents or encryption keys.
+
+## 7. Launch gates
+
+No real applicant intake or public advocate profile until all are evidenced:
+1. Written professional-conduct and privacy review.
+2. Approved notice, consent, purpose, retention and deletion policy.
+3. Dedicated MFA key configured with backup/restore and key-loss procedure.
+4. Staff MFA enforced across every staff route and independently tested.
+5. Private encrypted evidence storage, malware scanning and access logging.
+6. Authoritative source access permission and reviewer SOP.
+7. Append-only audit, correction/appeal and incident response.
+8. Backup/restore test, tenant-isolation tests, security review and staging acceptance.
+
+## 8. Engineering sequence
+
+1. Keep the current browser-only preview and local export.
+2. Complete session revocation, CSRF and authentication regression tests.
+3. Wire staff MFA behind a dedicated secret only after key custody and recovery are approved.
+4. Add application schema and authenticated intake with no file upload initially.
+5. Add evidence upload only after storage controls pass.
+6. Add reviewer queue, authoritative checks, decisions and audit.
+7. Reassess public display and contact features only after written legal clearance.
+
+**Release verdict:** Connect is a useful private preparation prototype. It is not an advocate directory, verification service, referral marketplace or production onboarding system.
