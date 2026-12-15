@@ -137,5 +137,35 @@ class EncryptedAdvocateOnboardingTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
 
 
+    def test_applicant_can_correct_and_resubmit_nonfinal_application(self):
+        self.client.cookies.set("test_session", "applicant")
+        self.client.post("/api/advocates/applications", json=self.payload())
+        corrected = self.payload()
+        corrected["practice_city"] = "Mumbai"
+        response = self.client.put("/api/advocates/applications/me", json=corrected)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "pending")
+        mine = self.client.get("/api/advocates/applications/me").json()["application"]
+        self.assertEqual(mine["practice_city"], "Mumbai")
+        self.assertEqual(mine["status"], "pending")
+
+    def test_applicant_withdrawal_erases_payload_and_hides_from_review_queue(self):
+        self.client.cookies.set("test_session", "applicant")
+        self.client.post("/api/advocates/applications", json=self.payload())
+        response = self.client.delete("/api/advocates/applications/me")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "withdrawn")
+        mine = self.client.get("/api/advocates/applications/me").json()["application"]
+        self.assertEqual(mine["status"], "withdrawn")
+        self.assertNotIn("full_name", mine)
+        with self.db() as conn:
+            row = conn.execute("SELECT encrypted_payload,withdrawn_at FROM advocate_applications_secure").fetchone()
+            self.assertIsNotNone(row["withdrawn_at"])
+            self.assertNotIn(b"Asha Advocate", bytes(row["encrypted_payload"]))
+        self.client.cookies.set("test_session", "reviewer")
+        self.assertEqual(self.client.get("/api/advocates/staff/applications").json()["count"], 0)
+        self.assertEqual(self.client.delete("/api/advocates/applications/me").status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()
