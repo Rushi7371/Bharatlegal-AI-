@@ -87,6 +87,13 @@ def build_advocate_router(account_db, current_user, require_staff):
             (app_id, actor_id, action, datetime.now(timezone.utc).isoformat()),
         )
 
+    def reviewer(request):
+        # This separate operator gate must remain closed until staff MFA, reviewer
+        # operations, and legal/privacy procedures have been approved for the deployment.
+        if os.getenv("BHARATLEGAL_ADVOCATE_REVIEWER_WORKFLOW_ENABLED", "false").strip().lower() != "true":
+            raise HTTPException(503, "Advocate review actions are disabled until staff MFA and reviewer operating controls are approved and configured.")
+        return require_staff(request)
+
     def decode(row):
         try:
             data = json.loads(_cipher().decrypt(bytes(row["encrypted_payload"])).decode("utf-8"))
@@ -128,7 +135,7 @@ def build_advocate_router(account_db, current_user, require_staff):
 
     @router.get("/api/advocates/staff/applications")
     def queue(request: Request, status: str = "pending", limit: int = 50):
-        require_staff(request)
+        reviewer(request)
         if status not in {"pending", "needs_information", "approved", "rejected", "all"}:
             raise HTTPException(422, "Invalid application status filter.")
         limit = max(1, min(limit, 100))
@@ -141,7 +148,7 @@ def build_advocate_router(account_db, current_user, require_staff):
 
     @router.post("/api/advocates/staff/applications/{application_id}/decision")
     def decide(application_id: str, body: ApplicationDecision, request: Request):
-        staff = require_staff(request)
+        staff = reviewer(request)
         note = body.note.strip()
         if len(note) < 8:
             raise HTTPException(422, "A meaningful reviewer note is required.")
@@ -164,7 +171,7 @@ def build_advocate_router(account_db, current_user, require_staff):
 
     @router.get("/api/advocates/staff/applications/{application_id}/audit")
     def audit_events(application_id: str, request: Request):
-        require_staff(request)
+        reviewer(request)
         with account_db() as conn:
             schema(conn)
             if not conn.execute("SELECT 1 FROM advocate_applications_secure WHERE id=?", (application_id,)).fetchone():
