@@ -1189,6 +1189,7 @@ def staff_mfa_enroll(body: StaffMfaPassword, request: Request):
     if _configured_account_role(user["email"]) == "user":
         raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
     key = _staff_mfa_encryption_key()
+    _account_rate_limit(_account_attempt_key(request, user["email"] + ":staff-mfa-enroll"), limit=5)
     _staff_reauthentication(user["id"], body.password)
     secret = new_totp_secret()
     try:
