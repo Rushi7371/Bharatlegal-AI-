@@ -30,10 +30,13 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("@media(max-width:720px)", self.html)
         self.assertIn(":focus-visible", self.html)
 
-    def test_english_and_marathi_toggle_are_present(self):
+    def test_english_marathi_and_hindi_dashboard_toggle_are_present(self):
         self.assertIn('id="language-toggle"', self.html)
         self.assertIn('let activeLanguage="en"', self.html)
         self.assertIn("तुमचे कायदेशीर कार्यक्षेत्र", self.html)
+        self.assertIn("आपका कानूनी कार्यक्षेत्र", self.html)
+        self.assertIn('activeLanguage==="mr"?"hi":"en"', self.html)
+        self.assertIn("Live workspace.", self.html)
 
     def test_dashboard_uses_verified_account_endpoints(self):
         self.assertIn("check('/api/health')", self.html)
