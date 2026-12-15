@@ -1161,9 +1161,9 @@ def account_bootstrap(body: AccountBootstrap, request: Request, response: Respon
     if not hmac.compare_digest(body.bootstrap_token, token):
         raise HTTPException(401, "The first-account setup token is incorrect.")
     email = body.email.strip().lower()
-    if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         raise HTTPException(422, "Enter a valid email address.")
-    if len(body.password) < 12 or not re.search(r"[A-Za-z]", body.password) or not re.search(r"\\d", body.password):
+    if len(body.password) < 12 or not re.search(r"[A-Za-z]", body.password) or not re.search(r"\d", body.password):
         raise HTTPException(422, "Use at least 12 characters, including a letter and a number.")
     _session_secret()
     user_id, salt = secrets.token_urlsafe(18), secrets.token_bytes(16)
