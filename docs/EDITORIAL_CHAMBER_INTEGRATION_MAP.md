@@ -81,3 +81,18 @@ Other useful existing routes:
 
 - Added a scoped CSS token layer in `static/editorial-preview/editorial-chamber.css`. It is opt-in under `.bl-editorial` and does not alter the existing app by itself.
 - This is groundwork, not a claim that the Stitch screens have been integrated or deployed.
+
+
+## Preview QA added
+
+A standard-library static contract test is now included at `tests/test_editorial_preview_contract.py`.
+
+Run it from the repository root:
+
+```bash
+python -m unittest discover -s tests -p 'test_*.py'
+```
+
+The checks cover the preview's isolation links, mobile breakpoint and keyboard focus styling, English/Marathi toggle, verified same-origin API paths and response envelopes, and the distinction between detecting an AI provider key and proving a live inference call. These are static contract checks only; they do not replace browser/device testing, authenticated multi-user tests, live provider verification, or a production deployment smoke test.
+
+The preview now has a working English/Marathi toggle. AI status wording deliberately reports key presence only: `/api/health` checks environment configuration, not whether a paid provider request succeeds.
