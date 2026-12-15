@@ -216,3 +216,11 @@ The FIR Register now includes an expandable case-file workspace per saved record
 - Includes a local indicative fee calculator with configurable fee, expenses and illustrative tax rate. It does not save a fee memo, issue a tax invoice, determine GST applicability or represent an authoritative tax calculation.
 - The backend currently has no dedicated client CRM, fee memo, invoice or payment APIs. The page explicitly documents this gap and does not call the proposed but absent `/api/clients` or `/api/billing/fee-memo` endpoints.
 - The directory inherits the existing sign-in and cloud matter-storage consent requirements. The calculator runs locally and does not persist values.
+
+
+## FIR timeline candidate extraction and source confirmation
+
+- Added an action that calls the existing `POST /api/police-fir/records/{record_id}/timeline/extract` endpoint. The backend copies date candidates from saved briefs only; it does not run a new AI inference.
+- Candidate events are explicitly left as `needs_review`. The UI does not label them as verified chronology.
+- Each unconfirmed timeline event now has a source-verification action. It requires a user note and calls the existing `POST /api/police-fir/records/{record_id}/timeline/{event_id}/confirm` route. The backend requires a verification note of 8–1,000 characters and records an audit event.
+- Confirmed events are displayed separately from review candidates. Users must check the original document before confirming dates.
