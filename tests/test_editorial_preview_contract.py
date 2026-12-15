@@ -117,6 +117,11 @@ class EditorialPreviewContractTests(unittest.TestCase):
             self.assertIn(endpoint, html)
         self.assertIn("services.ecourts.gov.in", html)
         self.assertIn("independent third-party provider", html)
+        self.assertIn('new URLSearchParams({query:$("sq").value', html)
+        self.assertIn('district_code:district', html)
+        self.assertIn('complex_code:complex', html)
+        self.assertIn("Verify on official eCourts", html)
+        self.assertIn("Verify listing and courtroom on official sources", html)
 
     def test_ecourts_workspace_saves_and_removes_case_references(self):
         page = ROOT / "static" / "editorial-preview" / "ecourts-workspace.html"
