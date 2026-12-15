@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0F1E3D">
+<title>AI Legal Research — BharatLegal AI</title>
+<link rel="stylesheet" href="editorial-chamber.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--bl-bg);color:var(--bl-ink);font:14px/1.6 var(--bl-font-body)}a{color:var(--bl-blue)}button,input,select,textarea{font:inherit}.shell{min-height:100vh}.top{height:62px;background:#fff;border-bottom:1px solid var(--bl-outline-variant);display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100vw - 1120px)/2))}.brand{font:600 20px var(--bl-font-display);color:var(--bl-navy);text-decoration:none}.top nav{display:flex;gap:18px;font-size:12px}.top nav a{text-decoration:none;color:var(--bl-muted)}main{max-width:1120px;margin:0 auto;padding:34px 22px 60px}.eyebrow{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--bl-blue);font-weight:700}.heading{display:flex;justify-content:space-between;gap:20px;align-items:start}.heading h1{font:600 38px/1.12 var(--bl-font-display);margin:7px 0}.heading p{color:var(--bl-muted);margin:0}.tag{border:1px solid var(--bl-outline-variant);border-radius:99px;padding:7px 11px;font-size:11px;color:var(--bl-muted);white-space:nowrap}.notice{margin:20px 0;padding:12px 15px;background:#fffaf1;border:1px solid #e7d6b8;border-left:3px solid var(--bl-brass);border-radius:8px;color:#684b1d;font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px;align-items:start}.panel{background:#fff;border:1px solid var(--bl-outline-variant);border-radius:13px;padding:20px;box-shadow:var(--bl-shadow-card)}.panel h2{font:600 22px var(--bl-font-display);margin:0 0 5px}.sub{font-size:12px;color:var(--bl-muted);margin:0 0 18px}.field{display:grid;gap:6px;margin:13px 0}.field label{font-size:11px;font-weight:700;color:var(--bl-muted)}select,textarea,input{width:100%;border:1px solid var(--bl-outline-variant);border-radius:8px;padding:11px;background:#fff;color:var(--bl-ink)}textarea{min-height:155px;resize:vertical}select:focus-visible,textarea:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #8ab4ff;outline-offset:2px}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.primary{border:0;border-radius:8px;background:var(--bl-navy);color:white;padding:11px 17px;font-weight:700;cursor:pointer}.primary:disabled{opacity:.55;cursor:wait}.secondary{font-size:12px;color:var(--bl-blue);text-decoration:none}.status{font-size:12px;color:var(--bl-muted);min-height:22px}.result{margin-top:20px;border-top:1px solid var(--bl-outline-variant);padding-top:18px}.answer{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.75}.empty{padding:24px;border:1px dashed var(--bl-outline-variant);border-radius:9px;color:var(--bl-muted);font-size:12px}.sidecard{margin-bottom:14px}.sidecard h3{font:600 18px var(--bl-font-display);margin:0 0 8px}.sidecard p,.sidecard li{font-size:12px;color:var(--bl-muted)}.sidecard ul{padding-left:18px}.sidecard a{font-size:12px}.foot{font-size:10px;color:var(--bl-muted);margin-top:22px}@media(max-width:760px){main{padding:25px 14px 40px}.heading h1{font-size:31px}.layout{grid-template-columns:1fr}.top{padding:0 14px}.top nav{gap:10px}.tag{display:none}.panel{padding:16px}}
+</style>
+</head>
+<body class="bl-editorial">
+<div class="shell">
+<header class="top"><a class="brand" href="/editorial-preview/">BharatLegal AI</a><nav><a href="/editorial-preview/">Overview</a><a href="/">Workspace</a><a href="/privacy">Privacy</a></nav></header>
+<main>
+<div class="heading"><div><div class="eyebrow">Research chamber · भारतातील कायदेविषयक संशोधन</div><h1>AI Legal Research</h1><p>Frame a legal question, choose your practice area and review an AI-generated research starting point.</p></div><span class="tag">Connected to existing /api/chat</span></div>
+<div class="notice"><b>Research support, not legal advice.</b> AI output may be incomplete or incorrect. Verify every statute, amendment, judgment and citation against authoritative sources before relying on it. Do not submit confidential or privileged information unless your organisation has approved this processing.</div>
+<div class="layout">
+<section class="panel">
+<h2>Research question</h2><p class="sub">Your prompt is sent to the existing BharatLegal AI chat service. The service requires sign-in and AI-processing consent.</p>
+<form id="research-form">
+<div class="field"><label for="practice">PRACTICE AREA</label><select id="practice"><option>General</option><option>Criminal Law</option><option>Civil Law</option><option>Constitutional Law</option><option>Family Law</option><option>Property Law</option><option>Corporate & Commercial</option><option>Labour & Employment</option><option>Consumer Protection</option><option>Intellectual Property</option></select></div>
+<div class="field"><label for="language">RESPONSE LANGUAGE</label><select id="language"><option>English</option><option>Marathi</option><option>Hindi</option></select></div>
+<div class="field"><label for="question">LEGAL QUESTION</label><textarea id="question" maxlength="12000" required placeholder="Describe the legal issue, relevant facts, jurisdiction and dates. Avoid personal identifiers and confidential information."></textarea></div>
+<div class="actions"><button class="primary" id="submit" type="submit">Generate research response</button><a class="secondary" href="/privacy">Review privacy & data rights ↗</a></div>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+</form>
+<div class="result"><h2>Research response</h2><div id="answer" class="empty">Your response will appear here after the research request completes. No sample legal opinions or citations are preloaded.</div></div>
+</section>
+<aside>
+<section class="panel sidecard"><h3>Research checklist</h3><ul><li>State the jurisdiction and relevant dates.</li><li>Separate established facts from assumptions.</li><li>Identify the legal issue and relief sought.</li><li>Ask for uncertainties and missing facts.</li><li>Verify cited authorities independently.</li></ul></section>
+<section class="panel sidecard"><h3>Important legal-date check</h3><p>For criminal-law questions, the date of alleged conduct can determine whether IPC or BNS provisions and repeal-and-savings rules apply. Include the relevant date where known.</p></section>
+<section class="panel sidecard"><h3>Official-source starting points</h3><p>Use official sources to verify primary law and court material.</p><p><a href="https://www.indiacode.nic.in/" target="_blank" rel="noopener noreferrer">India Code ↗</a></p><p><a href="https://ecourts.gov.in/" target="_blank" rel="noopener noreferrer">eCourts Services ↗</a></p></section>
+</aside>
+</div>
+<div class="foot">BharatLegal AI · AI-generated research assistance · Verify primary authorities · Independent platform, not a government service.</div>
+</main>
+</div>
+<script>
+const form=document.getElementById("research-form");
+const submit=document.getElementById("submit");
+const statusNode=document.getElementById("status");
+const answerNode=document.getElementById("answer");
+form.addEventListener("submit",async(event)=>{
+ event.preventDefault();
+ const message=document.getElementById("question").value.trim();
+ if(!message){statusNode.textContent="Enter a legal question to continue.";return;}
+ submit.disabled=true;submit.textContent="Preparing response…";
+ statusNode.textContent="Connecting to BharatLegal AI…";
+ answerNode.className="empty";answerNode.textContent="Waiting for the research response…";
+ try{
+  const response=await fetch("/api/chat",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({message,practice_area:document.getElementById("practice").value,language:document.getElementById("language").value})});
+  let data={};try{data=await response.json()}catch{}
+  if(response.status===401){throw new Error("Please sign in to BharatLegal AI, then return to this research workspace.");}
+  if(response.status===403){
+   const detail=data.detail||data;
+   if(detail&&typeof detail==="object"&&detail.code==="PRIVACY_CONSENT_REQUIRED"){throw new Error("AI-processing consent is required. Review and enable the relevant purpose in Privacy & Data Rights, then return here.");}
+   throw new Error(typeof detail==="string"?detail:"Access denied. Check your account permissions.");
+  }
+  if(!response.ok){const detail=data.detail;throw new Error(typeof detail==="string"?detail:(detail?.message||"Research request failed (HTTP "+response.status+")."));}
+  if(typeof data.answer!=="string"||!data.answer.trim()){throw new Error("The service returned no research text. Please retry.");}
+  answerNode.className="answer";answerNode.textContent=data.answer;
+  statusNode.textContent="Response received. Verify all legal authorities before relying on it.";
+ }catch(error){
+  answerNode.className="empty";answerNode.textContent=error.message;
+  statusNode.textContent="Research request could not be completed.";
+ }finally{submit.disabled=false;submit.textContent="Generate research response";}
+});
+</script>
+</body>
+</html>
