@@ -14,6 +14,18 @@ from app.bhashini import bhashini_status, router as bhashini_router
 
 
 class ApiDiagnosticsContractTests(unittest.TestCase):
+    def test_baseline_browser_security_headers_are_present(self):
+        from fastapi.testclient import TestClient
+        with TestClient(app) as client:
+            response = client.get("/api/health")
+        self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
+        self.assertEqual(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
+        self.assertEqual(
+            response.headers.get("Permissions-Policy"),
+            "camera=(), microphone=(), geolocation=()",
+        )
+
     def test_expected_diagnostic_routes_are_registered(self):
         routes = {
             (method, route.path)
