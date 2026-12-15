@@ -3631,6 +3631,14 @@ def advocate_verification_desk_page():
 def advocate_network_page():
     return FileResponse(BASE / "static" / "advocate-network.html", headers={"Cache-Control": "no-store"})
 
+@app.get("/connect", include_in_schema=False, name="connect_page")
+def connect_page():
+    return FileResponse(BASE / "static" / "connect" / "index.html", headers={"Cache-Control": "no-store"})
+
+@app.get("/connect/prepare", include_in_schema=False, name="connect_issue_preparation_page")
+def connect_issue_preparation_page():
+    return FileResponse(BASE / "static" / "connect" / "prepare" / "index.html", headers={"Cache-Control": "no-store"})
+
 @app.get("/exams", include_in_schema=False)
 def exams_page():
     return FileResponse(BASE / "static" / "exams.html")
