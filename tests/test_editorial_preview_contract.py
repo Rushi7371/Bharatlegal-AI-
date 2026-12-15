@@ -378,7 +378,7 @@ class EditorialPreviewContractTests(unittest.TestCase):
             "data-delete-matter", "'/api/matters/'+encodeURIComponent(id),{method:'DELETE'}",
             "New account registration is temporarily closed",
             'id="storageText"', 'id="courtText"', 'id="courtConnectivity"',
-            'id="bhashiniText"', "'live inference not tested'", "'/api/system/storage-health'",
+            'id="bhashiniText"', "'Live inference not tested'", "'/api/system/storage-health'",
             "'/api/courts/data-status'", "'/api/bhashini/status'", "'/api/courts/provider-health'",
         ):
             with self.subTest(marker=marker):
