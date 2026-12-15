@@ -688,6 +688,20 @@ def police_fir_legal_hold_audit(hold_id: str, request: Request):
     return {"hold_id":hold_id,"events":[dict(row) for row in rows]}
 
 
+def _ensure_police_fir_not_on_legal_hold(conn, user_id, record_id):
+    active_hold = conn.execute(
+        """SELECT id FROM police_fir_legal_holds
+           WHERE record_id=? AND user_id=? AND status='active' LIMIT 1""",
+        (record_id,user_id)
+    ).fetchone()
+    if active_hold:
+        raise HTTPException(423, {
+            "code":"LEGAL_HOLD_ACTIVE",
+            "message":"This FIR record is under an active legal hold. Changes that remove or alter its evidence are blocked.",
+            "hold_id":active_hold["id"]
+        })
+
+
 @app.delete("/api/police-fir/records/{record_id}")
 def police_fir_record_delete(record_id: str, request: Request):
     user=_require_privacy_consent(request,"police_fir_storage")
@@ -1043,7 +1057,10 @@ def delete_police_fir_timeline_event(record_id: str, event_id: str, request: Req
     with _account_db() as conn:
         _police_fir_tables(conn)
         _police_fir_document_schema(conn)
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         _owned_police_fir_record(conn,user["id"],record_id)
+        _ensure_police_fir_not_on_legal_hold(conn,user["id"],record_id)
         cursor = conn.execute("""UPDATE police_fir_timeline_events SET deleted_at=?
             WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
             (datetime.now(timezone.utc).isoformat(),event_id,record_id,user["id"]))
@@ -1131,7 +1148,10 @@ def delete_police_fir_document_checklist_item(record_id: str, item_id: str, requ
     with _account_db() as conn:
         _police_fir_tables(conn)
         _police_fir_document_schema(conn)
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         _owned_police_fir_record(conn,user["id"],record_id)
+        _ensure_police_fir_not_on_legal_hold(conn,user["id"],record_id)
         cursor = conn.execute("""UPDATE police_fir_document_checklist SET deleted_at=?,updated_at=?
             WHERE id=? AND record_id=? AND user_id=? AND deleted_at IS NULL""",
             (now,now,item_id,record_id,user["id"]))
@@ -1147,7 +1167,10 @@ def delete_police_fir_document(record_id: str, document_id: str, request: Reques
     now = datetime.now(timezone.utc).isoformat()
     with _account_db() as conn:
         _police_fir_document_schema(conn)
+        _police_fir_legal_hold_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
         _owned_police_fir_record(conn,user["id"],record_id)
+        _ensure_police_fir_not_on_legal_hold(conn,user["id"],record_id)
         row = conn.execute("""SELECT id FROM police_fir_documents
           WHERE id=? AND record_id=? AND user_id=? AND status='active'""",
           (document_id,record_id,user["id"])).fetchone()
