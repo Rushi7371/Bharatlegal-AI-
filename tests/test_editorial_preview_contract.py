@@ -47,5 +47,19 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertNotIn("sk-", self.html)
 
 
+    def test_research_workspace_uses_existing_chat_contract(self):
+        research = ROOT / "static" / "editorial-preview" / "research-workspace.html"
+        html = research.read_text(encoding="utf-8")
+        self.assertIn('fetch("/api/chat"', html)
+        self.assertIn("practice_area:", html)
+        self.assertIn("language:", html)
+        self.assertIn("PRIVACY_CONSENT_REQUIRED", html)
+        self.assertIn('credentials:"same-origin"', html)
+        self.assertIn('answerNode.textContent=data.answer', html)
+
+    def test_dashboard_links_to_research_workspace(self):
+        self.assertIn('/editorial-preview/research-workspace.html', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
