@@ -74,7 +74,7 @@ from app.staff_mfa_store import (
     replace_recovery_codes,
     store_pending_enrollment,
 )
-from app.staff_mfa_auth import mark_session_mfa_verified, session_has_recent_mfa
+from app.staff_mfa_auth import session_has_recent_mfa
 from cryptography.fernet import Fernet
 
 from app.runtime_config import (
@@ -1117,6 +1117,44 @@ def _new_session(user_id: str, response):
                       datetime.now(timezone.utc).isoformat()))
     response.set_cookie(_SESSION_COOKIE, token, max_age=_SESSION_TTL, httponly=True,
                         secure=True, samesite="lax", path="/")
+
+
+def _rotate_staff_mfa_session(conn, old_token: str, user_id: str, response, *, now: int | None = None) -> bool:
+    """Replace the pre-step-up bearer token with a fresh, session-bound MFA session."""
+    current = int(time.time() if now is None else now)
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    old_digest = hashlib.sha256(old_token.encode()).hexdigest()
+    row = conn.execute(
+        "SELECT expires_at FROM sessions WHERE token_hash=? AND user_id=? AND expires_at>?",
+        (old_digest, user_id, current),
+    ).fetchone()
+    if not row:
+        return False
+    expires_at = int(row["expires_at"])
+    new_token = secrets.token_urlsafe(48)
+    new_digest = hashlib.sha256(new_token.encode()).hexdigest()
+    verified_until = min(current + 600, expires_at)
+    conn.execute(
+        "INSERT INTO sessions(token_hash,user_id,expires_at,created_at,mfa_verified_until) VALUES(?,?,?,?,?)",
+        (new_digest, user_id, expires_at, datetime.now(timezone.utc).isoformat(), verified_until),
+    )
+    revoked = conn.execute(
+        "DELETE FROM sessions WHERE token_hash=? AND user_id=?",
+        (old_digest, user_id),
+    ).rowcount
+    if revoked != 1:
+        raise RuntimeError("Could not atomically rotate the staff MFA session.")
+    response.set_cookie(
+        _SESSION_COOKIE,
+        new_token,
+        max_age=max(1, expires_at - current),
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+    )
+    return True
     
 def _current_user(request: Request):
     token = request.cookies.get(_SESSION_COOKIE)
@@ -1244,7 +1282,7 @@ def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Requ
         confirmed = confirm_enrollment(conn, user["id"], body.code, key)
         if confirmed:
             replace_recovery_codes(conn, user["id"], codes)
-            session_marked = mark_session_mfa_verified(conn, token)
+            session_marked = _rotate_staff_mfa_session(conn, token, user["id"], response)
         else:
             session_marked = False
     if not confirmed:
@@ -1280,7 +1318,7 @@ def staff_mfa_verify(body: StaffMfaCode, request: Request, response: Response):
         else:
             accepted = consume_recovery_code(conn, user["id"], body.code)
         if accepted:
-            session_marked = mark_session_mfa_verified(conn, token)
+            session_marked = _rotate_staff_mfa_session(conn, token, user["id"], response)
         else:
             session_marked = False
     if not accepted:
