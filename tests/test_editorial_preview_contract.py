@@ -197,5 +197,20 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("brief-language", html)
         self.assertIn("AI-processing plus police FIR storage privacy purposes", html)
 
+    def test_client_chamber_uses_real_matter_records_and_labels_fee_estimate(self):
+        page = ROOT / "static" / "editorial-preview" / "client-chamber.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('fetch("/api/matters"', html)
+        self.assertIn("makeClients()", html)
+        self.assertIn("matter record(s) loaded", html)
+        self.assertIn("Indicative fee calculator", html)
+        self.assertIn("Not a tax invoice", html)
+        self.assertIn("No CRM contacts", html)
+        self.assertNotIn("/api/clients", html)
+        self.assertNotIn("/api/billing/fee-memo", html)
+
+    def test_dashboard_links_to_client_chamber(self):
+        self.assertIn('/editorial-preview/client-chamber.html', self.html)
+
 if __name__ == "__main__":
     unittest.main()
