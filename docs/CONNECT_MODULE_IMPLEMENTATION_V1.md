@@ -22,7 +22,6 @@
 ### Safe preview capabilities
 1. Private profile draft preparation for an advocate's own records.
 2. Citizen-side legal issue and chronology preparation, with local export only.
-2. Citizen-side issue/timeline preparation can be added as a separate non-referral tool.
 3. AI document and research tools remain in the existing BharatLegal AI workspace; professional review is explicit.
 
 ### Disabled pending legal and operational approval
