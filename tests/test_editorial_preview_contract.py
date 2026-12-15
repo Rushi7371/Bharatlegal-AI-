@@ -236,6 +236,24 @@ class EditorialPreviewContractTests(unittest.TestCase):
     def test_dashboard_links_to_client_chamber(self):
         self.assertIn('/editorial-preview/client-chamber.html', self.html)
 
+
+    def test_all_editorial_pages_declare_mobile_viewports_and_shared_layout(self):
+        pages = ("index.html", "research-workspace.html", "scan-translate-workspace.html",
+                 "drafting-workspace.html", "ecourts-workspace.html", "exam-academy.html",
+                 "matter-document-desk.html", "fir-register.html", "client-chamber.html")
+        for name in pages:
+            with self.subTest(page=name):
+                html = (ROOT / "static" / "editorial-preview" / name).read_text(encoding="utf-8")
+                self.assertIn('name="viewport"', html)
+                self.assertIn('class="bl-editorial"', html)
+                self.assertIn("max-width", html)
+        css = (ROOT / "static" / "editorial-preview" / "editorial-chamber.css").read_text(encoding="utf-8")
+        self.assertIn("Cross-workspace responsive safeguards", css)
+        self.assertIn("grid-template-columns:minmax(0,1fr)!important", css)
+        self.assertIn("overflow-x:hidden", css)
+        self.assertIn("min-height:44px", css)
+        self.assertIn("font-size:16px", css)
+
     def test_workspace_status_messages_are_announced_accessibly(self):
         workspace_names = (
             "research-workspace.html",
