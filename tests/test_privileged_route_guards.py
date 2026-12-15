@@ -70,6 +70,16 @@ class PrivilegedRouteGuardTests(unittest.TestCase):
                     "_require_staff" in calls or "_configured_account_role" in calls
                 )
 
+    def test_every_staff_mfa_api_route_is_rate_limited(self):
+        protected = [
+            (path, node) for path, node in self.routes
+            if path.startswith("/api/account/staff-mfa/")
+        ]
+        self.assertGreaterEqual(len(protected), 4)
+        for path, node in protected:
+            with self.subTest(path=path):
+                self.assertIn("_account_rate_limit", _called_names(node))
+
     def test_advocate_staff_workspace_requires_staff_step_up(self):
         matches = [
             node for path, node in self.routes
