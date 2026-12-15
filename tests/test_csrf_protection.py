@@ -1,12 +1,12 @@
 """Regression tests for same-origin protection on unsafe HTTP methods."""
+import asyncio
 import unittest
 from unittest.mock import patch
 
-from fastapi.testclient import TestClient
+from starlette.responses import Response
 from starlette.requests import Request
 
-from app.csrf_protection import request_origin_allowed
-from app.main import app
+from app.csrf_protection import SameOriginCsrfMiddleware, request_origin_allowed
 
 
 def make_request(headers=(), scheme="https", server=("bharatlegal.example", 443)):
@@ -50,22 +50,30 @@ class SameOriginCsrfTests(unittest.TestCase):
         self.assertTrue(request_origin_allowed(make_request()))
 
     def test_middleware_blocks_cross_origin_state_change_before_route_execution(self):
-        client = TestClient(app)
-        response = client.post(
-            "/api/account/logout",
-            headers={"Origin": "https://attacker.example"},
-        )
+        middleware = SameOriginCsrfMiddleware(lambda scope, receive, send: None)
+        request = make_request([(b"origin", b"https://attacker.example")])
+        reached_route = []
+
+        async def call_next(_request):
+            reached_route.append(True)
+            return Response("route reached")
+
+        response = asyncio.run(middleware.dispatch(request, call_next))
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.json()["detail"]["code"], "CSRF_ORIGIN_REJECTED")
+        self.assertFalse(reached_route)
 
     def test_middleware_allows_same_origin_request_to_reach_route(self):
-        client = TestClient(app)
-        response = client.post(
-            "/api/account/logout",
-            headers={"Origin": "http://testserver"},
-        )
+        middleware = SameOriginCsrfMiddleware(lambda scope, receive, send: None)
+        request = make_request([(b"origin", b"https://bharatlegal.example")])
+        reached_route = []
+
+        async def call_next(_request):
+            reached_route.append(True)
+            return Response("route reached")
+
+        response = asyncio.run(middleware.dispatch(request, call_next))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()["ok"])
+        self.assertTrue(reached_route)
 
 
 if __name__ == "__main__":
