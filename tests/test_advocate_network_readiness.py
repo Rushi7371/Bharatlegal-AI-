@@ -12,15 +12,15 @@ class AdvocateNetworkReadinessTests(unittest.TestCase):
         main = (ROOT / "app" / "main.py").read_text()
         self.assertIn("location.href='/advocate-network'", index)
         self.assertIn('@app.get("/advocate-network"', main)
-        self.assertIn("Not open for public listings or hiring yet", page)
-        self.assertIn("Verification before any profile can go live", page)
+        self.assertIn("Private onboarding · No public listings", page)
+        self.assertIn("How internal review works", page)
 
     def test_page_keeps_marketplace_actions_disabled_and_explains_rule_36(self):
         page = (ROOT / "static" / "advocate-network.html").read_text()
         self.assertIn("Rule 36", page)
         self.assertIn("9 August 2024", page)
-        self.assertIn("No public profile is created at this stage", page)
-        self.assertIn("must be reviewed by qualified Indian legal counsel", page)
+        self.assertIn("It does not issue a public profile or certify enrolment", page)
+        self.assertIn("separate professional-conduct, privacy and security assessment", page)
         self.assertNotIn("<form", page.lower())
         self.assertNotIn('type="submit"', page.lower())
 
