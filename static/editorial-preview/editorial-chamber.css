@@ -70,3 +70,27 @@
   .bl-editorial .actions { align-items:stretch; }
   .bl-editorial .actions > button,.bl-editorial .actions > a { max-width:100%; }
 }
+
+/* Cross-workspace responsive safeguards: grid/flex children must be allowed to shrink. */
+.bl-editorial main,.bl-editorial header,.bl-editorial section,.bl-editorial article,
+.bl-editorial .grid > *,.bl-editorial .layout > *,.bl-editorial .panel,
+.bl-editorial .result,.bl-editorial .record,.bl-editorial .matter { min-width:0; }
+.bl-editorial h1,.bl-editorial h2,.bl-editorial h3,.bl-editorial p,
+.bl-editorial label,.bl-editorial small,.bl-editorial strong { overflow-wrap:anywhere; }
+.bl-editorial input,.bl-editorial select,.bl-editorial textarea { max-width:100%; }
+.bl-editorial button { white-space:normal; }
+.bl-editorial nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+@media (max-width:760px) {
+  .bl-editorial header,.bl-editorial .top { height:auto; min-height:56px; padding:10px 12px; flex-wrap:wrap; gap:8px; }
+  .bl-editorial nav { width:100%; }
+  .bl-editorial .grid,.bl-editorial .layout { grid-template-columns:minmax(0,1fr)!important; }
+  .bl-editorial .panel { padding:14px; }
+  .bl-editorial .actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .bl-editorial .actions > * { max-width:100%; }
+  .bl-editorial table { display:block; width:100%; overflow-x:auto; }
+}
+@media (max-width:380px) {
+  .bl-editorial main { padding-left:10px!important; padding-right:10px!important; }
+  .bl-editorial .panel { padding:12px; }
+  .bl-editorial h1 { font-size:clamp(25px,8vw,30px); }
+}
