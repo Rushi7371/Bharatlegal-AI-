@@ -312,3 +312,15 @@ The storage-health pass confirms that the running application's configured datab
 - [ ] Complete authentication/authorization, tenant isolation, dependency and security review.
 
 No production configuration, user data, volume contents, credentials or live deployment were modified during this sprint.
+
+
+## 15. Sprint 1 foundation: shared runtime configuration
+
+A first, deliberately narrow refactor was committed on `architecture/master-v1`:
+- Added `app/runtime_config.py` to centralise the repository root, SQLite database path default, persistent-data directory and process-local translation cache primitives.
+- Updated `app/main.py` to import those existing names from the new module; their names and runtime defaults are preserved.
+- Added `tests/test_runtime_config.py` with standard-library `unittest` checks for the shared path and cache primitives.
+- No secrets were moved into this module. Provider credentials continue to be read at their point of use.
+- No database migration, data write, production variable change, deployment-builder change or Railway deployment was performed.
+
+Verification status: source files were read back from the branch and the import replacement was confirmed. GitHub Actions did not return a workflow run for the latest commit at the time of this audit update; the new test is therefore committed but not yet reported as CI-passing. Run the repository's standard `python -m unittest discover -s tests -v` suite before treating this refactor as verified.
