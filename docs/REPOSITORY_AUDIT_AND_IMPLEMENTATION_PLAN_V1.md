@@ -175,3 +175,54 @@ Do not rewrite app/main.py or static/index.html in one broad commit.
 ## 9. Audit limitations
 
 This is a first-pass source audit of selected files. It is not a full repository-tree inventory, code execution, static-analysis report, penetration test, legal opinion, production incident review or certification. README/GTM statements are project-documented claims and require independent verification before launch.
+
+
+## 10. Railway production inventory (read-only, 15 December 2026)
+
+The connected Railway workspace was inspected without changing configuration or reading secret values.
+
+- Project: BharatLegal AI.
+- Environment: production.
+- Service: bharatlegal-ai-web.
+- Source: Rushi7371/Bharatlegal-AI-, branch main.
+- Railway reports the service **Online**, one of one replicas running, zero recent failures and zero active warning/critical notifications in the returned status.
+- Latest deployment: SUCCESS, created 7 December 2026.
+- Deployed commit: 59863f190aadd4f780664d4f12cf9306403bef01.
+- One live 500 MB volume named bharatlegal-user-data is mounted to the service at /app/data.
+- One Railway service domain is configured on port 8080.
+- No staged Railway changes were present.
+- The deployment commit matches the main branch base SHA observed when the architecture pull request was opened.
+
+### Service variable names observed (values intentionally not accessed)
+
+Present on the service:
+- BHARATLEGAL_DB_PATH
+- BHARATLEGAL_SESSION_SECRET
+- BHASHINI_API_KEY
+- BHASHINI_INFERENCE_KEY
+- ECOURTSINDIA_PARTNER_API_KEY
+- GEMINI_API_KEY
+- GEMINI_MODEL
+- OPENAI_API_KEY
+
+Not present in the service variable-name inventory:
+- BHASHINI_USER_ID
+- BHASHINI_PIPELINE_ID
+- BHASHINI_ENABLED
+- BHARATLEGAL_DOCUMENT_ENCRYPTION_KEY
+
+Implications:
+- The README's required persistent mount path exists at the Railway service level. The actual BHARATLEGAL_DB_PATH value and storage-health response still need to be checked without disclosing secrets.
+- Based on the inspected Bhashini code, the missing user ID and pipeline ID prevent credential configuration; the missing enable flag also leaves the integration disabled by default. Bhashini translation should be treated as not production-ready until configured and tested.
+- Based on the README's vault behaviour, the missing document encryption key means the encrypted matter vault should fail closed until a valid key is securely configured. Do not create or rotate this key casually; existing encrypted content may depend on it.
+- OpenAI/Gemini and court-partner key names are present, but this does not establish that credentials, quotas, provider permissions or requests work.
+- No secret values were read, copied, printed or changed.
+
+### Runtime verification still outstanding
+
+Railway reports deployment and replica health, not full application correctness. The following remain to be run:
+1. Execute the repository's six-route read-only smoke test against the production URL.
+2. Check /api/system/storage-health and inspect safe fields only.
+3. Check /api/bhashini/status and /api/courts/data-status.
+4. Run a controlled provider request only in staging, with explicit cost and data controls.
+5. Verify current deployed source SHA against the repository and confirm a rollback plan.
