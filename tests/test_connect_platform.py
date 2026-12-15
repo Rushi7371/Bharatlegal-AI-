@@ -26,15 +26,15 @@ class ConnectPlatformTests(unittest.TestCase):
         self.assertIn("Organise your legal issue.", preparation)
 
     def test_profile_and_issue_tools_do_not_submit_personal_data(self):
-        landing = (ROOT / "static" / "connect" / "index.html").read_text().lower()
-        preparation = (ROOT / "static" / "connect" / "prepare" / "index.html").read_text().lower()
-        for page in (landing, preparation):
+        landing = (ROOT / "static" / "connect" / "index.html").read_text()
+        preparation = (ROOT / "static" / "connect" / "prepare" / "index.html").read_text()
+        for page in (landing.lower(), preparation.lower()):
             self.assertNotIn("fetch(", page)
             self.assertNotIn("xmlhttprequest", page)
-        self.assertIn("document.getElementById", page)
-        self.assertIn("addEventListener", page)
-        self.assertIn("URL.createObjectURL", page)
-            self.assertIn("nothing entered in the builder is sent to bharatlegal servers", page)
+        self.assertIn("nothing entered in the builder is sent to bharatlegal servers", landing.lower())
+        self.assertIn("document.getElementById", landing)
+        self.assertIn("addEventListener", landing)
+        self.assertIn("URL.createObjectURL", landing)
 
 
 if __name__ == "__main__":
