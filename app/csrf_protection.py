@@ -59,7 +59,11 @@ def request_origin_allowed(request: Request) -> bool:
 
 class SameOriginCsrfMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        if request.method.upper() in _UNSAFE_METHODS and not request_origin_allowed(request):
+        unsafe = request.method.upper() in _UNSAFE_METHODS
+        has_session_cookie = bool(request.cookies.get("bharatlegal_session"))
+        has_origin_metadata = bool(request.headers.get("origin") or request.headers.get("referer"))
+        missing_metadata_for_session = has_session_cookie and not has_origin_metadata
+        if unsafe and (missing_metadata_for_session or not request_origin_allowed(request)):
             return JSONResponse(
                 status_code=403,
                 content={
