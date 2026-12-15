@@ -67,9 +67,9 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
     def test_password_reauthenticated_enrollment_confirms_and_unlocks_staff_session(self):
         request = request_with_cookie(self.token)
         with patch("app.main._ACCOUNT_DB", self.db), self._env():
-            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request)
+            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request, Response())
             code = totp_at(enrollment["secret"], int(time.time()))
-            confirmed = staff_mfa_enroll_confirm(StaffMfaEnrollmentConfirmation(password=self.password, code=code), request)
+            confirmed = staff_mfa_enroll_confirm(StaffMfaEnrollmentConfirmation(password=self.password, code=code), request, Response())
             self.assertTrue(confirmed["enabled"])
             self.assertEqual(len(confirmed["recovery_codes"]), 10)
             staff = _require_staff(request)
@@ -78,7 +78,7 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
     def test_new_session_requires_step_up_and_single_use_recovery_code_unlocks_it(self):
         request = request_with_cookie(self.token)
         with patch("app.main._ACCOUNT_DB", self.db), self._env():
-            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request)
+            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request, Response())
             code = totp_at(enrollment["secret"], int(time.time()))
             confirmed = staff_mfa_enroll_confirm(StaffMfaCode(code=code), request)
             recovery = confirmed["recovery_codes"][0]
@@ -93,7 +93,7 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
                 _require_staff(other_request)
             self.assertEqual(caught.exception.detail["code"], "STAFF_MFA_STEP_UP_REQUIRED")
 
-            verified = staff_mfa_verify(StaffMfaCode(code=recovery), other_request)
+            verified = staff_mfa_verify(StaffMfaCode(code=recovery), other_request, Response())
             self.assertTrue(verified["verified"])
             self.assertEqual(_require_staff(other_request)["role"], "admin")
 
@@ -114,7 +114,7 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
         request = request_with_cookie(self.token)
         with patch("app.main._ACCOUNT_DB", self.db), self._env():
             with self.assertRaises(HTTPException) as caught:
-                staff_mfa_enroll(StaffMfaPassword(password="WrongPassword123"), request)
+                staff_mfa_enroll(StaffMfaPassword(password="WrongPassword123"), request, Response())
         self.assertEqual(caught.exception.status_code, 401)
 
         with patch("app.main._ACCOUNT_DB", self.db), patch.dict(
@@ -132,7 +132,7 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as caught:
                 staff_mfa_enroll_confirm(
                     StaffMfaEnrollmentConfirmation(password="WrongPassword123", code=code),
-                    request,
+                    request, Response(),
                 )
         self.assertEqual(caught.exception.status_code, 401)
 
