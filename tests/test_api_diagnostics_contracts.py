@@ -113,7 +113,7 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
         self.assertEqual(data_status["provider"], "eCourtsIndia partner API")
         self.assertIn("not a Government of India API", data_status["provider_type"])
         self.assertTrue(structure_status["configured"])
-        self.assertFalse(structure_status.get("official_government_api", True))
+        self.assertIn("not a Government of India API", structure_status["provider_type"])
         self.assertNotIn(token, repr(data_status))
         self.assertNotIn(token, repr(structure_status))
 
