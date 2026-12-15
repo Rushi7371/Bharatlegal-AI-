@@ -10,6 +10,8 @@ from app.main import (
     _account_db, _police_fir_tables, _police_fir_document_schema,
     police_fir_legal_hold_create, police_fir_legal_hold_release,
     police_fir_legal_hold_audit, police_fir_record_delete,
+    delete_police_fir_timeline_event, delete_police_fir_document_checklist_item,
+    delete_police_fir_document,
     PoliceFIRLegalHoldCreate, PoliceFIRLegalHoldRelease,
 )
 
@@ -109,6 +111,40 @@ class PoliceFIRLegalHoldTests(unittest.TestCase):
                     "Saved AI analysis"
                 )
                 self.assertEqual(conn.execute("SELECT status FROM police_fir_legal_holds WHERE id=?",(hold["hold_id"],)).fetchone()["status"],"active")
+
+    def test_active_hold_blocks_individual_timeline_checklist_and_attachment_deletion(self):
+        with patch("app.main._ACCOUNT_DB",self.db), \\
+             patch.dict("os.environ",{"BHARATLEGAL_PRIVACY_ADMIN_TOKEN":"a"*40}), \\
+             patch("app.main._require_privacy_consent",return_value=self.user):
+            hold = police_fir_legal_hold_create(
+                PoliceFIRLegalHoldCreate(record_id="fir-1",reason="Preserve all evidence for pending proceedings."),
+                request_with_admin_token()
+            )
+            operations = (
+                lambda: delete_police_fir_timeline_event("fir-1","timeline-1",user_request()),
+                lambda: delete_police_fir_document_checklist_item("fir-1","check-1",user_request()),
+                lambda: delete_police_fir_document("fir-1","doc-1",user_request()),
+            )
+            for operation in operations:
+                with self.subTest(operation=operation), self.assertRaises(HTTPException) as caught:
+                    operation()
+                self.assertEqual(caught.exception.status_code,423)
+                self.assertEqual(caught.exception.detail["code"],"LEGAL_HOLD_ACTIVE")
+            with _account_db() as conn:
+                self.assertIsNone(conn.execute(
+                    "SELECT deleted_at FROM police_fir_timeline_events WHERE id='timeline-1'"
+                ).fetchone()["deleted_at"])
+                self.assertIsNone(conn.execute(
+                    "SELECT deleted_at FROM police_fir_document_checklist WHERE id='check-1'"
+                ).fetchone()["deleted_at"])
+                document=conn.execute(
+                    "SELECT status,encrypted_content FROM police_fir_documents WHERE id='doc-1'"
+                ).fetchone()
+                self.assertEqual(document["status"],"active")
+                self.assertEqual(bytes(document["encrypted_content"]),b"encrypted-payload")
+                self.assertEqual(conn.execute(
+                    "SELECT status FROM police_fir_legal_holds WHERE id=?",(hold["hold_id"],)
+                ).fetchone()["status"],"active")
 
     def test_release_with_reason_allows_later_delete_and_keeps_hold_audit(self):
         with patch("app.main._ACCOUNT_DB",self.db), \
