@@ -69,6 +69,40 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.body, b"accepted")
 
+    def test_non_cookie_api_client_is_not_blocked_by_csrf_guard(self):
+        request = Request({
+            "type": "http",
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "https",
+            "path": "/api/matters",
+            "raw_path": b"/api/matters",
+            "query_string": b"",
+            "headers": [(b"host", b"testserver")],
+            "server": ("testserver", 443),
+            "client": ("127.0.0.1", 12345),
+        })
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("non-cookie client")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.body, b"non-cookie client")
+
+    def test_cookie_authenticated_write_rejects_foreign_referer(self):
+        request = self._csrf_request(headers=[(b"referer", b"https://attacker.example/form")])
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("unexpected")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 403)
+
     def test_safe_read_is_not_blocked_by_csrf_guard(self):
         request = self._csrf_request(method="GET")
 
