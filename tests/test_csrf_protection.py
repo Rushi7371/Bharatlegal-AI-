@@ -30,6 +30,20 @@ class SameOriginCsrfTests(unittest.TestCase):
         request = make_request([(b"origin", b"null")])
         self.assertFalse(request_origin_allowed(request))
 
+    def test_duplicate_origin_headers_are_rejected(self):
+        request = make_request([
+            (b"origin", b"https://bharatlegal.example"),
+            (b"origin", b"https://attacker.example"),
+        ])
+        self.assertFalse(request_origin_allowed(request))
+
+    def test_duplicate_referer_headers_are_rejected(self):
+        request = make_request([
+            (b"referer", b"https://bharatlegal.example/account"),
+            (b"referer", b"https://attacker.example/form"),
+        ])
+        self.assertFalse(request_origin_allowed(request))
+
     def test_wrong_scheme_or_port_is_rejected(self):
         wrong_scheme = make_request([(b"origin", b"http://bharatlegal.example")])
         wrong_port = make_request([(b"origin", b"https://bharatlegal.example:444")])
