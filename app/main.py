@@ -3637,6 +3637,11 @@ def connect_page():
     """Private browser-only professional workspace preview; no public listings or referrals."""
     return FileResponse(BASE / "static" / "connect.html", headers={"Cache-Control": "no-store"})
 
+@app.get("/connect/prepare", include_in_schema=False)
+def connect_issue_preparation_page():
+    """Browser-only legal issue summary and chronology preparation; no server submission."""
+    return FileResponse(BASE / "static" / "connect-issue-prep.html", headers={"Cache-Control": "no-store"})
+
 @app.get("/exams", include_in_schema=False)
 def exams_page():
     return FileResponse(BASE / "static" / "exams.html")
