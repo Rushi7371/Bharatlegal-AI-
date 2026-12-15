@@ -231,7 +231,7 @@ The FIR Register now includes an expandable case-file workspace per saved record
 - Added `.github/workflows/editorial-preview-contract.yml`, triggered by pushes to the development branch, relevant pull-request changes, and manual dispatch.
 - CI runs the isolated Python static contract suite and validates inline JavaScript syntax for every top-level HTML page in `static/editorial-preview/` using Node.js.
 - These checks are intentionally static. They do not replace browser/device testing, authenticated API integration tests, OCR/provider verification, security review or production smoke tests.
-- The first CI execution exposed two stale test expectations that did not match the actual implemented draft payload and matter-ID expression. Those assertions were corrected to check the current source contract; the next workflow run is being evaluated.
+- The latest development-branch run passes the Editorial Chamber contract suite, Stage 5 API/export regression suite, court-data foundation checks and police-directory regression suite. BHASHINI diagnostics assertions were tightened to distinguish explanatory status text from secret credential values and to validate the router's actual registered path.
 
 ## Shared mobile usability hardening
 
