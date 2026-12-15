@@ -1045,6 +1045,9 @@ def _account_db():
             payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
             PRIMARY KEY(user_id, id)
           );
+          CREATE TABLE IF NOT EXISTS bootstrap_admins (
+            email TEXT PRIMARY KEY, created_at TEXT NOT NULL
+          );
         """)
         yield conn
         conn.commit()
@@ -1093,6 +1096,12 @@ def _configured_account_role(email: str) -> str:
         return "admin"
     if normalized in reviewers:
         return "advocate_reviewer"
+    try:
+        with _account_db() as conn:
+            if conn.execute("SELECT 1 FROM bootstrap_admins WHERE email=?", (normalized,)).fetchone():
+                return "admin"
+    except sqlite3.Error:
+        pass
     return "user"
 
 def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer")):
@@ -1103,6 +1112,11 @@ def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer"
     return {**user, "role": role}
 
 class AccountCredentials(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=12, max_length=256)
+
+class AccountBootstrap(BaseModel):
+    bootstrap_token: str = Field(min_length=32, max_length=256)
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=12, max_length=256)
 
@@ -1129,6 +1143,45 @@ def _account_attempt_key(request: Request, email: str) -> str:
 def _public_registration_enabled() -> bool:
     """Keep unverified public sign-ups closed until email verification is implemented."""
     return os.getenv("BHARATLEGAL_ALLOW_UNVERIFIED_SIGNUPS", "false").strip().lower() == "true"
+
+@app.get("/api/account/bootstrap-status")
+def account_bootstrap_status():
+    token = os.getenv("BHARATLEGAL_BOOTSTRAP_TOKEN", "").strip()
+    with _account_db() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    return {"available": count == 0 and len(token) >= 32, "account_exists": count > 0}
+
+@app.post("/api/account/bootstrap")
+def account_bootstrap(body: AccountBootstrap, request: Request, response: Response):
+    token = os.getenv("BHARATLEGAL_BOOTSTRAP_TOKEN", "").strip()
+    if len(token) < 32:
+        raise HTTPException(503, "First-account setup is not configured. Set a high-entropy BHARATLEGAL_BOOTSTRAP_TOKEN in the hosting secret store.")
+    ip = request.client.host if request.client else "unknown"
+    _account_rate_limit(hashlib.sha256(("bootstrap|" + ip).encode()).hexdigest(), limit=5)
+    if not hmac.compare_digest(body.bootstrap_token, token):
+        raise HTTPException(401, "The first-account setup token is incorrect.")
+    email = body.email.strip().lower()
+    if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+        raise HTTPException(422, "Enter a valid email address.")
+    if len(body.password) < 12 or not re.search(r"[A-Za-z]", body.password) or not re.search(r"\\d", body.password):
+        raise HTTPException(422, "Use at least 12 characters, including a letter and a number.")
+    _session_secret()
+    user_id, salt = secrets.token_urlsafe(18), secrets.token_bytes(16)
+    digest = _password_digest(body.password, salt)
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        with _account_db() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+                raise HTTPException(409, "First-account setup has already been completed.")
+            conn.execute("INSERT INTO users(id,email,password_hash,password_salt,created_at) VALUES(?,?,?,?,?)",
+                         (user_id, email, digest, salt.hex(), now))
+            conn.execute("INSERT INTO bootstrap_admins(email,created_at) VALUES(?,?)", (email, now))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "An account with this email already exists.")
+    _new_session(user_id, response)
+    return {"user": {"id": user_id, "email": email, "role": "admin"},
+            "message": "Owner account created. First-account setup is now permanently closed for this database."}
 
 @app.post("/api/account/register")
 def account_register(body: AccountCredentials, request: Request, response: Response):
