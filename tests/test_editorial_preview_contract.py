@@ -76,5 +76,20 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('/editorial-preview/scan-translate-workspace.html', self.html)
 
 
+    def test_drafting_workspace_uses_existing_draft_and_export_contracts(self):
+        page = ROOT / "static" / "editorial-preview" / "drafting-workspace.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('fetch("/api/draft"', html)
+        self.assertIn("document_type:", html)
+        self.assertIn("jurisdiction:", html)
+        self.assertIn("facts,", html)
+        self.assertIn('"/api/draft/export/"+kind', html)
+        self.assertIn("PRIVACY", html.upper())
+        self.assertIn("Working draft only", html)
+
+    def test_dashboard_links_to_drafting_workspace(self):
+        self.assertIn('/editorial-preview/drafting-workspace.html', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
