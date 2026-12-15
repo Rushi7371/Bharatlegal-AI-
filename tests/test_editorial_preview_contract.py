@@ -338,5 +338,22 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("needs_review", html)
         self.assertIn("user_confirmed", html)
 
+
+    def test_bharatlegal_connect_citizen_workspace_saves_and_lists_private_matters(self):
+        page = ROOT / "static" / "redesign-preview" / "index.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('id="saveClientMatter"', html)
+        self.assertIn('id="refreshCitizenMatters"', html)
+        self.assertIn("citizenBriefData()", html)
+        self.assertIn("type:'citizen_matter_brief'", html)
+        self.assertIn("api('/api/matters/'+encodeURIComponent(id)", html)
+        self.assertIn("api('/api/matters')", html)
+        self.assertIn("filter(m=>m.type==='citizen_matter_brief')", html)
+        self.assertIn("cloud matter-storage consent", html)
+        app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('@app.put("/api/matters/{matter_id}")', app_source)
+        self.assertIn('@app.get("/api/matters")', app_source)
+        self.assertIn('_require_privacy_consent(request, "cloud_matter_storage")', app_source)
+
 if __name__ == "__main__":
     unittest.main()
