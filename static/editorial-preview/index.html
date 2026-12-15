@@ -79,11 +79,11 @@ async function check(url){try{const r=await fetch(url,{credentials:'same-origin'
  document.getElementById('provider-detail').textContent=ai?(h.data.provider+' configured'):'No AI provider configured';
  document.getElementById('api-status').innerHTML='<i class="dot" style="background:'+(h.ok?'#16804a':'#ba1a1a')+'"></i>'+(h.ok?'API reachable':'API unavailable');
  const [m,c]=await Promise.all([check('/api/matters'),check('/api/saved-cases')]);
- document.getElementById('matters-detail').textContent=m.status===401||m.status===403?'Sign in required':m.ok?'Available · '+(Array.isArray(m.data)?m.data.length:'response received'):'HTTP '+(m.status||'network error');
- document.getElementById('cases-detail').textContent=c.status===401||c.status===403?'Sign in required':c.ok?'Available · '+(Array.isArray(c.data)?c.data.length:'response received'):'HTTP '+(c.status||'network error');
- if(m.ok){const n=Array.isArray(m.data)?m.data.length:null;document.getElementById('matter-metric').textContent=n===null?'Ready':String(n);document.getElementById('matter-meta').textContent='Returned by authenticated API'}
+ document.getElementById('matters-detail').textContent=m.status===401||m.status===403?'Sign in required':m.ok?'Available · '+(Array.isArray(m.data?.matters)?m.data.matters.length:'response received'):'HTTP '+(m.status||'network error');
+ document.getElementById('cases-detail').textContent=c.status===401||c.status===403?'Sign in required':c.ok?'Available · '+(Array.isArray(c.data?.cases)?c.data.cases.length:'response received'):'HTTP '+(c.status||'network error');
+ if(m.ok){const n=Array.isArray(m.data?.matters)?m.data.matters.length:null;document.getElementById('matter-metric').textContent=n===null?'Ready':String(n);document.getElementById('matter-meta').textContent='Returned by authenticated API'}
  else document.getElementById('matter-meta').textContent=m.status===401||m.status===403?'Sign in to view':'Endpoint unavailable';
- if(c.ok){const n=Array.isArray(c.data)?c.data.length:null;document.getElementById('case-metric').textContent=n===null?'Ready':String(n);document.getElementById('case-meta').textContent='Returned by authenticated API'}
+ if(c.ok){const n=Array.isArray(c.data?.cases)?c.data.cases.length:null;document.getElementById('case-metric').textContent=n===null?'Ready':String(n);document.getElementById('case-meta').textContent='Returned by authenticated API'}
  else document.getElementById('case-meta').textContent=c.status===401||c.status===403?'Sign in to view':'Endpoint unavailable';
 })();
 </script>
