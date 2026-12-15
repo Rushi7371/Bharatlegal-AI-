@@ -224,3 +224,11 @@ The FIR Register now includes an expandable case-file workspace per saved record
 - Candidate events are explicitly left as `needs_review`. The UI does not label them as verified chronology.
 - Each unconfirmed timeline event now has a source-verification action. It requires a user note and calls the existing `POST /api/police-fir/records/{record_id}/timeline/{event_id}/confirm` route. The backend requires a verification note of 8–1,000 characters and records an audit event.
 - Confirmed events are displayed separately from review candidates. Users must check the original document before confirming dates.
+
+
+## Automated preview validation
+
+- Added `.github/workflows/editorial-preview-contract.yml`, triggered by pushes to the development branch, relevant pull-request changes, and manual dispatch.
+- CI runs the isolated Python static contract suite and validates inline JavaScript syntax for every top-level HTML page in `static/editorial-preview/` using Node.js.
+- These checks are intentionally static. They do not replace browser/device testing, authenticated API integration tests, OCR/provider verification, security review or production smoke tests.
+- The first CI execution exposed two stale test expectations that did not match the actual implemented draft payload and matter-ID expression. Those assertions were corrected to check the current source contract; the next workflow run is being evaluated.
