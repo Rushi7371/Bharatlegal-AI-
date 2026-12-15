@@ -142,7 +142,7 @@ def bhashini_status():
         "enabled": os.getenv("BHASHINI_ENABLED", "false").lower() == "true" and present,
         "supported_languages": ["English", "Hindi", "Marathi"],
         "features": ["translation", "speech_to_text", "text_to_speech"],
-        "note": "API credentials and an approved pipeline ID are required. OCR and automatic document translation remain behind the existing document workflow until separately validated."
+        "note": "An approved service configuration is required. OCR and automatic document translation remain behind the existing document workflow until separately validated."
     }
 
 @router.post("/translate")
