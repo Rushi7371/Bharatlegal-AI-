@@ -243,3 +243,13 @@ The opt-in Editorial Chamber stylesheet now adds cross-workspace mobile safeguar
 - Strong visible keyboard focus and reduced-motion support.
 
 These are shared CSS-level safeguards, not a substitute for device/browser visual QA. The original Stitch mobile HTML screens remain design references and are not represented as imported production components.
+
+
+## Release readiness and production boundary
+
+- Development branch: `ui/editorial-charm-handoff`. The Editorial Chamber is intentionally isolated under `static/editorial-preview/`; it is not part of the production `main` deployment until reviewed and merged.
+- Production inspection on 2026-12-15 confirmed the Railway service is live on `main`, the latest deployment is successful, no staged Railway changes are pending, and the persistent user-data volume is mounted at `/app/data`.
+- Railway's internal smoke traffic returned HTTP 200 for `/`, `/classic`, `/scanner`, `/news`, `/exams`, `/api/health`, `/api/system/storage-health`, `/api/bhashini/status`, and `/api/courts/data-status`. This is platform-observed smoke evidence, not an independent external browser test or authenticated workflow test.
+- No volume backups or automatic backup schedules were present at inspection. The production volume contains persistent user data; arrange and verify a backup policy in Railway before a production release. This branch does not create backups or alter production infrastructure.
+- Release gate: review the draft change set, complete browser/device checks at mobile and desktop widths, test authenticated workflows with non-production accounts, verify actual OCR/translation and court-provider credentials, review privacy/consent behavior, and confirm a recoverable volume backup before merging/deploying.
+- Rollback: retain the current known-good `main` deployment and its volume. If a merged release fails, roll back the service deployment in Railway to the prior successful `main` deployment; do not restore a volume backup unless data recovery is required, because a volume restore replaces the active volume and can discard later writes.
