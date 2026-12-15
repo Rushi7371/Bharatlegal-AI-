@@ -185,3 +185,14 @@ The backend exposes `POST /api/exams/translate` for JSON payload translation; th
 - The backend's `police_fir_storage` purpose gate is authoritative. This UI does not create, infer or bypass consent. Users must enable the purpose in account privacy settings; API errors are surfaced.
 - The form requires source name and access/retention basis. The interface warns that FIR contents are allegations, not proof of guilt, and discourages unnecessary sensitive data.
 - This is a private user-entered register, not a police records search or official FIR verification service. No backend routes or database schema were changed for this UI.
+
+
+## FIR Case File: attachments, timeline and checklist
+
+The FIR Register now includes an expandable case-file workspace per saved record:
+
+- Attachments: upload, list, download and remove through the existing `/api/police-fir/records/{record_id}/documents` endpoints. The UI enforces the 12 MB size limit and accepted file extensions; the backend additionally validates file signatures and encrypts attachment bytes.
+- Timeline: add and list events through `POST/GET /api/police-fir/records/{record_id}/timeline`. Events may be linked to an attachment. A non-empty verification note marks the event `user_confirmed`; otherwise it remains `needs_review`. The UI displays this distinction.
+- Checklist: create, list, update and remove user-managed items through the existing `/api/police-fir/records/{record_id}/checklist` routes. Supported states are `required`, `received`, `missing`, and `not_applicable`; optional attachment linkage is supported.
+- The UI does not auto-extract chronology or represent checklist items as statutory requirements. Timeline extraction candidates remain subject to source review and checklist applicability depends on case stage and advocate review.
+- Every route remains behind the backend's `police_fir_storage` purpose gate. No backend code or schema was changed.
