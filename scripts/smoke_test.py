@@ -5,8 +5,8 @@ Usage:
   python scripts/smoke_test.py
   BHARATLEGAL_BASE_URL=https://example.up.railway.app python scripts/smoke_test.py
 
-This checks route availability and a few page/API invariants only. It does not
-upload documents, call paid AI APIs, or certify legal-answer quality.
+Checks public page markers plus safe storage/provider configuration diagnostics.
+It does not upload documents, call paid AI APIs, or certify legal-answer quality.
 """
 from __future__ import annotations
 
@@ -30,11 +30,19 @@ CHECKS = {
     "/api/health": (200, b'"status":"ok"'),
 }
 
+# These endpoints return deliberately limited operational metadata. Do not
+# print environment values, database paths, tokens, or provider response bodies.
+JSON_CHECKS = {
+    "/api/system/storage-health": "storage",
+    "/api/bhashini/status": "bhashini",
+    "/api/courts/data-status": "courts",
+}
+
 
 def fetch(path: str) -> tuple[int, bytes]:
     request = urllib.request.Request(
         BASE + path,
-        headers={"User-Agent": "BharatLegalAI-SmokeTest/1.0", "Cache-Control": "no-cache"},
+        headers={"User-Agent": "BharatLegalAI-SmokeTest/1.1", "Cache-Control": "no-cache"},
     )
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
@@ -45,7 +53,9 @@ def fetch(path: str) -> tuple[int, bytes]:
 
 def main() -> int:
     failures = 0
+    total = len(CHECKS) + len(JSON_CHECKS)
     print(f"BharatLegal AI smoke test: {BASE}")
+
     for path, (expected_status, marker) in CHECKS.items():
         try:
             status, body = fetch(path)
@@ -58,15 +68,48 @@ def main() -> int:
             )
             if not ok:
                 failures += 1
-                if path == "/api/health":
-                    try:
-                        print("       health payload:", json.loads(body.decode("utf-8")))
-                    except Exception:
-                        print("       response:", body[:300].decode("utf-8", "replace"))
-        except Exception as exc:  # network / TLS / timeout
+        except Exception as exc:
             failures += 1
             print(f"[FAIL] {path} request error: {exc}")
-    print(f"\nResult: {len(CHECKS) - failures}/{len(CHECKS)} checks passed.")
+
+    for path, kind in JSON_CHECKS.items():
+        try:
+            status, body = fetch(path)
+            payload = json.loads(body.decode("utf-8")) if status == 200 else {}
+            if kind == "storage":
+                healthy = payload.get("ok") is True
+                ok = status == 200 and healthy
+                details = (
+                    f"persistent={payload.get('database_on_persistent_volume')} "
+                    f"db_exists={payload.get('database_file_exists')} "
+                    f"writable={payload.get('database_directory_writable')}"
+                )
+            elif kind == "bhashini":
+                ok = (
+                    status == 200
+                    and payload.get("provider") == "BHASHINI"
+                    and isinstance(payload.get("configured"), bool)
+                    and isinstance(payload.get("enabled"), bool)
+                )
+                details = (
+                    f"configured={payload.get('configured')} "
+                    f"enabled={payload.get('enabled')}"
+                )
+            else:
+                ok = (
+                    status == 200
+                    and payload.get("provider") == "eCourtsIndia partner API"
+                    and isinstance(payload.get("configured"), bool)
+                )
+                details = f"configured={payload.get('configured')}"
+            print(f"[{'PASS' if ok else 'FAIL'}] {path} status={status} {details}")
+            if not ok:
+                failures += 1
+        except Exception as exc:
+            failures += 1
+            print(f"[FAIL] {path} request/JSON error: {exc}")
+
+    print(f"\nResult: {total - failures}/{total} checks passed.")
     return 1 if failures else 0
 
 
