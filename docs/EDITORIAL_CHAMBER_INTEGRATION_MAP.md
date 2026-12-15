@@ -1,0 +1,83 @@
+# Editorial Chamber integration map — repository-verified
+
+This document corrects the API mapping in the Stitch handoff. The proposed endpoints in the original design handoff must not be assumed to exist.
+
+## Repository facts checked on the `main` branch
+
+The application is FastAPI (`app/main.py`) with a current static HTML application. Existing account routes are present:
+- `POST /api/account/register`
+- `POST /api/account/login`
+- `GET /api/account/me`
+- `POST /api/account/logout`
+
+Cloud matter routes found:
+- `GET /api/matters`
+- `PUT /api/matters/{matter_id}`
+- `DELETE /api/matters/{matter_id}`
+- `POST /api/matters/{matter_id}/documents`
+- `GET /api/matters/{matter_id}/documents`
+
+No `POST /api/matters` route was found in the inspected route declarations. The Stitch "New Matter" create action must not be wired to a guessed endpoint.
+
+AI routes found:
+- `POST /api/chat` — assistant/chat workflow
+- `POST /api/analyze` — uploaded document analysis (multipart)
+- `POST /api/draft` — legal draft generation
+- `POST /api/draft/export/docx`
+- `POST /api/draft/export/pdf`
+
+Document OCR/translation routes found:
+- `POST /api/scan/translate` — multipart upload; starts translation job
+- `GET /api/scan/jobs/{job_id}` — job status/result
+- `POST /api/scan/export/docx`
+- `POST /api/scan/export/pdf`
+
+eCourts provider routes found:
+- `GET /api/courts/structure/status`
+- `GET /api/courts/structure/states`
+- `GET /api/courts/structure/districts?state=...`
+- `GET /api/courts/structure/complexes?state=...&district_code=...`
+- `GET /api/courts/structure/courts?state=...&district_code=...&complex_code=...`
+- `GET /api/courts/causelist` — date/court/search filters
+- `GET /api/courts/available-dates`
+- `GET /api/courts/judgments/search`
+- `GET /api/courts/case/{cnr}/order-ai/{filename}`
+- `GET /api/courts/case/{cnr}/order-md/{filename}`
+- `GET /api/saved-cases`, `PUT /api/saved-cases/{cnr}`, `DELETE /api/saved-cases/{cnr}`
+
+Exam routes found:
+- `POST /api/exams/lesson`
+- `POST /api/exams/questions`
+- `POST /api/exams/translate`
+
+Other useful existing routes:
+- `GET /api/maharashtra/sources`
+- `GET /api/maharashtra/sources/health`
+- `GET /api/health`
+
+## Screen-to-backend plan
+
+| Stitch workspace | Verified backend binding | Important gap / guardrail |
+|---|---|---|
+| Main dashboard | `GET /api/matters`, `GET /api/saved-cases`, `GET /api/courts/causelist` | Do not invent matter-create endpoint; inspect matter schema and add a tested route if required. |
+| AI legal research | `POST /api/chat`; `GET /api/courts/judgments/search`; `GET /api/maharashtra/sources` | The proposed `/api/research/query` and `/api/statutes/bridge` were not found. Clearly label AI-generated synthesis and independently verify authorities. |
+| Drafting studio | `POST /api/draft`; `POST /api/draft/export/docx`; `POST /api/draft/export/pdf` | Proposed `/api/drafts/:id` CRUD and AI-review endpoints were not found. Existing `/api/draft/requirements` supplies an intake checklist. |
+| Document OCR / analysis | `POST /api/analyze`; `POST /api/scan/translate`; `GET /api/scan/jobs/{job_id}` | Proposed `/api/ocr/upload` and `/api/ocr/jobs/:id` do not match existing routes. |
+| eCourts management | `/api/courts/*` and `/api/saved-cases` routes above | Provider status must be checked; eCourtsIndia partner API is an independent third party, not an official Government API. |
+| Client management | No dedicated `/api/clients` or billing/fee-memo route found in inspected declarations | UI must remain a non-persistent preview until a secured client and billing data model/API is designed. Never present illustrative client data as live. |
+| Marathi translation | `POST /api/scan/translate`, `POST /api/exams/translate` | No general `POST /api/translate` route found. Reuse supported workflows only; don't promise generic translation until implemented. |
+| Exam preparation | `POST /api/exams/lesson`, `POST /api/exams/questions`, `POST /api/exams/translate` | No `GET /api/exam/questions` or `POST /api/exam/attempts` route found. Question attempt persistence needs a designed endpoint. |
+
+## Implementation constraints
+
+1. Retain the current FastAPI backend, authentication, database, static application and all existing route behavior.
+2. Treat the 16 Stitch HTML pages as design references, not production React source. The export contains no compiled TSX, Tailwind config or shared component sheets.
+3. Keep sample names, docket rows, cause-list entries, client records, case histories, MCQ scores and OCR results explicitly marked as sample until loaded from a real API.
+4. Require authenticated access for private matters, documents, client records and saved cases. Do not place API keys in browser code.
+5. Add CSRF/session protections and authorization checks before enabling writes; test user isolation.
+6. Add accessibility, mobile layout, error/loading/empty states, and regression tests before changing the production landing page.
+
+## Current implementation state
+
+- Added a scoped CSS token layer in `static/editorial-preview/editorial-chamber.css`. It is opt-in under `.bl-editorial` and does not alter the existing app by itself.
+- This is groundwork, not a claim that the Stitch screens have been integrated or deployed.
