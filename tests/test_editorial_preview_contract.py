@@ -142,6 +142,9 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn("Score: ", html)
         self.assertIn("q.a", html)
         self.assertIn("q.e", html)
+        self.assertIn("Number.isInteger(q.a)", html)
+        self.assertIn("q.o.every(option=>typeof option===\"string\"", html)
+        self.assertIn("incomplete question, option, answer key or explanation", html)
 
     def test_dashboard_links_to_exam_academy(self):
         self.assertIn('/editorial-preview/exam-academy.html', self.html)
