@@ -60,6 +60,7 @@ from app.chhatrapati_sambhajinagar_rural_stations import search_chhatrapati_samb
 
 from app.csrf_protection import SameOriginCsrfMiddleware
 from app.staff_mfa import (
+    decrypt_totp_secret,
     generate_recovery_codes,
     new_totp_secret,
     provisioning_uri,
@@ -1152,6 +1153,14 @@ def _require_staff(request: Request, allowed_roles=("admin", "advocate_reviewer"
         status = mfa_status(conn, user["id"])
         if not status["enabled"]:
             raise HTTPException(403, "Staff MFA enrollment is required before accessing this workspace.")
+        secret_row = conn.execute(
+            "SELECT encrypted_secret FROM staff_mfa WHERE user_id=? AND status='enabled'",
+            (user["id"],),
+        ).fetchone()
+        try:
+            decrypt_totp_secret(bytes(secret_row["encrypted_secret"]), os.getenv("BHARATLEGAL_STAFF_MFA_ENCRYPTION_KEY", ""))
+        except (ValueError, TypeError):
+            raise HTTPException(503, "Staff MFA key cannot decrypt the enrolled authenticator secret. Contact the administrator.")
         if not session_has_recent_mfa(conn, token):
             raise HTTPException(403, {
                 "code": "STAFF_MFA_STEP_UP_REQUIRED",
@@ -1167,6 +1176,11 @@ class StaffMfaPassword(BaseModel):
 
 class StaffMfaCode(BaseModel):
     code: str = Field(min_length=6, max_length=20)
+
+
+class StaffMfaEnrollmentConfirmation(BaseModel):
+    password: str = Field(min_length=12, max_length=256)
+    code: str = Field(min_length=6, max_length=6)
 
 
 @app.post("/api/account/staff-mfa/enroll")
@@ -1194,11 +1208,12 @@ def staff_mfa_enroll(body: StaffMfaPassword, request: Request):
 
 
 @app.post("/api/account/staff-mfa/enroll/confirm")
-def staff_mfa_enroll_confirm(body: StaffMfaCode, request: Request):
+def staff_mfa_enroll_confirm(body: StaffMfaEnrollmentConfirmation, request: Request):
     user = _current_user(request)
     if _configured_account_role(user["email"]) == "user":
         raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
     key = _staff_mfa_encryption_key()
+    _staff_reauthentication(user["id"], body.password)
     codes = generate_recovery_codes()
     token = request.cookies.get(_SESSION_COOKIE, "")
     with _account_db() as conn:
