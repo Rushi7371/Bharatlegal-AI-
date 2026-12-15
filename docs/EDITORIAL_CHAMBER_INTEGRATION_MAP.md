@@ -173,3 +173,15 @@ The backend exposes `POST /api/exams/translate` for JSON payload translation; th
 - Existing backend consent enforcement remains authoritative. The user must be signed in and have the cloud matter-storage purpose enabled; the preview does not bypass consent.
 - The document deletion route is a soft delete; encrypted bytes can remain pending retention controls. The interface explains this.
 - No client CRM contact directory, billing, fee-memo, invoice, payment collection or calendar integration is claimed: those API routes were not found in the inspected backend. No backend routes or database schema were changed for this UI.
+
+
+## FIR & Criminal Case Register added
+
+- Isolated route: `/editorial-preview/fir-register.html`; linked from the preview dashboard.
+- Creates records through `POST /api/police-fir/records` using the backend's exact `jurisdiction`, `district`, `police_station`, `fir_number`, `year`, `incident_date`, `acts_sections`, `allegation_summary`, `source_name`, `source_reference`, and `access_basis` fields.
+- Searches through `GET /api/police-fir/records` with the existing `q`, `jurisdiction`, `district`, and `year` filters.
+- Deletion uses `DELETE /api/police-fir/records/{record_id}`; the confirmation explicitly warns that related FIR documents, briefs and timeline/checklist data are also removed by the backend workflow. Audit events remain.
+- Access history uses `GET /api/police-fir/records/{record_id}/audit`. The backend also logs record views during search.
+- The backend's `police_fir_storage` purpose gate is authoritative. This UI does not create, infer or bypass consent. Users must enable the purpose in account privacy settings; API errors are surfaced.
+- The form requires source name and access/retention basis. The interface warns that FIR contents are allegations, not proof of guilt, and discourages unnecessary sensitive data.
+- This is a private user-entered register, not a police records search or official FIR verification service. No backend routes or database schema were changed for this UI.
