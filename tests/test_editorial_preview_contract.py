@@ -138,5 +138,21 @@ class EditorialPreviewContractTests(unittest.TestCase):
         self.assertIn('/editorial-preview/exam-academy.html', self.html)
 
 
+    def test_matter_document_desk_uses_existing_account_storage_routes(self):
+        page = ROOT / "static" / "editorial-preview" / "matter-document-desk.html"
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('"/api/matters"', html)
+        self.assertIn('"/api/documents/"', html)
+        self.assertIn('"/documents"', html)
+        self.assertIn("cloud matter-storage consent", html)
+        self.assertIn("12 MB", html)
+        self.assertIn("LEGAL_HOLD", html)
+        self.assertIn("matter:"+ "crypto.randomUUID()", html)
+        self.assertIn("application/json", html)
+
+    def test_dashboard_links_to_matter_document_desk(self):
+        self.assertIn('/editorial-preview/matter-document-desk.html', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
