@@ -57,6 +57,32 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
         response = asyncio.run(invoke())
         self.assertEqual(response.status_code, 403)
 
+    def test_all_unsafe_methods_require_same_origin_for_cookie_sessions(self):
+        for method in ("PUT", "PATCH", "DELETE"):
+            with self.subTest(method=method):
+                request = self._csrf_request(method=method)
+
+                async def invoke():
+                    async def call_next(_request):
+                        return Response("unexpected")
+                    return await cookie_session_csrf_guard(request, call_next)
+
+                response = asyncio.run(invoke())
+                self.assertEqual(response.status_code, 403)
+
+    def test_non_api_cookie_write_is_outside_api_csrf_scope(self):
+        request = self._csrf_request()
+        request.scope["path"] = "/classic"
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("non-api route")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.body, b"non-api route")
+
     def test_cookie_authenticated_write_accepts_same_origin(self):
         request = self._csrf_request(headers=[(b"origin", b"https://testserver")])
 
