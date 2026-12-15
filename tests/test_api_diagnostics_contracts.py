@@ -92,6 +92,32 @@ class ApiDiagnosticsContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.body, b"non-cookie client")
 
+    def test_cookie_authenticated_write_accepts_same_origin_referer_fallback(self):
+        request = self._csrf_request(headers=[(b"referer", b"https://testserver/legal/workspace")])
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("accepted")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.body, b"accepted")
+
+    def test_cookie_authenticated_write_rejects_invalid_origin_even_with_valid_referer(self):
+        request = self._csrf_request(headers=[
+            (b"origin", b"null"),
+            (b"referer", b"https://testserver/legal/workspace"),
+        ])
+
+        async def invoke():
+            async def call_next(_request):
+                return Response("unexpected")
+            return await cookie_session_csrf_guard(request, call_next)
+
+        response = asyncio.run(invoke())
+        self.assertEqual(response.status_code, 403)
+
     def test_cookie_authenticated_write_rejects_foreign_referer(self):
         request = self._csrf_request(headers=[(b"referer", b"https://attacker.example/form")])
 
