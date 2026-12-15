@@ -9,6 +9,8 @@ from fastapi import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.staff_mfa_store import ensure_staff_mfa_schema
+
 from app.main import (
     _account_db,
     _current_user,
@@ -116,14 +118,21 @@ class AccountSecurityRegressionTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 403)
 
     def test_allowlisted_staff_role_is_returned_from_server_configuration(self):
-        staff = {"id": "staff-user", "email": "admin@example.com"}
+        staff = self.user
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with _account_db() as conn:
+                ensure_staff_mfa_schema(conn)
+                conn.execute(
+                    "INSERT INTO staff_mfa(user_id,encrypted_secret,status,created_at,expires_at) VALUES(?,?,?,?,?)",
+                    (staff["id"], b"encrypted", "enabled", "2026-12-15", 9999999999),
+                )
         with patch("app.main._current_user", return_value=staff), patch(
             "app.main._ACCOUNT_DB", self.db
         ), patch("app.main._staff_mfa_encryption_key", return_value="test-key"), patch(
-            "app.main.mfa_status", return_value={"enabled": True, "pending": False}
-        ), patch("app.main.session_has_recent_mfa", return_value=True), patch.dict(
-            "os.environ", {"BHARATLEGAL_ADMIN_EMAILS": " ADMIN@example.com "}
-        ):
+            "app.main.decrypt_totp_secret", return_value="valid-secret"
+        ), patch("app.main.mfa_status", return_value={"enabled": True, "pending": False}), patch(
+            "app.main.session_has_recent_mfa", return_value=True
+        ), patch.dict("os.environ", {"BHARATLEGAL_ADMIN_EMAILS": " USER@example.com "}):
             result = _require_staff(request_with_cookie("not-used"))
         self.assertEqual(result["role"], "admin")
 
@@ -137,14 +146,21 @@ class AccountSecurityRegressionTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 503)
 
     def test_staff_access_requires_recent_mfa_step_up(self):
-        staff = {"id": "staff-user", "email": "admin@example.com"}
+        staff = self.user
+        with patch("app.main._ACCOUNT_DB", self.db):
+            with _account_db() as conn:
+                ensure_staff_mfa_schema(conn)
+                conn.execute(
+                    "INSERT INTO staff_mfa(user_id,encrypted_secret,status,created_at,expires_at) VALUES(?,?,?,?,?)",
+                    (staff["id"], b"encrypted", "enabled", "2026-12-15", 9999999999),
+                )
         with patch("app.main._current_user", return_value=staff), patch(
             "app.main._ACCOUNT_DB", self.db
         ), patch("app.main._staff_mfa_encryption_key", return_value="test-key"), patch(
-            "app.main.mfa_status", return_value={"enabled": True, "pending": False}
-        ), patch("app.main.session_has_recent_mfa", return_value=False), patch.dict(
-            "os.environ", {"BHARATLEGAL_ADMIN_EMAILS": "admin@example.com"}
-        ):
+            "app.main.decrypt_totp_secret", return_value="valid-secret"
+        ), patch("app.main.mfa_status", return_value={"enabled": True, "pending": False}), patch(
+            "app.main.session_has_recent_mfa", return_value=False
+        ), patch.dict("os.environ", {"BHARATLEGAL_ADMIN_EMAILS": "user@example.com"}):
             with self.assertRaises(HTTPException) as caught:
                 _require_staff(request_with_cookie("not-used"))
         self.assertEqual(caught.exception.status_code, 403)
