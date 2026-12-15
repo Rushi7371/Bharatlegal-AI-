@@ -229,6 +229,38 @@ class EditorialPreviewContractTests(unittest.TestCase):
     def test_dashboard_links_to_client_chamber(self):
         self.assertIn('/editorial-preview/client-chamber.html', self.html)
 
+    def test_workspace_status_messages_are_announced_accessibly(self):
+        workspace_names = (
+            "research-workspace.html",
+            "scan-translate-workspace.html",
+            "drafting-workspace.html",
+            "ecourts-workspace.html",
+            "exam-academy.html",
+            "matter-document-desk.html",
+            "fir-register.html",
+            "client-chamber.html",
+        )
+        for name in workspace_names:
+            with self.subTest(workspace=name):
+                html = (ROOT / "static" / "editorial-preview" / name).read_text(encoding="utf-8")
+                self.assertRegex(html, r'aria-live=["\\']polite["\\']')
+                self.assertRegex(html, r'role=["\\']status["\\']|aria-live=["\\']polite["\\']')
+
+    def test_workspace_form_labels_are_explicitly_associated(self):
+        import re
+        workspace_names = (
+            "research-workspace.html", "scan-translate-workspace.html",
+            "drafting-workspace.html", "ecourts-workspace.html",
+            "exam-academy.html", "matter-document-desk.html",
+            "fir-register.html", "client-chamber.html",
+        )
+        for name in workspace_names:
+            with self.subTest(workspace=name):
+                html = (ROOT / "static" / "editorial-preview" / name).read_text(encoding="utf-8")
+                ids = set(re.findall(r'\\bid=["\\']([^"\\']+)["\\']', html))
+                for target in re.findall(r'<label\\b[^>]*\\bfor=["\\']([^"\\']+)["\\']', html):
+                    self.assertIn(target, ids, f"{name}: label target #{target} does not exist")
+
     def test_fir_timeline_extraction_and_confirmation_use_verified_routes(self):
         page = ROOT / "static" / "editorial-preview" / "fir-register.html"
         html = page.read_text(encoding="utf-8")
