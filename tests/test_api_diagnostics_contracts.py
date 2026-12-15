@@ -3,27 +3,53 @@
 These tests call diagnostic handlers directly: no external provider requests,
 paid AI calls, document uploads, or production data access are performed.
 """
+import asyncio
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from app.main import app, storage_health, health, court_data_status, court_directory_status
+from starlette.requests import Request
+from starlette.responses import Response
+
+from app.main import app, baseline_security_headers, storage_health, health, court_data_status, court_directory_status
 from app.bhashini import bhashini_status, router as bhashini_router
 
 
 class ApiDiagnosticsContractTests(unittest.TestCase):
     def test_baseline_browser_security_headers_are_present(self):
-        from fastapi.testclient import TestClient
-        with TestClient(app) as client:
-            response = client.get("/api/health")
+        scope = {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "https",
+            "path": "/api/health",
+            "raw_path": b"/api/health",
+            "query_string": b"",
+            "headers": [(b"host", b"testserver")],
+            "server": ("testserver", 443),
+            "client": ("127.0.0.1", 12345),
+        }
+        request = Request(scope)
+
+        async def invoke_middleware():
+            async def call_next(_request):
+                return Response("ok")
+
+            return await baseline_security_headers(request, call_next)
+
+        response = asyncio.run(invoke_middleware())
         self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
         self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
         self.assertEqual(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
         self.assertEqual(
             response.headers.get("Permissions-Policy"),
             "camera=(), microphone=(), geolocation=()",
+        )
+        self.assertEqual(
+            response.headers.get("Strict-Transport-Security"),
+            "max-age=31536000",
         )
 
     def test_expected_diagnostic_routes_are_registered(self):
