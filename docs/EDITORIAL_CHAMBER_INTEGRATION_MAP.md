@@ -196,3 +196,13 @@ The FIR Register now includes an expandable case-file workspace per saved record
 - Checklist: create, list, update and remove user-managed items through the existing `/api/police-fir/records/{record_id}/checklist` routes. Supported states are `required`, `received`, `missing`, and `not_applicable`; optional attachment linkage is supported.
 - The UI does not auto-extract chronology or represent checklist items as statutory requirements. Timeline extraction candidates remain subject to source review and checklist applicability depends on case stage and advocate review.
 - Every route remains behind the backend's `police_fir_storage` purpose gate. No backend code or schema was changed.
+
+
+## FIR AI document review and saved briefs
+
+- The case-file workspace analyses a selected saved attachment through the existing multipart `POST /api/analyze` endpoint.
+- Before submitting, the browser retrieves the encrypted attachment through its authenticated download route and sends the same bytes with `save_record_id` and `source_document_id`. The backend verifies the upload SHA-256 against the selected active attachment; a mismatch is rejected.
+- The request includes the user's review question and one of the supported languages: English, Marathi or Hindi. The backend enforces both AI-processing consent and the separate police FIR storage purpose when saving.
+- Saved analyses are listed from `GET /api/police-fir/records/{record_id}/briefs`. The UI shows source filename, creation time, language metadata and the saved analysis text.
+- The UI surfaces truncation, omitted PDF pages and OCR-attempt notices. It does not treat extracted dates or allegations as established facts. The analysis itself instructs the model to distinguish document statements, allegations, admissions, denials and interpretation, and to include source page/paragraph references.
+- This is connected to existing backend routes; no new backend endpoint or database schema was added. Authenticated provider execution, OCR runtime support and browser/device behavior still require live testing.
