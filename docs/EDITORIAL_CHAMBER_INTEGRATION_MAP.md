@@ -122,3 +122,15 @@ This is a connected UI against the existing chat endpoint, not a new legal resea
 - Enforces the server's 15 MB limit in the UI as an early check; server validation remains authoritative.
 
 The scanner job store is process-local and jobs expire. The UI therefore explains that a job may expire and the document may need to be uploaded again. It requires a signed-in session and the existing AI-processing privacy consent. The page has not been browser-tested against a live configured OCR/translation provider.
+
+
+## Connected legal drafting workspace added
+
+- New isolated page: `/editorial-preview/drafting-workspace.html`
+- Dashboard entry: **Legal drafting studio**
+- Sends `document_type`, `facts`, `jurisdiction`, `tone`, `language`, and an empty structured `particulars` object to the verified `POST /api/draft` contract.
+- Handles sign-in and the existing AI-processing privacy-consent requirement.
+- Allows editing the returned draft in the browser; this preview does not silently save it to a matter or claim persistence.
+- Exports edited text through `POST /api/draft/export/docx` or `POST /api/draft/export/pdf`.
+
+The UI explicitly labels output as a working draft, not filing-ready. PDF export of Marathi/Hindi content depends on a suitable Devanagari font installed on the server; the existing backend may reject PDF export when that font is unavailable. DOCX is offered as the alternative.
