@@ -9,9 +9,9 @@ from starlette.requests import Request
 from app.csrf_protection import SameOriginCsrfMiddleware, request_origin_allowed
 
 
-def make_request(headers=(), scheme="https", server=("bharatlegal.example", 443)):
+def make_request(headers=(), scheme="https", server=("bharatlegal.example", 443), method="POST"):
     return Request({
-        "type": "http", "method": "POST", "path": "/api/account/logout",
+        "type": "http", "method": method, "path": "/api/account/logout",
         "headers": list(headers), "query_string": b"",
         "server": server, "client": ("127.0.0.1", 1234), "scheme": scheme,
     })
@@ -29,6 +29,12 @@ class SameOriginCsrfTests(unittest.TestCase):
     def test_origin_null_is_rejected(self):
         request = make_request([(b"origin", b"null")])
         self.assertFalse(request_origin_allowed(request))
+
+    def test_wrong_scheme_or_port_is_rejected(self):
+        wrong_scheme = make_request([(b"origin", b"http://bharatlegal.example")])
+        wrong_port = make_request([(b"origin", b"https://bharatlegal.example:444")])
+        self.assertFalse(request_origin_allowed(wrong_scheme))
+        self.assertFalse(request_origin_allowed(wrong_port))
 
     def test_referer_is_checked_when_origin_is_absent(self):
         same = make_request([(b"referer", b"https://bharatlegal.example/account")])
@@ -65,6 +71,19 @@ class SameOriginCsrfTests(unittest.TestCase):
     def test_middleware_allows_same_origin_request_to_reach_route(self):
         middleware = SameOriginCsrfMiddleware(lambda scope, receive, send: None)
         request = make_request([(b"origin", b"https://bharatlegal.example")])
+        reached_route = []
+
+        async def call_next(_request):
+            reached_route.append(True)
+            return Response("route reached")
+
+        response = asyncio.run(middleware.dispatch(request, call_next))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(reached_route)
+
+    def test_safe_get_request_is_not_blocked_by_origin_middleware(self):
+        middleware = SameOriginCsrfMiddleware(lambda scope, receive, send: None)
+        request = make_request([(b"origin", b"https://attacker.example")], method="GET")
         reached_route = []
 
         async def call_next(_request):
