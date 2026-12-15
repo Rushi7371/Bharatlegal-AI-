@@ -90,6 +90,10 @@ These endpoints and tests are committed to the development branch only. They hav
 - Apply rate limits to login, MFA challenge, recovery, enrollment and reset flows; ensure shared persistent state across workers.
 - Never log session tokens, passwords, TOTP codes, recovery codes, evidence contents or encryption keys.
 
+### Login verifier hardening
+
+Password login and staff password reauthentication use the same PBKDF2-SHA256 verification work for unknown accounts and malformed legacy verifier rows as for a normal password attempt. Login failures return the same generic message for unknown email addresses and incorrect passwords. Stored salts must decode to at least 16 bytes; malformed rows fail closed instead of producing a server error. This reduces a straightforward account-enumeration timing signal but does not replace rate limiting, abuse monitoring, or broader side-channel testing.
+
 ### Account password recovery boundary
 
 The account API currently supports password sign-in, logout, and authenticated account-wide session revocation. It does **not** implement password reset, email verification, verified recovery-channel enrollment, recovery-token issuance, or a staff-assisted account recovery workflow. Do not describe the current session-revocation endpoint as password recovery.
