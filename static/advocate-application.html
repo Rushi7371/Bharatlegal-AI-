@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private Advocate Verification | BharatLegal AI</title>
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#202923;background:#faf9f6;--green:#285c4d;--line:#e7e8e2;--muted:#6f7771}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:760px;margin:0 auto;padding:24px 16px 48px}.top,.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:14px}.top{display:flex;justify-content:space-between;gap:12px}.top a{color:var(--green)}h1{font-size:clamp(26px,5vw,36px);margin:8px 0}p{color:var(--muted);line-height:1.6}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}label{display:block;font-size:13px;font-weight:650;color:#46534b}input:not([type=checkbox]){display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #dfe4dd;border-radius:9px;font:inherit;font-weight:400}button{background:var(--green);color:white;border:0;border-radius:10px;padding:12px 16px;font-weight:700;margin-top:16px}#status,.notice{background:#f5f7f4;padding:14px;border-radius:9px;margin-top:14px;line-height:1.6;font-size:14px}.consent{display:flex;gap:9px;align-items:flex-start;margin-top:16px;font-weight:400;line-height:1.5}@media(max-width:600px){.grid{grid-template-columns:1fr}.wrap{padding:14px 12px}}
+</style></head><body><main class="wrap">
+<header class="top"><strong>BharatLegal AI</strong><a href="/advocate-network">Back to Advocate Network</a></header>
+<section class="panel"><h1>Private advocate verification application</h1>
+<p>This application is available only to signed-in users. Details are stored privately for internal review. Submission does not verify enrolment, confer a Certificate of Practice, create a public profile or enable client hiring.</p>
+<form id="advocateApplicationForm">
+<div class="grid">
+<label>Full name<input name="full_name" maxlength="120" required></label>
+<label>State Bar Council<input name="state_bar_council" value="Bar Council of Maharashtra & Goa" maxlength="120" required></label>
+<label>Enrolment number<input name="enrolment_number" maxlength="80" required></label>
+<label>Enrolment year<input name="enrolment_year" type="number" min="1950" max="2026" required></label>
+<label>Practice areas (comma separated)<input name="practice_areas" maxlength="500" placeholder="Civil, Criminal" required></label>
+<label>Languages (comma separated)<input name="languages" maxlength="300" placeholder="Marathi, Hindi, English" required></label>
+<label>Court locations<input name="court_locations" maxlength="240" placeholder="District and court" required></label>
+<label>Contact email<input name="contact_email" type="email" maxlength="254" required></label>
+</div>
+<label class="consent"><input type="checkbox" name="consent" required> I confirm these details are accurate and consent to BharatLegal AI storing them for private enrolment-verification review. I understand this is not an independent verification or a public listing.</label>
+<button type="submit">Submit for private review</button><p id="status" role="status" aria-live="polite"></p>
+</form><div id="existing" class="notice" hidden></div></section></main>
+<script>
+(function(){
+ const form=document.getElementById('advocateApplicationForm'),status=document.getElementById('status'),existing=document.getElementById('existing');
+ const split=value=>value.split(',').map(x=>x.trim()).filter(Boolean);
+ async function loadMine(){
+  try{const r=await fetch('/api/advocate/applications/me',{credentials:'same-origin'});const data=await r.json();
+   if(data.application){existing.hidden=false;existing.textContent='Your application status: '+data.application.status+'. Submitted '+data.application.created_at+'. This status is not a public endorsement.';}
+  }catch(e){status.textContent='Application status is temporarily unavailable.';}
+ }
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();status.textContent='Submitting securely…';const f=new FormData(form);
+  const payload={full_name:f.get('full_name'),state_bar_council:f.get('state_bar_council'),enrolment_number:f.get('enrolment_number'),enrolment_year:Number(f.get('enrolment_year')),practice_areas:split(f.get('practice_areas')),languages:split(f.get('languages')),court_locations:f.get('court_locations'),contact_email:f.get('contact_email'),consent:f.get('consent')==='on'};
+  try{const r=await fetch('/api/advocate/applications',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await r.json();
+   if(!r.ok){status.textContent=(data.detail&&data.detail.message)||data.detail||'Unable to submit. Please review the fields.';return;}
+   status.textContent=data.notice||'Application received for private review.';existing.hidden=false;existing.textContent='Application status: pending. Your information is private and is not displayed publicly.';
+  }catch(e){status.textContent='Submission failed. Please try again later.';}
+ });
+ loadMine();
+})();
+</script></body></html>
