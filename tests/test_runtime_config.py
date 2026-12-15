@@ -13,8 +13,8 @@ from app.runtime_config import (
 
 class RuntimeConfigTests(unittest.TestCase):
     def test_base_points_to_repository_root(self):
-        self.assertEqual(BASE.name, "Bharatlegal-AI-")
         self.assertTrue(BASE.is_absolute())
+        self.assertTrue((BASE / "app").is_dir())
 
     def test_database_path_is_absolute(self):
         self.assertIsInstance(_ACCOUNT_DB, Path)
