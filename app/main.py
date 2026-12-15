@@ -1209,7 +1209,7 @@ def staff_mfa_enroll(body: StaffMfaPassword, request: Request, response: Respons
     if _configured_account_role(user["email"]) == "user":
         raise HTTPException(403, "Staff MFA enrollment is restricted to authorised operations staff.")
     key = _staff_mfa_encryption_key()
-    _account_rate_limit(_account_attempt_key(request, user["email"] + ":staff-mfa-enroll"), limit=5)
+    _account_rate_limit(_account_attempt_key(request, user["email"] + ":staff-mfa-enroll"), limit=5, ip_key=_account_ip_attempt_key(request), ip_limit=30)
     _staff_reauthentication(user["id"], body.password)
     secret = new_totp_secret()
     try:
@@ -1268,7 +1268,7 @@ def staff_mfa_verify(body: StaffMfaCode, request: Request, response: Response):
     if _configured_account_role(user["email"]) == "user":
         raise HTTPException(403, "Staff MFA verification is restricted to authorised operations staff.")
     key = _staff_mfa_encryption_key()
-    _account_rate_limit(_account_attempt_key(request, user["email"] + ":staff-mfa"), limit=10)
+    _account_rate_limit(_account_attempt_key(request, user["email"] + ":staff-mfa"), limit=10, ip_key=_account_ip_attempt_key(request), ip_limit=60)
     token = request.cookies.get(_SESSION_COOKIE, "")
     with _account_db() as conn:
         ensure_staff_mfa_schema(conn)
@@ -1296,7 +1296,7 @@ def staff_mfa_verify(body: StaffMfaCode, request: Request, response: Response):
 def staff_mfa_regenerate_recovery_codes(body: StaffMfaCode, request: Request, response: Response):
     staff = _require_staff(request)
     key = _staff_mfa_encryption_key()
-    _account_rate_limit(_account_attempt_key(request, staff["email"] + ":staff-mfa-recovery"), limit=5)
+    _account_rate_limit(_account_attempt_key(request, staff["email"] + ":staff-mfa-recovery"), limit=5, ip_key=_account_ip_attempt_key(request), ip_limit=30)
     with _account_db() as conn:
         ensure_staff_mfa_schema(conn)
         accepted = accept_totp_counter(conn, staff["id"], body.code, key)
