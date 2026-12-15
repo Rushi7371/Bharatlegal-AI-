@@ -23,7 +23,7 @@ class ConnectPlatformTests(unittest.TestCase):
         self.assertIn('name="viewport"', landing)
         self.assertIn('name="viewport"', preparation)
         self.assertIn("Private advocate profile draft", landing)
-        self.assertIn("Legal issue preparation", preparation)
+        self.assertIn("Organise your legal issue.", preparation)
 
     def test_profile_and_issue_tools_do_not_submit_personal_data(self):
         landing = (ROOT / "static" / "connect" / "index.html").read_text().lower()
@@ -31,7 +31,7 @@ class ConnectPlatformTests(unittest.TestCase):
         for page in (landing, preparation):
             self.assertNotIn("fetch(", page)
             self.assertNotIn("xmlhttprequest", page)
-            self.assertIn("not submitted", page)
+            self.assertIn("nothing is sent to bharatlegal servers", page)
 
 
 if __name__ == "__main__":
