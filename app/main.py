@@ -3672,6 +3672,9 @@ app.include_router(newsroom_router)
 app.include_router(bhashini_router)
 app.include_router(matter_sharing_router)
 
+from app.advocate_onboarding import build_advocate_router
+app.include_router(build_advocate_router(_account_db, _current_user, _require_staff))
+
 @app.get("/news", include_in_schema=False)
 def newsroom_page():
     return FileResponse(BASE / "static" / "news.html")
