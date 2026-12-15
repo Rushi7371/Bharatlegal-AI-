@@ -1,5 +1,4 @@
 """End-to-end staff MFA enrollment and session step-up tests."""
-import hashlib
 import tempfile
 import time
 import unittest
@@ -80,7 +79,7 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
         with patch("app.main._ACCOUNT_DB", self.db), self._env():
             enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request, Response())
             code = totp_at(enrollment["secret"], int(time.time()))
-            confirmed = staff_mfa_enroll_confirm(StaffMfaCode(code=code), request)
+            confirmed = staff_mfa_enroll_confirm(StaffMfaEnrollmentConfirmation(password=self.password, code=code), request, Response())
             recovery = confirmed["recovery_codes"][0]
 
             other_response = Response()
@@ -100,7 +99,7 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
             with self.assertRaises(HTTPException):
                 staff_mfa_verify(StaffMfaCode(code=recovery), request_with_cookie(
                     self._new_session_token()
-                ))
+                ), Response())
 
     def _new_session_token(self):
         response = Response()
@@ -121,13 +120,13 @@ class StaffMfaAuthFlowTests(unittest.TestCase):
             "os.environ", {"BHARATLEGAL_STAFF_MFA_ENCRYPTION_KEY": self.key}, clear=True
         ):
             with self.assertRaises(HTTPException) as caught:
-                staff_mfa_enroll(StaffMfaPassword(password=self.password), request)
+                staff_mfa_enroll(StaffMfaPassword(password=self.password), request, Response())
         self.assertEqual(caught.exception.status_code, 403)
 
     def test_wrong_password_cannot_confirm_enrollment(self):
         request = request_with_cookie(self.token)
         with patch("app.main._ACCOUNT_DB", self.db), self._env():
-            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request)
+            enrollment = staff_mfa_enroll(StaffMfaPassword(password=self.password), request, Response())
             code = totp_at(enrollment["secret"], int(time.time()))
             with self.assertRaises(HTTPException) as caught:
                 staff_mfa_enroll_confirm(
