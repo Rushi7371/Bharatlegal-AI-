@@ -12,7 +12,7 @@ The utility provides three commands:
 - `verify DATABASE`: runs SQLite `PRAGMA integrity_check` and reports page count and database size.
 - `restore BACKUP NEW_DATABASE_PATH`: restores into a new file and verifies it. It never replaces an existing database.
 
-The utility refuses to overwrite an existing destination, requires the destination directory to exist, creates temporary files with owner-only permissions where supported, and removes incomplete temporary files on failure. Keep backup files in an access-controlled location.
+The utility refuses to overwrite an existing destination, requires the destination directory to exist, creates temporary files with owner-only permissions where supported, and removes incomplete temporary files on failure. Verification also reports a SHA-256 checksum so an operator can record and later compare the backup artifact's identity. Keep backup files in an access-controlled location.
 
 ## Example operator workflow
 
@@ -38,7 +38,7 @@ A successful `integrity_check` establishes SQLite structural consistency, not ap
 4. Reconcile record counts and representative account/matter/document metadata against a trusted backup manifest.
 5. Confirm encrypted document retrieval using the separately backed-up document-encryption key, without printing or exposing key material.
 6. Confirm session, consent, audit and legal-hold records remain internally consistent.
-7. Record the backup timestamp, source commit, file size, checksum, restore duration, verification results and operator approval.
+7. Record the backup timestamp, source commit, file size, reported SHA-256 checksum, restore duration, verification results and operator approval.
 8. Securely dispose of temporary restore copies under the approved retention policy.
 
 ## What this utility does not do
