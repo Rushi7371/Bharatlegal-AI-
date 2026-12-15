@@ -377,6 +377,8 @@ class EditorialPreviewContractTests(unittest.TestCase):
             "'/api/matters/'+encodeURIComponent(id)",
             "data-delete-matter", "'/api/matters/'+encodeURIComponent(id),{method:'DELETE'}",
             "New account registration is temporarily closed",
+            'id="bootstrapPanel"', 'id="bootstrapForm"', 'id="bootstrapToken"',
+            "'/api/account/bootstrap-status'", "'/api/account/bootstrap'",
             'id="storageText"', 'id="courtText"', 'id="courtConnectivity"',
             'id="bhashiniText"', "'Live inference not tested'", "'/api/system/storage-health'",
             "'/api/courts/data-status'", "'/api/bhashini/status'", "'/api/courts/provider-health'",
@@ -385,6 +387,10 @@ class EditorialPreviewContractTests(unittest.TestCase):
                 self.assertIn(marker, html)
         app_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn('@app.post("/api/account/login")', app_source)
+        self.assertIn('@app.post("/api/account/bootstrap")', app_source)
+        self.assertIn('@app.get("/api/account/bootstrap-status")', app_source)
+        self.assertIn('BEGIN IMMEDIATE', app_source)
+        self.assertIn('bootstrap_admins', app_source)
         self.assertIn('@app.get("/api/account/me")', app_source)
         self.assertIn('@app.put("/api/matters/{matter_id}")', app_source)
         self.assertIn('@app.delete("/api/matters/{matter_id}")', app_source)
