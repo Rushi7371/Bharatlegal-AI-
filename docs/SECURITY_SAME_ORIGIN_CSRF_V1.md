@@ -1,0 +1,30 @@
+# Same-Origin Request Protection — Security Note
+
+## Implemented behaviour
+
+The FastAPI application installs `SameOriginCsrfMiddleware`. For state-changing HTTP methods (`POST`, `PUT`, `PATCH`, and `DELETE`), it validates browser-supplied request origin metadata before the route executes.
+
+- If an `Origin` header is present, it must match the request's effective scheme, host, and port, or an origin listed in `BHARATLEGAL_TRUSTED_ORIGINS`.
+- If `Origin` is absent but `Referer` is present, the Referer origin is checked using the same comparison.
+- An opaque `Origin: null`, malformed origin, or untrusted origin is rejected with HTTP 403 and code `CSRF_ORIGIN_REJECTED`.
+- Requests without both headers are currently allowed for compatibility with non-browser and legacy API clients.
+
+## Deployment configuration
+
+When the public application origin differs from the origin visible to the ASGI application behind a reverse proxy, set `BHARATLEGAL_TRUSTED_ORIGINS` to a comma-separated allowlist of exact origins, including scheme and optional non-default port. Example:
+
+```text
+BHARATLEGAL_TRUSTED_ORIGINS=https://app.example.in,https://www.example.in
+```
+
+Do not include paths, wildcards, or untrusted preview domains. Configure only canonical origins controlled by the deployment operator.
+
+## Security boundary and remaining work
+
+This is defence in depth, not a complete CSRF-token protocol. The compatibility allowance for requests with no Origin or Referer means a browser/client that omits both headers is not protected by this check. Before enabling cross-origin browser clients, embedding, or additional cookie-authenticated integrations, implement synchronizer tokens or a rigorously validated double-submit token, define the allowed client origins, and test the complete deployed proxy path.
+
+The session cookie remains Secure, HttpOnly, and SameSite=Lax. SameSite is helpful but is not treated as a substitute for request-origin validation. No production secrets, environment variables, data, or deployments were changed as part of this code change.
+
+## Verification
+
+Unit coverage includes same-origin acceptance, cross-origin rejection, opaque-origin rejection, Referer fallback, configured canonical origins behind a proxy, missing-metadata compatibility, and middleware blocking before route execution. CI status must be checked against the exact branch head before calling this change verified.
