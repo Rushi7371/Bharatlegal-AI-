@@ -21,7 +21,7 @@ Do not include paths, wildcards, or untrusted preview domains. Configure only ca
 
 ## Security boundary and remaining work
 
-This is defence in depth, not a complete CSRF-token protocol. The compatibility allowance for requests with no Origin or Referer means a browser/client that omits both headers is not protected by this check. Before enabling cross-origin browser clients, embedding, or additional cookie-authenticated integrations, implement synchronizer tokens or a rigorously validated double-submit token, define the allowed client origins, and test the complete deployed proxy path.
+This is defence in depth, not a complete CSRF-token protocol. The cookie-authenticated path requires Origin or Referer, so clients that suppress both headers must use a non-cookie authentication mechanism or send a valid origin header. Before enabling cross-origin browser clients, embedding, or additional cookie-authenticated integrations, implement synchronizer tokens or a rigorously validated double-submit token, define the allowed client origins, and test the complete deployed proxy path.
 
 The session cookie remains Secure, HttpOnly, and SameSite=Lax. SameSite is helpful but is not treated as a substitute for request-origin validation. No production secrets, environment variables, data, or deployments were changed as part of this code change.
 
