@@ -13,7 +13,7 @@ from app.main import (
     upload_matter_document, list_matter_documents, download_matter_document,
     soft_delete_matter_document, matter_document_audit,
     legal_hold_create, legal_hold_release, legal_hold_audit,
-    LegalHoldCreate, LegalHoldRelease,
+    LegalHoldCreate, LegalHoldRelease, delete_cloud_matter,
 )
 
 def fake_request():
@@ -107,6 +107,38 @@ class EncryptedMatterDocumentTests(unittest.TestCase):
             self.assertEqual(deleted["status"],"deleted")
             events=legal_hold_audit(hold["hold_id"],fake_request())["events"]
             self.assertEqual([e["action"] for e in events],["hold_created","hold_released"])
+
+
+    def test_matter_delete_is_blocked_by_active_legal_hold(self):
+        with patch("app.main._privacy_admin_authorized",return_value="privacy-operator"):
+            legal_hold_create(
+                LegalHoldCreate(matter_id="matter-1",reason="Preserve matter for pending litigation."),
+                fake_request(),
+            )
+        with patch("app.main._current_user",return_value=self.user):
+            with self.assertRaises(HTTPException) as blocked:
+                delete_cloud_matter("matter-1",fake_request())
+        self.assertEqual(blocked.exception.status_code,423)
+        self.assertEqual(blocked.exception.detail["code"],"LEGAL_HOLD_ACTIVE")
+
+    def test_matter_delete_is_blocked_while_document_rows_remain(self):
+        self.upload()
+        with patch("app.main._current_user",return_value=self.user):
+            with self.assertRaises(HTTPException) as blocked:
+                delete_cloud_matter("matter-1",fake_request())
+        self.assertEqual(blocked.exception.status_code,409)
+        self.assertEqual(blocked.exception.detail["code"],"MATTER_DOCUMENTS_REMAIN")
+
+    def test_matter_without_documents_or_hold_can_be_deleted(self):
+        with patch("app.main._current_user",return_value=self.user):
+            result=delete_cloud_matter("matter-1",fake_request())
+        self.assertTrue(result["ok"])
+        from app.main import _account_db
+        with _account_db() as conn:
+            self.assertIsNone(conn.execute(
+                "SELECT 1 FROM matters WHERE user_id=? AND id=?",
+                (self.user["id"],"matter-1"),
+            ).fetchone())
 
     def test_legal_hold_admin_routes_fail_closed_without_authorization(self):
         with patch("app.main._privacy_admin_authorized",side_effect=HTTPException(401,"admin auth required")):
