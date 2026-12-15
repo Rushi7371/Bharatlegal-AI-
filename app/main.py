@@ -2226,7 +2226,9 @@ def delete_cloud_matter(matter_id: str, request: Request):
             "SELECT 1 FROM matters WHERE user_id=? AND id=?", (user["id"], matter_id)
         ).fetchone()
         if not matter:
-            raise HTTPException(404, "Matter not found.")
+            # Preserve the endpoint's non-disclosing behavior for absent or
+            # non-owned matter IDs; never reveal another account's records.
+            return {"ok": True}
         hold = conn.execute(
             "SELECT 1 FROM legal_holds WHERE user_id=? AND matter_id=? AND status='active' LIMIT 1",
             (user["id"], matter_id),
