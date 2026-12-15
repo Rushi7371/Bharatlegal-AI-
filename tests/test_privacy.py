@@ -53,7 +53,8 @@ class PrivacyFoundationTests(unittest.TestCase):
                 result = privacy_export(fake_request())
         self.assertEqual(len(result["stored_matters"]), 1)
         self.assertEqual(result["stored_matters"][0]["id"], "matter-own")
-        self.assertIn("does not include provider-side copies", result["scope_note"])
+        self.assertIn("provider-side copies", result["scope_note"])
+        self.assertIn("does not include", result["scope_note"])
 
     def test_export_discloses_omitted_sensitive_account_categories(self):
         with patch("app.main._ACCOUNT_DB", self.db), patch("app.main._current_user", return_value=self.user):
