@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - "static/editorial-preview/**"
+      - "static/redesign-preview/**"
       - "tests/test_editorial_preview_contract.py"
       - ".github/workflows/editorial-preview-contract.yml"
   workflow_dispatch:
@@ -39,7 +40,7 @@ jobs:
           import subprocess
           import tempfile
 
-          pages = sorted(Path("static/editorial-preview").glob("*.html"))
+          pages = sorted(Path("static/editorial-preview").glob("*.html")) + [Path("static/redesign-preview/index.html")]
           checked = 0
           with tempfile.TemporaryDirectory() as tmp:
               for page in pages:
