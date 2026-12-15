@@ -1,4 +1,4 @@
-name: Connect Secure Intake QA
+name: Connect Secure Intake QA (final validation)
 
 on:
   push:
