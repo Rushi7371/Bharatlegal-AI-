@@ -1,19 +1,21 @@
 # BharatLegal Connect — secure onboarding and verification design v1
 
-**Status:** design baseline; applicant-record intake remains disabled  
+**Status:** development implementation; encrypted intake is gated by a dedicated key and is not deployed to production  
 **Applies to:** advocate onboarding, verification operations and any future professional profile workflow  
 **Security posture:** fail closed; do not collect identity documents until all gates below are met
 
 ## 1. Current implemented boundary
 
-The current Connect preview is intentionally browser-only:
-- Advocate profile draft and citizen issue-preparation pages do not submit data to the backend.
-- They do not create accounts, public profiles, referrals, bookings or payments.
-- They do not claim to verify enrolment or Certificate of Practice.
-- Users are warned not to enter Aadhaar, PAN, home addresses, client-confidential material or unnecessary identifiers.
-- Public directory, search ranking, matching, paid leads, referral fees, booking, chat/video and payment functions remain disabled.
+The Connect citizen issue-preparation page and advocate profile-draft builder remain browser-only and do not submit their contents to the backend. A separate signed-in advocate application workflow is now implemented on the development branch:
+- `/account` provides sign-in for existing accounts; public registration remains disabled.
+- `/advocate-application` accepts a minimal professional-information application with versioned consent.
+- The application module encrypts the complete applicant payload before database storage using the dedicated `BHARATLEGAL_ADVOCATE_DATA_ENCRYPTION_KEY`. No applicant name, enrolment number, location or practice fields are stored in plaintext columns.
+- Applicant status is scoped to the authenticated account. Withdrawal clears the encrypted active payload; limited audit metadata remains append-only.
+- Staff queue and decision routes use the shared `_require_staff` guard, including server-configured role, dedicated staff MFA key, enrolled authenticator and fresh session-bound MFA step-up.
+- No identity-document uploads are accepted. The review record can capture an authoritative source/method/reference, but the software does not itself query or certify a Bar Council record.
+- The new backend is development-only and is not deployed to production. Submission fails closed until the dedicated application encryption key is configured. Staff review remains unavailable until the separate staff MFA key and reviewer setup are completed.
 
-The existing staff verification endpoints only expose an authorised-workspace status response. They explicitly return `records_enabled: false` / `operational_records_enabled: false`. Do not change this until the operational controls below are implemented and independently tested.
+Public directory, search ranking, matching, paid leads, referral fees, booking, chat/video, payment and public profile publication remain disabled. The internal status `verified_for_limited_purpose` is not a Bar Council decision, Certificate of Practice or endorsement.
 
 ## 2. Legal and policy gate
 
