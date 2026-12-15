@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0F1E3D">
+<title>Document OCR & Translation — BharatLegal AI</title><link rel="stylesheet" href="editorial-chamber.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--bl-bg);color:var(--bl-ink);font:14px/1.6 var(--bl-font-body)}a{color:var(--bl-blue)}button,select,input,textarea{font:inherit}.top{height:62px;background:white;border-bottom:1px solid var(--bl-outline-variant);display:flex;align-items:center;justify-content:space-between;padding:0 max(16px,calc((100vw - 1100px)/2))}.brand{font:600 20px var(--bl-font-display);text-decoration:none;color:var(--bl-navy)}main{max-width:1100px;margin:auto;padding:32px 20px 55px}.eyebrow{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--bl-blue);font-weight:700}h1{font:600 36px/1.15 var(--bl-font-display);margin:6px 0}p{color:var(--bl-muted)}.notice{padding:12px 14px;margin:18px 0;background:#fffaf1;border:1px solid #e7d6b8;border-left:3px solid var(--bl-brass);border-radius:8px;font-size:12px;color:#684b1d}.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:15px}.panel{background:#fff;border:1px solid var(--bl-outline-variant);border-radius:12px;padding:18px;box-shadow:var(--bl-shadow-card)}h2{font:600 21px var(--bl-font-display);margin:0 0 5px}.hint{font-size:12px;margin:0 0 16px}.field{display:grid;gap:6px;margin:13px 0}.field label{font-size:11px;color:var(--bl-muted);font-weight:700}select,input,textarea{width:100%;padding:10px;border:1px solid var(--bl-outline-variant);border-radius:8px;background:white;color:var(--bl-ink)}input[type=file]{font-size:12px}textarea{min-height:220px;resize:vertical}.primary{border:0;border-radius:8px;padding:11px 16px;background:var(--bl-navy);color:white;font-weight:700;cursor:pointer}.primary:disabled{opacity:.5;cursor:wait}.secondary{border:1px solid var(--bl-outline-variant);border-radius:8px;padding:9px 12px;background:white;cursor:pointer;font-size:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.status{min-height:25px;font-size:12px;color:var(--bl-muted);margin-top:10px}.resultmeta{font-size:11px;color:var(--bl-muted);margin:8px 0}.side{margin-top:14px;font-size:12px;color:var(--bl-muted)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #8ab4ff;outline-offset:2px}@media(max-width:760px){main{padding:24px 13px}.grid{grid-template-columns:1fr}h1{font-size:30px}.top{padding:0 13px}}
+</style></head>
+<body class="bl-editorial">
+<header class="top"><a class="brand" href="/editorial-preview/">BharatLegal AI</a><nav><a href="/editorial-preview/">Overview</a> · <a href="/privacy">Privacy</a></nav></header>
+<main>
+<div class="eyebrow">Document intelligence · OCR · मराठी भाषांतर</div><h1>Scan & translate legal documents</h1><p>Upload a supported document, track the processing job, review the extracted and translated text, then export an editable file.</p>
+<div class="notice"><b>Privacy first.</b> Uploading sends document content for AI processing. Sign in and enable AI-processing consent in Privacy & Data Rights first. Use only documents you are authorised to process. Maximum upload size: 15 MB.</div>
+<div class="grid">
+<section class="panel"><h2>Upload document</h2><p class="hint">PDF, DOCX, TXT and common image formats supported by the server's extraction pipeline.</p>
+<form id="upload-form">
+<div class="field"><label for="file">SELECT DOCUMENT</label><input id="file" type="file" required accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp"></div>
+<div class="field"><label for="source">SOURCE LANGUAGE</label><select id="source"><option>Auto-detect</option><option>English</option><option>Hindi</option><option>Marathi</option></select></div>
+<div class="field"><label for="target">TARGET LANGUAGE</label><select id="target"><option>Marathi</option><option>English</option><option>Hindi</option></select></div>
+<button id="upload" class="primary" type="submit">Upload & start OCR</button><div id="status" class="status" role="status" aria-live="polite">Waiting for a document.</div>
+</form>
+<div class="side">Processing runs asynchronously. Keep this page open while the job is running. Jobs expire after a limited period.</div>
+</section>
+<section class="panel"><h2>Review extracted text & translation</h2><p class="hint">Both fields are editable. Confirm names, dates, amounts, section references and formatting against the original document.</p>
+<div class="field"><label for="extracted">EXTRACTED SOURCE TEXT</label><textarea id="extracted" placeholder="Extracted text will appear here after OCR completes."></textarea></div>
+<div class="field"><label for="translated">TRANSLATED TEXT</label><textarea id="translated" placeholder="Translated text will appear here after processing."></textarea></div>
+<div class="resultmeta" id="meta">No completed document yet.</div>
+<div class="actions"><button class="secondary" id="export-docx" type="button" disabled>Export translation DOCX</button><button class="secondary" id="export-pdf" type="button" disabled>Export translation PDF</button></div>
+</section>
+</div>
+</main>
+<script>
+const form=document.getElementById("upload-form"),upload=document.getElementById("upload"),statusNode=document.getElementById("status");
+const extracted=document.getElementById("extracted"),translated=document.getElementById("translated"),meta=document.getElementById("meta");
+let jobActive=false;
+function setExports(enabled){document.getElementById("export-docx").disabled=!enabled;document.getElementById("export-pdf").disabled=!enabled;}
+form.addEventListener("submit",async e=>{
+ e.preventDefault();const file=document.getElementById("file").files[0];if(!file){statusNode.textContent="Choose a document first.";return;}
+ if(file.size>15*1024*1024){statusNode.textContent="The selected file exceeds the 15 MB limit.";return;}
+ if(jobActive)return;jobActive=true;upload.disabled=true;setExports(false);extracted.value="";translated.value="";meta.textContent="Processing has not completed.";
+ try{
+  const body=new FormData();body.append("file",file);body.append("source_language",document.getElementById("source").value);body.append("target_language",document.getElementById("target").value);
+  statusNode.textContent="Uploading document…";
+  const response=await fetch("/api/scan/translate",{method:"POST",credentials:"same-origin",body});
+  const data=await response.json().catch(()=>({}));
+  if(response.status===401)throw new Error("Sign in to BharatLegal AI before uploading.");
+  if(response.status===403)throw new Error(data.detail?.message||"AI-processing consent is required. Review Privacy & Data Rights, enable the purpose, then retry.");
+  if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Upload failed (HTTP "+response.status+").");
+  if(!data.job_id)throw new Error("The server did not return a processing job ID.");
+  const jobId=data.job_id;let finished=false;
+  for(let attempt=0;attempt<150;attempt++){
+   await new Promise(resolve=>setTimeout(resolve,2000));
+   const poll=await fetch("/api/scan/jobs/"+encodeURIComponent(jobId),{credentials:"same-origin",headers:{"Accept":"application/json"}});
+   const job=await poll.json().catch(()=>({}));
+   if(poll.status===401)throw new Error("Your sign-in session expired. Sign in and upload the document again.");
+   if(!poll.ok)throw new Error(job.detail||"The processing job could not be found. Upload the document again.");
+   statusNode.textContent=job.message||("Document status: "+job.status);
+   if(job.status==="error")throw new Error(job.message||"Document processing failed.");
+   if(job.status==="complete"){
+    const result=job.result||{};
+    extracted.value=result.extracted_text||"";translated.value=result.translated_text||"";
+    if(!extracted.value.trim()||!translated.value.trim())throw new Error("The service returned incomplete text. Review the original and retry.");
+    meta.textContent="Completed · "+extracted.value.length+" extracted characters · "+translated.value.length+" translated characters";
+    setExports(true);statusNode.textContent="OCR and translation complete. Review both texts carefully.";finished=true;break;
+   }
+  }
+  if(!finished)throw new Error("Processing is taking longer than expected. Check again by uploading the document again if this job expires.");
+ }catch(err){statusNode.textContent=err.message;}finally{jobActive=false;upload.disabled=false;}
+});
+async function exportText(kind){
+ const textValue=translated.value.trim();if(!textValue){statusNode.textContent="There is no translated text to export.";return;}
+ const button=document.getElementById(kind==="docx"?"export-docx":"export-pdf");button.disabled=true;
+ try{
+  const response=await fetch("/api/scan/export/"+kind,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/octet-stream"},body:JSON.stringify({text:textValue,filename:"BharatLegal-translation"})});
+  if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.detail||"Export failed (HTTP "+response.status+").");}
+  const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="BharatLegal-translation."+(kind==="docx"?"docx":"pdf");document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);statusNode.textContent="Export generated.";
+ }catch(err){statusNode.textContent=err.message;}finally{button.disabled=false;}
+}
+document.getElementById("export-docx").addEventListener("click",()=>exportText("docx"));
+document.getElementById("export-pdf").addEventListener("click",()=>exportText("pdf"));
+</script></body></html>
