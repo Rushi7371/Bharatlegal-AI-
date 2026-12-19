@@ -9,14 +9,14 @@ BOOKS = {
     "BNS": {
         "title": "The Bharatiya Nyaya Sanhita, 2023",
         "act": "Act No. 45 of 2023",
-        "url": "https://www.mha.gov.in/sites/default/files/250883_english_01042024.pdf",
-        "source": "Ministry of Home Affairs, Government of India",
+        "url": "https://cdtihyd.gov.in/static/download/LatestLaws/THE_BHARATIYA_NYAYA_SANHITA_2023.pdf",
+        "source": "Government of India official publication",
     },
     "BNSS": {
         "title": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
         "act": "Act No. 46 of 2023",
-        "url": "https://www.mha.gov.in/sites/default/files/250884_2_english_01042024.pdf",
-        "source": "Ministry of Home Affairs, Government of India",
+        "url": "https://www.ncrb.gov.in/uploads/SankalanPortal/DownloadPDF/GazetteBNSS2023.pdf",
+        "source": "Government of India official publication",
     },
 }
 
@@ -32,11 +32,11 @@ def _download_extract(book):
         with urllib.request.urlopen(request, timeout=45) as response:
             raw = response.read(18 * 1024 * 1024 + 1)
     except Exception as exc:
-        raise HTTPException(503, f"Could not download the official {book['code']} source from Ministry of Home Affairs: {type(exc).__name__} ({getattr(exc, 'code', 'network')}).")
+        raise HTTPException(503, f"Could not download the official {book['code']} source from Government of India publication host: {type(exc).__name__} ({getattr(exc, 'code', 'network')}).")
     if len(raw) > 18 * 1024 * 1024:
         raise HTTPException(413, "Official Act PDF exceeded the 18 MB safety limit.")
     if not raw.startswith(b"%PDF"):
-        raise HTTPException(502, "The Ministry of Home Affairs endpoint did not return a valid PDF for " + book["code"] + ".")
+        raise HTTPException(502, "The official Government of India publication host did not return a valid PDF for " + book["code"] + ".")
     try:
         reader = PdfReader(__import__("io").BytesIO(raw))
         pages = [page.extract_text() or "" for page in reader.pages]
