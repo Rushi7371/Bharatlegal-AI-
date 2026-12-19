@@ -1084,6 +1084,62 @@ def _current_user(request: Request):
         raise HTTPException(401, "Your session has expired. Please sign in again.")
     return {"id": row["id"], "email": row["email"]}
 
+def _event_demo_enabled() -> bool:
+    return os.getenv("BHARATLEGAL_EVENT_DEMO_MODE", "false").strip().lower() == "true"
+
+@app.middleware("http")
+async def event_demo_guest_session(request: Request, call_next):
+    """Issue an isolated, short-lived guest identity for public event demos only."""
+    if not _event_demo_enabled() or request.method.upper() not in {"GET", "HEAD"} or request.url.path.startswith("/api/"):
+        return await call_next(request)
+    token = request.cookies.get(_SESSION_COOKIE, "")
+    valid = False
+    if token and len(token) <= 200:
+        with _account_db() as conn:
+            valid = conn.execute(
+                "SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?",
+                (hashlib.sha256(token.encode()).hexdigest(), int(time.time())),
+            ).fetchone() is not None
+    if valid:
+        return await call_next(request)
+
+    guest_id = "guest_" + secrets.token_urlsafe(18)
+    guest_email = guest_id + "@event-demo.invalid"
+    now = datetime.now(timezone.utc).isoformat()
+    guest_token = secrets.token_urlsafe(48)
+    expires_at = int(time.time()) + 8 * 60 * 60
+    with _account_db() as conn:
+        conn.execute(
+            "INSERT INTO users(id,email,password_hash,password_salt,created_at) VALUES(?,?,?,?,?)",
+            (guest_id, guest_email, "guest-no-password-login-disabled", secrets.token_hex(16), now),
+        )
+        conn.execute(
+            "INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)",
+            (hashlib.sha256(guest_token.encode()).hexdigest(), guest_id, expires_at, now),
+        )
+    response = await call_next(request)
+    response.set_cookie(
+        _SESSION_COOKIE, guest_token, max_age=8 * 60 * 60, httponly=True,
+        secure=request.url.scheme == "https", samesite="lax", path="/",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+@app.get("/api/demo/status")
+def event_demo_status(request: Request):
+    user = _current_user(request)
+    is_guest = user["email"].endswith("@event-demo.invalid")
+    if not _event_demo_enabled() or not is_guest:
+        raise HTTPException(404, "Event demo mode is not active.")
+    with _account_db() as conn:
+        _privacy_tables(conn)
+        rows = conn.execute(
+            "SELECT purpose,granted,notice_version FROM privacy_consents WHERE user_id=?",
+            (user["id"],),
+        ).fetchall()
+    consent = {row["purpose"]: bool(row["granted"]) and row["notice_version"] == _PRIVACY_NOTICE_VERSION for row in rows}
+    return {"demo_mode": True, "guest": True, "expires_in_hours": 8, "consents": consent}
+
 def _configured_account_role(email: str) -> str:
     """Resolve staff roles only from server-side deployment allowlists; never from client input."""
     normalized = email.strip().lower()
@@ -1257,7 +1313,7 @@ def _require_privacy_consent(request: Request, purpose: str = "ai_processing"):
             {
                 "code": "PRIVACY_CONSENT_REQUIRED",
                 "purpose": purpose,
-                "message": "Please sign in and enable this processing purpose in Privacy & Data Rights before using this feature.",
+                "message": "Enable this optional processing purpose in the event-demo privacy panel before using this feature.",
                 "privacy_url": "/privacy",
             },
         )
