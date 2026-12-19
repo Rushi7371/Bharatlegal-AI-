@@ -9,14 +9,14 @@ BOOKS = {
     "BNS": {
         "title": "The Bharatiya Nyaya Sanhita, 2023",
         "act": "Act No. 45 of 2023",
-        "url": "https://cdtihyd.gov.in/static/download/LatestLaws/THE_BHARATIYA_NYAYA_SANHITA_2023.pdf",
-        "source": "India Code",
+        "url": "https://xn--i1b5bzbybhfo5c8b4bxh.xn--11b7cb3a6a.xn--h2brj9c/sites/default/files/2024-04/250883_english_01042024.pdf",
+        "source": "Ministry of Home Affairs, Government of India",
     },
     "BNSS": {
         "title": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
         "act": "Act No. 46 of 2023",
-        "url": "https://www.mha.gov.in/files/documents/250884_2english_01042024.pdf",
-        "source": "India Code",
+        "url": "https://xn--i1b5bzbybhfo5c8b4bxh.xn--11b7cb3a6a.xn--h2brj9c/sites/default/files/2024-04/250884_2_english_01042024.pdf",
+        "source": "Ministry of Home Affairs, Government of India",
     },
 }
 
@@ -32,11 +32,11 @@ def _download_extract(book):
         with urllib.request.urlopen(request, timeout=45) as response:
             raw = response.read(18 * 1024 * 1024 + 1)
     except Exception as exc:
-        raise HTTPException(503, f"Could not download the official {book['code']} source from India Code: {type(exc).__name__}.")
+        raise HTTPException(503, f"Could not download the official {book['code']} source from Ministry of Home Affairs: {type(exc).__name__}.")
     if len(raw) > 18 * 1024 * 1024:
         raise HTTPException(413, "Official Act PDF exceeded the 18 MB safety limit.")
     if not raw.startswith(b"%PDF"):
-        raise HTTPException(502, "India Code did not return a valid PDF for " + book["code"] + ".")
+        raise HTTPException(502, "The Ministry of Home Affairs endpoint did not return a valid PDF for " + book["code"] + ".")
     try:
         reader = PdfReader(__import__("io").BytesIO(raw))
         pages = [page.extract_text() or "" for page in reader.pages]
