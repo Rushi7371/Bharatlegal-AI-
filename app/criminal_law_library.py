@@ -47,7 +47,12 @@ def _download_extract(book):
     if not raw.startswith(b"%PDF"):
         raise HTTPException(502, "The official Government of India publication host did not return a valid PDF for " + book["code"] + ".")
     try:
-        reader = PdfReader(__import__("io").BytesIO(raw))
+        reader = PdfReader(__import__("io").BytesIO(raw), strict=False)
+        if reader.is_encrypted:
+            try:
+                reader.decrypt("")
+            except Exception:
+                raise ValueError("The uploaded PDF is encrypted and cannot be extracted.")
         pages = [page.extract_text() or "" for page in reader.pages]
         text = "\n\n".join(pages).strip()
     except Exception as exc:
