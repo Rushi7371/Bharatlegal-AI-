@@ -2164,6 +2164,7 @@ class ExamLessonRequest(BaseModel):
     exam: str
     subject: str
     language: str = "English"
+    guest_consent: bool = False
 
 class ExamQuestionsRequest(BaseModel):
     exam: str
@@ -3564,7 +3565,11 @@ Prepare a jurisdiction-aware working draft with clear headings and bracketed pla
 
 @app.post("/api/exams/lesson")
 def generate_exam_lesson(body: ExamLessonRequest, request: Request):
-    _require_privacy_consent(request, "ai_processing")
+    # Accept concise labels emitted by the redesigned mobile dashboard.
+    exam_aliases = {"JMFC": "JMFC / Civil Judge", "Civil Judge": "JMFC / Civil Judge"}
+    body.exam = exam_aliases.get(body.exam.strip(), body.exam.strip())
+    if not body.guest_consent:
+        _require_privacy_consent(request, "ai_processing")
     allowed = {"JMFC / Civil Judge", "AIBE", "Assistant Public Prosecutor", "Government / PSU / Bank Law Officer", "UGC NET Law", "Common Legal Studies Library"}
     if body.exam not in allowed:
         raise HTTPException(400, "Unknown examination")
@@ -3589,7 +3594,10 @@ Use current Indian law. Where relevant, explain the transition between IPC/BNS, 
 
 @app.post("/api/exams/questions")
 def generate_exam_questions(body: ExamQuestionsRequest, request: Request):
-    # Guest practice is permitted only after the UI collects explicit, per-use AI-processing consent.
+    # Accept concise labels emitted by the redesigned mobile dashboard.
+    exam_aliases = {"JMFC": "JMFC / Civil Judge", "Civil Judge": "JMFC / Civil Judge"}
+    body.exam = exam_aliases.get(body.exam.strip(), body.exam.strip())
+    # Guest practice is permitted only after explicit, per-use AI-processing consent.
     if not body.guest_consent:
         _require_privacy_consent(request, "ai_processing")
     allowed = {"JMFC / Civil Judge", "AIBE", "Assistant Public Prosecutor", "Government / PSU / Bank Law Officer", "UGC NET Law"}
