@@ -3824,3 +3824,77 @@ def court_services_page():
     return FileResponse(BASE / "static" / "court-services.html", headers={"Cache-Control": "no-store"})
 
 app.mount("/", StaticFiles(directory=BASE / "static", html=True), name="static")
+
+
+# BNS / BNSS source library and source-grounded MCQ generation.
+# The imported text is the official India Code bare Act, not publisher commentary.
+from app import criminal_law_library as _criminal_law_library
+
+class CriminalLawQuestionRequest(BaseModel):
+    topic: str = Field(default="Full syllabus / mixed topics", max_length=240)
+    book: str = Field(default="BOTH", pattern="^(BNS|BNSS|BOTH)$")
+    language: str = Field(default="English", pattern="^(English|Hindi|Marathi)$")
+    batch: int = Field(default=1, ge=1, le=1000000)
+    guest_consent: bool = False
+
+@app.get("/api/criminal-law/library/status")
+def criminal_law_library_status():
+    return _criminal_law_library.status(str(_ACCOUNT_DB))
+
+@app.post("/api/criminal-law/library/ingest")
+def criminal_law_library_ingest(request: Request):
+    _require_privacy_consent(request, "ai_processing")
+    return _criminal_law_library.ingest(str(_ACCOUNT_DB))
+
+@app.post("/api/criminal-law/questions")
+def criminal_law_source_questions(body: CriminalLawQuestionRequest, request: Request):
+    if not body.guest_consent:
+        _require_privacy_consent(request, "ai_processing")
+    if not (os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY")):
+        raise HTTPException(503, "AI question generation is not configured. Add the provider key in Railway Variables.")
+    passages = _criminal_law_library.retrieve(str(_ACCOUNT_DB), body.topic, limit=8)
+    if body.book in {"BNS", "BNSS"}:
+        passages = [p for p in passages if p["book"] == body.book]
+        if not passages:
+            raise HTTPException(409, "The selected Act has not been imported yet.")
+    source_context = "\n\n".join(
+        f"SOURCE {i+1}: {p['title']} ({p['book']})\n{p['passage']}"
+        for i,p in enumerate(passages)
+    )
+    prompt = (
+        "You are an Indian criminal-law examination question setter. Generate exactly 10 distinct, "
+        "challenging but fair four-option MCQs using ONLY the supplied official bare-Act excerpts. "
+        "Do not rely on memory, commentary or unstated law. Do not invent section numbers. "
+        "If the excerpts do not support a proposition, do not ask it. Balance questions across the "
+        "provided excerpts. Each explanation must state the correct legal proposition and identify "
+        "the Act and section only when that section number appears in the source. "
+        "Return ONLY valid JSON: {\"questions\":[{\"q\":string,\"o\":[string,string,string,string],"
+        "\"a\":integer 0-3,\"e\":string,\"source\":string}]}. "
+        "The source field must cite the Act and provision heading/section visible in the excerpt; "
+        "if the section number is not visible, say 'Act text excerpt; verify section in bare Act'. "
+        f"Write questions and explanations in {body.language}. "
+        f"Selected scope: {body.book}. Topic: {body.topic}. Batch: {body.batch}.\n\n"
+        "OFFICIAL SOURCE EXCERPTS:\n" + source_context
+    )
+    raw = ask_model(prompt, body.language)
+    try:
+        match = re.search(r"\{[\s\S]*\}", raw)
+        payload = json.loads(match.group(0)) if match else None
+        questions = payload.get("questions") if isinstance(payload, dict) else None
+        if not isinstance(questions, list) or len(questions) != 10:
+            raise ValueError("Expected ten questions")
+        for q in questions:
+            if (not isinstance(q,dict) or not isinstance(q.get("q"),str) or
+                not isinstance(q.get("o"),list) or len(q["o"])!=4 or
+                not all(isinstance(x,str) and x.strip() for x in q["o"]) or
+                not isinstance(q.get("a"),int) or q["a"] not in range(4) or
+                not isinstance(q.get("e"),str) or not q["e"].strip()):
+                raise ValueError("Invalid question shape")
+            q["source"] = str(q.get("source") or "Verify against the official Act text.")
+        return {"questions":questions,"batch":body.batch,"topic":body.topic,
+                "book":body.book,"grounded":True,
+                "sources":[{"book":p["book"],"title":p["title"]} for p in passages],
+                "notice":"Questions are generated from retrieved India Code bare-Act text. Check the cited provision against the current official text before relying on it."}
+    except Exception:
+        raise HTTPException(502, "The question generator did not return 10 valid source-grounded MCQs. Retry the batch.")
+# END BNS_BNSS_SOURCE_GROUNDED_ROUTES
