@@ -3852,7 +3852,7 @@ def criminal_law_source_questions(body: CriminalLawQuestionRequest, request: Req
         _require_privacy_consent(request, "ai_processing")
     if not (os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY")):
         raise HTTPException(503, "AI question generation is not configured. Add the provider key in Railway Variables.")
-    passages = _criminal_law_library.retrieve(str(_ACCOUNT_DB), body.topic, limit=8)
+    passages = _criminal_law_library.retrieve(str(_ACCOUNT_DB), body.topic, limit=8, book=body.book)
     if body.book in {"BNS", "BNSS"}:
         passages = [p for p in passages if p["book"] == body.book]
         if not passages:
