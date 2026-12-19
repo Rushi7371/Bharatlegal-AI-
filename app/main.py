@@ -3603,16 +3603,9 @@ def generate_exam_questions(body: ExamQuestionsRequest, request: Request):
     allowed = {"JMFC / Civil Judge", "AIBE", "Assistant Public Prosecutor", "Government / PSU / Bank Law Officer", "UGC NET Law"}
     if body.exam not in allowed:
         raise HTTPException(400, "Unknown examination")
-    jmfc_topics = {
-        "Constitutional Law", "Code of Civil Procedure (CPC)",
-        "Criminal Procedure — CrPC / BNSS", "Transfer of Property Act",
-        "Specific Relief Act", "Limitation Act", "Maharashtra Rent Control Act",
-        "Law of Contract", "Sale of Goods Act", "Partnership Act",
-        "Evidence Act — BSA", "Indian Penal Code — IPC / BNS",
-    }
     topic = body.topic.strip()
-    if body.exam == "JMFC / Civil Judge" and topic and topic not in jmfc_topics:
-        raise HTTPException(400, "Select a valid JMFC prelims topic.")
+    # The academy exposes the complete subject catalogue; validate length via the request schema,
+    # not a stale short whitelist that rejected newly added syllabus subjects.
     language = body.language if body.language in ("English", "Hindi", "Marathi") else "English"
     batch = max(1, min(int(body.batch or 1), 1000000))
     prompt = f"""Create exactly 10 fresh, original, objectively answerable multiple-choice questions for Indian law exam preparation.
