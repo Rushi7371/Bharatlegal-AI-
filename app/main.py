@@ -3837,15 +3837,26 @@ class CriminalLawQuestionRequest(BaseModel):
     batch: int = Field(default=1, ge=1, le=1000000)
     guest_consent: bool = False
 
+_CRIMINAL_LAW_INGEST_LOCK = threading.Lock()
+
 @app.get("/api/criminal-law/library/status")
 def criminal_law_library_status():
     return _criminal_law_library.status(str(_ACCOUNT_DB))
 
 @app.post("/api/criminal-law/library/ingest")
-def criminal_law_library_ingest(request: Request):
-    # Importing public statutory text is not an AI-processing operation; require a valid app session only.
-    _current_user(request)
-    return _criminal_law_library.ingest(str(_ACCOUNT_DB))
+def criminal_law_library_ingest():
+    # The source is public statutory text from India Code; importing it does not expose
+    # user data or invoke AI. Permit the JMFC demo UI to initialise this shared library.
+    # Serialise imports and make retries safe so parallel clicks cannot corrupt SQLite.
+    if not _CRIMINAL_LAW_INGEST_LOCK.acquire(blocking=False):
+        raise HTTPException(409, "Official Act import is already running. Please wait and refresh the book status.")
+    try:
+        current = _criminal_law_library.status(str(_ACCOUNT_DB))
+        if current.get("ready"):
+            return {"ok": True, "already_ready": True, "books": current["books"]}
+        return _criminal_law_library.ingest(str(_ACCOUNT_DB))
+    finally:
+        _CRIMINAL_LAW_INGEST_LOCK.release()
 
 @app.post("/api/criminal-law/questions")
 def criminal_law_source_questions(body: CriminalLawQuestionRequest, request: Request):
