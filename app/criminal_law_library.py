@@ -9,13 +9,13 @@ BOOKS = {
     "BNS": {
         "title": "The Bharatiya Nyaya Sanhita, 2023",
         "act": "Act No. 45 of 2023",
-        "url": "https://xn--i1b5bzbybhfo5c8b4bxh.xn--11b7cb3a6a.xn--h2brj9c/sites/default/files/2024-04/250883_english_01042024.pdf",
+        "url": "https://www.mha.gov.in/sites/default/files/250883_english_01042024.pdf",
         "source": "Ministry of Home Affairs, Government of India",
     },
     "BNSS": {
         "title": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
         "act": "Act No. 46 of 2023",
-        "url": "https://xn--i1b5bzbybhfo5c8b4bxh.xn--11b7cb3a6a.xn--h2brj9c/sites/default/files/2024-04/250884_2_english_01042024.pdf",
+        "url": "https://www.mha.gov.in/sites/default/files/250884_2_english_01042024.pdf",
         "source": "Ministry of Home Affairs, Government of India",
     },
 }
@@ -27,12 +27,12 @@ def _schema(conn):
         extracted_chars INTEGER NOT NULL, full_text TEXT NOT NULL, imported_at TEXT NOT NULL)""")
 
 def _download_extract(book):
-    request = urllib.request.Request(book["url"], headers={"User-Agent":"BharatLegal-AI/1.0","Accept":"application/pdf"})
+    request = urllib.request.Request(book["url"], headers={"User-Agent":"Mozilla/5.0 (compatible; BharatLegalAI/1.0; +https://bharatlegal-ai-next-production.up.railway.app)","Accept":"application/pdf,application/octet-stream;q=0.9,*/*;q=0.8","Referer":"https://www.mha.gov.in/"})
     try:
         with urllib.request.urlopen(request, timeout=45) as response:
             raw = response.read(18 * 1024 * 1024 + 1)
     except Exception as exc:
-        raise HTTPException(503, f"Could not download the official {book['code']} source from Ministry of Home Affairs: {type(exc).__name__}.")
+        raise HTTPException(503, f"Could not download the official {book['code']} source from Ministry of Home Affairs: {type(exc).__name__} ({getattr(exc, 'code', 'network')}).")
     if len(raw) > 18 * 1024 * 1024:
         raise HTTPException(413, "Official Act PDF exceeded the 18 MB safety limit.")
     if not raw.startswith(b"%PDF"):
