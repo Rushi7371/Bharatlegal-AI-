@@ -156,7 +156,7 @@ let selectedTestTopic='';
 function configureTopicTests(){
  const picker=document.getElementById('jmfcTopicPicker'),select=document.getElementById('jmfcTopic');
  if(!picker||!select)return;
- picker.classList.toggle('hidden',current!=='jmfc'&&current!=='bnsbnss');
+ picker.classList.toggle('hidden',current==='jmfc'||current!=='bnsbnss');
  const bookPicker=document.getElementById('jmfcBookTestPicker');if(bookPicker)bookPicker.classList.toggle('hidden',current!=='jmfc');
  const label=picker.querySelector('label');if(label)label.textContent=current==='bnsbnss'?'BNS & BNSS — choose an Act / topic':'JMFC Prelims — choose a subject/topic';
  const bnsbnssTopics=['BNS 2023 — General principles, definitions and punishments','BNS 2023 — Offences against women and children','BNS 2023 — Offences affecting the human body','BNS 2023 — Offences against the State and public tranquillity','BNS 2023 — Offences against property and documents','BNS 2023 — Abetment, conspiracy, attempt and exceptions','BNSS 2023 — Criminal courts, powers and jurisdiction','BNSS 2023 — Arrest, summons, warrants and bonds','BNSS 2023 — FIR, investigation, search and seizure','BNSS 2023 — Cognizance, complaints, charge and trial','BNSS 2023 — Bail, appeals, revision and execution','BNSS 2023 — Limitation and miscellaneous procedure','BNS vs IPC — comparative provisions','BNSS vs CrPC — comparative procedure'];
