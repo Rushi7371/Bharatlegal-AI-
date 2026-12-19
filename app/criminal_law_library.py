@@ -85,15 +85,15 @@ def status(db_path: str):
                       "imported":code in saved,"record":saved.get(code)} for code,meta in BOOKS.items()],
             "ready":len(saved)==2,"storage":"configured BharatLegal SQLite database"}
 
-def retrieve(db_path: str, topic: str, limit: int=6):
+def retrieve(db_path: str, topic: str, limit: int=6, book: str='BOTH'):
     """Return bounded source passages using lexical overlap; preserve Act section markers."""
     import sqlite3
     with sqlite3.connect(db_path, timeout=15) as conn:
         conn.row_factory=sqlite3.Row
         _schema(conn)
-        rows=conn.execute("SELECT code,title,full_text FROM criminal_law_sources ORDER BY code").fetchall()
-    if len(rows)<2:
-        raise HTTPException(409,"The official BNS and BNSS texts have not both been imported. Use Import official books first.")
+        rows=conn.execute("SELECT code,title,full_text FROM criminal_law_sources WHERE (?='BOTH' OR code=?) ORDER BY code",(book,book)).fetchall()
+    if not rows or (book=="BOTH" and len(rows)<2):
+        raise HTTPException(409,"The requested official Act text has not been imported. Use Import official books first.")
     terms=[t.casefold() for t in re.findall(r"[A-Za-z0-9]{3,}|[\u0900-\u097f]{3,}",topic)]
     passages=[]
     for row in rows:
