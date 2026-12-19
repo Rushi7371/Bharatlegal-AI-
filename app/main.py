@@ -3813,7 +3813,7 @@ def advocate_network_page():
 
 @app.get("/exams", include_in_schema=False)
 def exams_page():
-    return FileResponse(BASE / "static" / "exams.html")
+    return FileResponse(BASE / "static" / "exams.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"})
 
 @app.get("/scanner", include_in_schema=False)
 def scanner_page():
