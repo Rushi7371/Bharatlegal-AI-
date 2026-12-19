@@ -195,8 +195,7 @@ function gradeBatch(){
 }
 document.getElementById('startTest').onclick=start;document.getElementById('importCriminalBooks')?.addEventListener('click',importCriminalBooks);document.getElementById('refreshCriminalBooks')?.addEventListener('click',refreshCriminalBookStatus);document.getElementById('generateBookMcqs')?.addEventListener('click',()=>{const consent=document.getElementById('guestAiConsent');if(!consent?.checked){document.getElementById('criminalBookStatus').textContent='Tick the AI-processing consent checkbox above before generating MCQs.';return;}showTab('tests');current='bnsbnss';selectedTestTopic=document.getElementById('criminalBookTopic').value.trim();loadNextBatch();});renderCards();document.getElementById('examLang').addEventListener('change',e=>setExamLanguage(e.target.value));renderCommonLessons();
 
-</script></body></html>
-<script>
+</script><script>
 async function refreshCriminalBookStatus(){
  const status=document.getElementById('criminalBookStatus');if(!status)return;
  status.textContent='Checking database…';
@@ -214,4 +213,5 @@ async function importCriminalBooks(){
  catch(e){status.textContent='Import failed: '+(e.message||'Please retry.');}
  finally{btn.disabled=false;}
 }
-</script>
+</script></body></html>
+
