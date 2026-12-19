@@ -64,7 +64,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
  <details class="panel fir-tools" id="firServices">
   <summary><strong>FIR services</strong><span class="muted">Optional tools: private records, availability lookup and AI document review</span><span class="tag">OPEN WHEN NEEDED</span></summary>
 <div class="panel">
-  <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your signed-in account.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
+  <div class="panelhead"><div><h2>My private FIR records</h2><div class="muted">Save and search FIR references you are authorised to handle. These records are private to your isolated guest workspace.</div></div><span class="tag">ACCOUNT-PRIVATE</span></div>
   <div class="stack">
    <label><input type="checkbox" id="firStorageConsent"> I agree to enable private FIR workspace storage for my account. I will only save records I am authorised to process and will not enter protected identities or restricted material.</label>
    <form id="firRecordForm" class="stack">
@@ -90,7 +90,7 @@ body{background:var(--bg);color:var(--ink)}.sidebar{background:#fff;color:#62696
     <button class="btn" type="submit">Search my records</button>
    </form>
    <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost" id="firExportCsv" type="button" disabled>Export matching records (CSV)</button></div>
-   <div id="firPrivateResults" class="result" aria-live="polite">Sign in and enable private FIR storage to use your account records. This is not a live police database.</div>
+   <div id="firPrivateResults" class="result" aria-live="polite">Enable private FIR storage in the guest demo to use your account records. This is not a live police database.</div>
   </div>
  </div>
  <div class="panel">
@@ -861,14 +861,14 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   if(!/^[A-Z]{4}[0-9]{12}$/.test(cnr)){out.textContent='Enter a valid CNR above before saving.';return;}
   button.disabled=true;out.textContent='Saving this CNR to your private workspace…';
   try{const response=await getJson('/api/saved-cases/'+encodeURIComponent(cnr),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({cnr,source:'BharatLegal AI case desk',tracking_enabled:true})});out.textContent='Case '+response.cnr+' saved to your private tracked-case list. Review privacy preferences if storage consent is required.';}
-  catch(error){out.textContent=(error.message||'Could not save this case.')+' Sign in and enable cloud matter storage in Privacy & Data Rights.';}
+  catch(error){out.textContent=(error.message||'Could not save this case.')+' Enable cloud matter storage in the guest demo in Privacy & Data Rights.';}
   finally{button.disabled=false;}
  });
  byId('caseTrackedLoadBtn')?.addEventListener('click',async()=>{
   const out=byId('trackedCasesResult'),button=byId('caseTrackedLoadBtn');button.disabled=true;out.textContent='Loading your saved cases…';
   try{const payload=await getJson('/api/saved-cases');const rows=payload.cases||[];if(!rows.length){out.textContent='You have no saved cases yet.';return;}
    out.innerHTML='<strong>'+rows.length+' tracked case(s)</strong>'+rows.map(row=>'<article class="research-record"><strong>'+esc(row.cnr||'Case')+'</strong><div class="research-field">'+esc(row.source||'Saved case')+'</div><div class="row" style="margin-top:8px"><button class="btn ghost" type="button" data-open-cnr="'+esc(row.cnr||'')+'">Open case</button><button class="btn ghost" type="button" data-remove-cnr="'+esc(row.cnr||'')+'">Remove</button></div></article>').join('');
-  }catch(error){out.textContent=(error.message||'Could not load saved cases.')+' Sign in and enable cloud matter storage in Privacy & Data Rights.';}
+  }catch(error){out.textContent=(error.message||'Could not load saved cases.')+' Enable cloud matter storage in the guest demo in Privacy & Data Rights.';}
   finally{button.disabled=false;}
  });
  byId('trackedCasesResult')?.addEventListener('click',async event=>{
@@ -896,4 +896,62 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
  });
  byId('caseDetailResult')?.addEventListener('click',async()=>{});
 })();
-</script></body></html>
+</script>
+<style>
+#bl-demo-ribbon{position:fixed;right:14px;bottom:14px;z-index:1000;background:#173f32;color:#fff;padding:10px 14px;border-radius:10px;font:600 12px/1.4 system-ui;box-shadow:0 8px 28px #0002;display:none}
+#bl-demo-shade{position:fixed;inset:0;z-index:1100;background:#14201899;display:none;align-items:center;justify-content:center;padding:18px}
+#bl-demo-card{width:min(560px,100%);max-height:90vh;overflow:auto;background:#fff;color:#202821;border-radius:16px;padding:24px;box-shadow:0 24px 80px #0004;font:14px/1.5 system-ui}
+#bl-demo-card h2{font-size:23px;margin:0 0 8px;color:#183e31}
+#bl-demo-card p{color:#606a63}
+#bl-demo-card label{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #e9eee9}
+#bl-demo-card input{margin-top:4px;accent-color:#285c4d}
+#bl-demo-card button{border:0;background:#285c4d;color:#fff;padding:12px 16px;border-radius:9px;font-weight:700;cursor:pointer;width:100%;margin-top:12px}
+#bl-demo-card small{display:block;color:#717b74;margin-top:10px}
+</style>
+<div id="bl-demo-ribbon">● Event demo · Guest access · no sign-in</div>
+<div id="bl-demo-shade" role="dialog" aria-modal="true" aria-labelledby="bl-demo-title">
+ <div id="bl-demo-card">
+  <div class="eyebrow">BharatLegal AI · Event presentation</div>
+  <h2 id="bl-demo-title">Start the guest demo</h2>
+  <p>Explore the platform without creating an account. Each visitor gets an isolated temporary guest workspace. Choose which optional services you want to enable. You can leave any item off.</p>
+  <label><input type="checkbox" data-demo-purpose="ai_processing" checked><span><b>AI assistant, drafting and document analysis</b><br>Prompts and files you submit are sent to the configured AI provider to generate results.</span></label>
+  <label><input type="checkbox" data-demo-purpose="third_party_court_data" checked><span><b>Live court-data lookups</b><br>Search parameters are sent to the independent court-data provider when you request a lookup.</span></label>
+  <label><input type="checkbox" data-demo-purpose="optional_translation" checked><span><b>Translation services</b><br>Text submitted for translation is sent to the configured translation provider.</span></label>
+  <label><input type="checkbox" data-demo-purpose="cloud_matter_storage" checked><span><b>Guest matter and saved-case workspace</b><br>Items you choose to save are stored under this isolated guest session.</span></label>
+  <label><input type="checkbox" data-demo-purpose="police_fir_storage" checked><span><b>Private FIR workspace</b><br>FIR references you choose to save are stored under this isolated guest session.</span></label>
+  <button id="bl-demo-start" type="button">Enable selected features & enter demo</button>
+  <small>Use synthetic/sample information only. Do not enter real client details, privileged material, personal identifiers or confidential documents during a public event. Provider availability and usage limits still apply. Guest access lasts up to 8 hours; saved records are subject to the service's retention controls and are not automatically erased at session expiry.</small>
+  <small id="bl-demo-status" role="status"></small>
+ </div>
+</div>
+<script>
+(async function(){
+ const shade=document.getElementById('bl-demo-shade'),ribbon=document.getElementById('bl-demo-ribbon'),start=document.getElementById('bl-demo-start'),status=document.getElementById('bl-demo-status');
+ try{
+  const response=await fetch('/api/demo/status',{credentials:'same-origin'});
+  if(response.status===404)return;
+  if(!response.ok)throw new Error('Guest demo could not be initialised.');
+  const state=await response.json();
+  if(!state.demo_mode||!state.guest)return;
+  ribbon.style.display='block';
+  const purposes=['ai_processing','third_party_court_data','optional_translation','cloud_matter_storage','police_fir_storage'];
+  const allEnabled=purposes.every(p=>state.consents[p]===true);
+  if(allEnabled){shade.style.display='none';return;}
+  shade.style.display='flex';
+  start.addEventListener('click',async()=>{
+   start.disabled=true;start.textContent='Preparing your guest workspace…';status.textContent='';
+   try{
+    const selected=[...document.querySelectorAll('[data-demo-purpose]:checked')].map(el=>el.dataset.demoPurpose);
+    for(const purpose of purposes){
+     const saved=await fetch('/api/privacy/consents',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({purpose,granted:selected.includes(purpose)})});
+     const data=await saved.json().catch(()=>({}));
+     if(!saved.ok)throw new Error(data.detail?.message||data.detail||'Could not save demo preferences.');
+    }
+    shade.style.display='none';
+    ribbon.textContent='● Event demo active · isolated guest workspace · no sign-in';
+   }catch(error){status.textContent=error.message||'Could not enable demo features.';start.disabled=false;start.textContent='Try again';}
+  });
+ }catch(error){console.warn('Event demo setup:',error);}
+})();
+</script>
+</body></html>
