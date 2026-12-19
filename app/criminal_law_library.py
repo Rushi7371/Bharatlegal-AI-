@@ -58,6 +58,12 @@ def ingest(db_path: str):
         _schema(conn)
         for code, meta in BOOKS.items():
             book={"code":code,**meta}
+            existing = conn.execute("SELECT title,source_url,sha256,page_count,extracted_chars FROM criminal_law_sources WHERE code=?", (code,)).fetchone()
+            if existing and existing["title"] == meta["title"] and existing["source_url"] == meta["url"] and existing["extracted_chars"] >= 12000:
+                imported.append({"code":code,"title":meta["title"],"act":meta["act"],"pages":existing["page_count"],
+                                 "characters":existing["extracted_chars"],"sha256":existing["sha256"],"source":meta["source"],
+                                 "source_url":meta["url"],"already_imported":True})
+                continue
             raw, text, pages = _download_extract(book)
             digest=hashlib.sha256(raw).hexdigest()
             now=datetime.now(timezone.utc).isoformat()
