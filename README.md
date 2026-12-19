@@ -28,6 +28,12 @@ Public account registration is **temporarily disabled by default** until email v
 
 Account sessions use HTTP-only secure cookies, hashed passwords and database-backed request throttling. These controls do not replace email ownership verification, recovery workflows, operational backups or a full security review.
 
+### Temporary event demo (guest access)
+
+For a supervised pitch/event, set `BHARATLEGAL_EVENT_DEMO_MODE=true` on the application service in Railway. The main web app then issues each browser an isolated, random guest identity with an eight-hour session; visitors do not create an account or enter credentials. The event demo flag is off by default and must be disabled after the event.
+
+The dashboard presents a guest-demo privacy panel. Optional AI processing, third-party court lookups, translation, cloud matter storage and private FIR storage remain off until the visitor explicitly enables the corresponding choices. Use synthetic/sample information only; do not enter real client details, privileged material or confidential documents in a public event demo. Guest records are account-isolated but are not automatically erased when the session expires; normal retention and deletion controls still apply. Staff/admin endpoints remain protected and public registration remains disabled.
+
 ## Local development
 
 Python 3.11+ is recommended.
