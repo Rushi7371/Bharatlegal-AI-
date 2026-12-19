@@ -1097,7 +1097,8 @@ async def event_demo_guest_session(request: Request, call_next):
     if token and len(token) <= 200:
         with _account_db() as conn:
             valid = conn.execute(
-                "SELECT 1 FROM sessions WHERE token_hash=? AND expires_at>?",
+                """SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id
+                   WHERE s.token_hash=? AND s.expires_at>? AND u.email LIKE '%@event-demo.invalid'""",
                 (hashlib.sha256(token.encode()).hexdigest(), int(time.time())),
             ).fetchone() is not None
     if valid:
