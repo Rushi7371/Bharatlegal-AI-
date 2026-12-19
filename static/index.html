@@ -935,8 +935,8 @@ $('exportDraftPdf').onclick=()=>exportWorkingDraft('pdf');
   if(!state.demo_mode||!state.guest)return;
   ribbon.style.display='block';
   const purposes=['ai_processing','third_party_court_data','optional_translation','cloud_matter_storage','police_fir_storage'];
-  const allEnabled=purposes.every(p=>state.consents[p]===true);
-  if(allEnabled){shade.style.display='none';return;}
+  const preferencesSet=purposes.every(p=>Object.prototype.hasOwnProperty.call(state.consents,p));
+  if(preferencesSet){shade.style.display='none';ribbon.textContent='● Event demo active · selected guest features · no sign-in';return;}
   shade.style.display='flex';
   start.addEventListener('click',async()=>{
    start.disabled=true;start.textContent='Preparing your guest workspace…';status.textContent='';
