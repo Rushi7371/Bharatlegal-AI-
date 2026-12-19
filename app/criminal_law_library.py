@@ -9,13 +9,13 @@ BOOKS = {
     "BNS": {
         "title": "The Bharatiya Nyaya Sanhita, 2023",
         "act": "Act No. 45 of 2023",
-        "url": "https://www.cdtschd.gov.in/pdf/Gazette-of-THE-BHARATIYA-NYAYA-SANHITA-2023.pdf",
+        "url": "https://www.ncrb.gov.in/uploads/SankalanPortal/DownloadPDF/GazetteBNS2023.pdf",
         "source": "Government of India official publication",
     },
     "BNSS": {
         "title": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
         "act": "Act No. 46 of 2023",
-        "url": "https://www.cdtschd.gov.in/pdf/Gazette-of-Bharatiya-Nagarik-Suraksha-Sanhita-2023.pdf",
+        "url": "https://www.ncrb.gov.in/uploads/SankalanPortal/DownloadPDF/GazetteBNSS2023.pdf",
         "source": "Government of India official publication",
     },
 }
