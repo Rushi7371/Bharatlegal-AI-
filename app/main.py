@@ -3823,7 +3823,7 @@ def scanner_page():
 def court_services_page():
     return FileResponse(BASE / "static" / "court-services.html", headers={"Cache-Control": "no-store"})
 
-app.mount("/", StaticFiles(directory=BASE / "static", html=True), name="static")
+# Static catch-all mount is registered at EOF, after all API routes.
 
 
 # BNS / BNSS source library and source-grounded MCQ generation.
@@ -3899,3 +3899,5 @@ def criminal_law_source_questions(body: CriminalLawQuestionRequest, request: Req
     except Exception:
         raise HTTPException(502, "The question generator did not return 10 valid source-grounded MCQs. Retry the batch.")
 # END BNS_BNSS_SOURCE_GROUNDED_ROUTES
+
+app.mount("/", StaticFiles(directory=BASE / "static", html=True), name="static")
