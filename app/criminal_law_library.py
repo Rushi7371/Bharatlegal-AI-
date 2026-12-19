@@ -9,13 +9,13 @@ BOOKS = {
     "BNS": {
         "title": "The Bharatiya Nyaya Sanhita, 2023",
         "act": "Act No. 45 of 2023",
-        "url": "https://www.indiacode.nic.in/bitstream/123456789/20062/1/a202345.pdf",
+        "url": "https://cdtihyd.gov.in/static/download/LatestLaws/THE_BHARATIYA_NYAYA_SANHITA_2023.pdf",
         "source": "India Code",
     },
     "BNSS": {
         "title": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
         "act": "Act No. 46 of 2023",
-        "url": "https://www.indiacode.nic.in/bitstream/123456789/20335/1/a2023-46.pdf",
+        "url": "https://www.mha.gov.in/files/documents/250884_2english_01042024.pdf",
         "source": "India Code",
     },
 }
