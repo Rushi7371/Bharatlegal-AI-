@@ -9,13 +9,13 @@ BOOKS = {
     "BNS": {
         "title": "The Bharatiya Nyaya Sanhita, 2023",
         "act": "Act No. 45 of 2023",
-        "url": "https://www.ncrb.gov.in/uploads/SankalanPortal/DownloadPDF/GazetteBNS2023.pdf",
+        "url": "https://bprd.mha.gov.in/uploads/pdf/Final_BNS.pdf",
         "source": "Government of India official publication",
     },
     "BNSS": {
         "title": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
         "act": "Act No. 46 of 2023",
-        "url": "https://www.ncrb.gov.in/uploads/SankalanPortal/DownloadPDF/GazetteBNSS2023.pdf",
+        "url": "https://bprd.mha.gov.in/uploads/pdf/Final_BNSS.pdf",
         "source": "Government of India official publication",
     },
 }
@@ -27,12 +27,21 @@ def _schema(conn):
         extracted_chars INTEGER NOT NULL, full_text TEXT NOT NULL, imported_at TEXT NOT NULL)""")
 
 def _download_extract(book):
-    request = urllib.request.Request(book["url"], headers={"User-Agent":"Mozilla/5.0 (compatible; BharatLegalAI/1.0; +https://bharatlegal-ai-next-production.up.railway.app)","Accept":"application/pdf,application/octet-stream;q=0.9,*/*;q=0.8","Referer":"https://www.mha.gov.in/"})
-    try:
-        with urllib.request.urlopen(request, timeout=45) as response:
-            raw = response.read(18 * 1024 * 1024 + 1)
-    except Exception as exc:
-        raise HTTPException(503, f"Could not download the official {book['code']} source from Government of India publication host: {type(exc).__name__} ({getattr(exc, 'code', 'network')}).")
+    # Prefer the operator-uploaded official BPR&D PDF in the persistent Railway volume.
+    local_name = "Final_BNS.pdf" if book["code"] == "BNS" else "Final_BNSS.pdf"
+    local_path = Path("/app/data") / local_name
+    if local_path.is_file():
+        try:
+            raw = local_path.read_bytes()
+        except Exception as exc:
+            raise HTTPException(500, f"Could not read uploaded {book['code']} PDF: {type(exc).__name__}.")
+    else:
+        request = urllib.request.Request(book["url"], headers={"User-Agent":"Mozilla/5.0 (compatible; BharatLegalAI/1.0; +https://bharatlegal-ai-next-production.up.railway.app)","Accept":"application/pdf,application/octet-stream;q=0.9,*/*;q=0.8","Referer":"https://www.mha.gov.in/"})
+        try:
+            with urllib.request.urlopen(request, timeout=45) as response:
+                raw = response.read(18 * 1024 * 1024 + 1)
+        except Exception as exc:
+            raise HTTPException(503, f"Could not download the official {book['code']} source from Government of India publication host: {type(exc).__name__} ({getattr(exc, 'code', 'network')}).")
     if len(raw) > 18 * 1024 * 1024:
         raise HTTPException(413, "Official Act PDF exceeded the 18 MB safety limit.")
     if not raw.startswith(b"%PDF"):
