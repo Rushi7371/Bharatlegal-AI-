@@ -3843,7 +3843,8 @@ def criminal_law_library_status():
 
 @app.post("/api/criminal-law/library/ingest")
 def criminal_law_library_ingest(request: Request):
-    _require_privacy_consent(request, "ai_processing")
+    # Importing public statutory text is not an AI-processing operation; require a valid app session only.
+    _current_user(request)
     return _criminal_law_library.ingest(str(_ACCOUNT_DB))
 
 @app.post("/api/criminal-law/questions")
