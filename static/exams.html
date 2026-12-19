@@ -193,7 +193,7 @@ function gradeBatch(){
  document.getElementById('submitQuiz').disabled=true;document.querySelectorAll('#quiz input').forEach(x=>x.disabled=true);
  document.getElementById('nextBatch').onclick=loadNextBatch;box.scrollIntoView({behavior:'smooth',block:'center'});
 }
-document.getElementById('startTest').onclick=start;document.getElementById('importCriminalBooks')?.addEventListener('click',importCriminalBooks);document.getElementById('refreshCriminalBooks')?.addEventListener('click',refreshCriminalBookStatus);document.getElementById('generateBookMcqs')?.addEventListener('click',()=>{const consent=document.getElementById('guestAiConsent');if(!consent?.checked){document.getElementById('criminalBookStatus').textContent='Tick the AI-processing consent checkbox above before generating MCQs.';return;}showTab('tests');current='bnsbnss';selectedTestTopic=document.getElementById('criminalBookTopic').value.trim();loadNextBatch();});renderCards();document.getElementById('examLang').addEventListener('change',e=>setExamLanguage(e.target.value));renderCommonLessons();
+document.getElementById('startTest').onclick=start;document.getElementById('importCriminalBooks')?.addEventListener('click',importCriminalBooks);document.getElementById('refreshCriminalBooks')?.addEventListener('click',refreshCriminalBookStatus);document.getElementById('generateBookMcqs')?.addEventListener('click',()=>{const consent=document.getElementById('guestAiConsent');if(!consent?.checked){document.getElementById('criminalBookStatus').textContent='Tick the AI-processing consent checkbox above before generating MCQs.';return;}showTab('tests');current='bnsbnss';selectedTestTopic=document.getElementById('criminalBookTopic').value.trim();loadNextBatch();});renderCards();document.getElementById('examLang').addEventListener('change',e=>setExamLanguage(e.target.value));renderCommonLessons();refreshCriminalBookStatus();
 
 </script><script>
 async function refreshCriminalBookStatus(){
@@ -207,7 +207,7 @@ async function refreshCriminalBookStatus(){
 }
 async function importCriminalBooks(){
  const status=document.getElementById('criminalBookStatus'),btn=document.getElementById('importCriminalBooks');
- if(!document.getElementById('guestAiConsent')?.checked){status.textContent='Tick the AI-processing consent checkbox above before importing.';return;}
+ // Downloading public statutory text into the user's library is not AI processing; MCQ generation still requires consent.
  btn.disabled=true;status.textContent='Downloading and verifying official India Code PDFs, extracting full text and saving to the configured database…';
  try{const r=await fetch('/api/criminal-law/library/ingest',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail||'Import failed'));status.textContent='Import complete. '+d.books.map(b=>b.code+': '+b.pages+' pages, '+b.characters.toLocaleString()+' characters').join(' · ')+'.';await refreshCriminalBookStatus();}
  catch(e){status.textContent='Import failed: '+(e.message||'Please retry.');}
