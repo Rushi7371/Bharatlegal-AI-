@@ -3550,7 +3550,7 @@ def draft(body: DraftRequest, request: Request):
         "affidavit": "affidavit",
         "application": "application / representation",
         "representation": "application / representation",
-        "written statement": "petition / pleading outline",
+        "written statement": "written statement",
         "petition": "petition / pleading outline",
         "contract": "commercial agreement",
         "commercial agreement": "commercial agreement",
