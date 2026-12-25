@@ -15,7 +15,7 @@ BOOKS = {
     "BNSS": {
         "title": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
         "act": "Act No. 46 of 2023",
-        "url": "https://www.indiacode.nic.in/bitstream/123456789/20335/1/a2023-46.pdf",
+        "url": "https://www.indiacode.nic.in/bitstream/123456789/21920/1/the_bharatiya_nagarik_suraksha_sanhita%2C_2023.pdf",
         "source": "Government of India official publication",
     },
 }
