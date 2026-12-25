@@ -3588,7 +3588,16 @@ ADDITIONAL STRUCTURED PARTICULARS (preserve exactly; do not infer missing values
 {drafting_guidance}
 
 Prepare a jurisdiction-aware working draft with clear headings and bracketed placeholders for missing details. Use the selected State/UT, district, taluka/tehsil, police station and court/forum particulars where supplied. Distinguish central law from state-specific legislation, rules and local court practice. Do not assume that a state has a particular prescribed form, fee, limitation period, court hierarchy or filing requirement unless verified from a supplied authoritative source. If the applicable local rule or form is not verified, explicitly mark it for verification and identify the relevant official authority/source to consult. For criminal matters, ask for the date of alleged conduct and apply the appropriate IPC/BNS transition caveat. Do not invent facts, statutory citations, case law, court rules or filing requirements. Preserve supplied names, dates, amounts and addresses exactly; flag inconsistencies and missing mandatory particulars instead of guessing. Do not silently resolve contradictions between initial facts and additional particulars; flag them for confirmation. Finish with (1) missing-information checklist, (2) jurisdiction and procedure verification checklist, and (3) advocate review warning. This is a working draft, not a filing-ready document."""
-    return {"draft": ask_model(prompt, body.language)}
+    generated_draft = ask_model(prompt, body.language)
+    if clean_particulars:
+        # Preserve every user-entered structured field even if the model omits one.
+        particulars_appendix = "\\n\\nSTRUCTURED PARTICULARS PROVIDED (verify and place in the appropriate sections):\\n"
+        particulars_appendix += "\\n".join(
+            f"- {key.replace('_', ' ').title()}: {value}"
+            for key, value in clean_particulars.items()
+        )
+        generated_draft = generated_draft.rstrip() + particulars_appendix
+    return {"draft": generated_draft}
 
 @app.post("/api/exams/lesson")
 def generate_exam_lesson(body: ExamLessonRequest, request: Request):
