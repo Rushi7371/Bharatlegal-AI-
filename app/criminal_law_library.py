@@ -56,33 +56,44 @@ def _schema(conn):
         extracted_chars INTEGER NOT NULL, full_text TEXT NOT NULL, imported_at TEXT NOT NULL)""")
 
 def _download_extract(book):
-    # Prefer the operator-uploaded official BPR&D PDF in the persistent Railway volume.
+    """Prefer a valid local upload; fall back to the configured official PDF URL."""
     local_name = "Final_BNS.pdf" if book["code"] == "BNS" else "Final_BNSS.pdf"
     local_path = Path("/app/data") / local_name
+    errors = []
+    candidates = []
     if local_path.is_file():
         try:
-            raw = local_path.read_bytes()
+            candidates.append(("persistent-volume PDF", local_path.read_bytes()))
         except Exception as exc:
-            raise HTTPException(500, f"Could not read uploaded {book['code']} PDF: {type(exc).__name__}.")
-    else:
-        request = urllib.request.Request(book["url"], headers={"User-Agent":"Mozilla/5.0 (compatible; BharatLegalAI/1.0; +https://bharatlegal-ai-next-production.up.railway.app)","Accept":"application/pdf,application/octet-stream;q=0.9,*/*;q=0.8","Referer":"https://www.mha.gov.in/"})
-        try:
-            with urllib.request.urlopen(request, timeout=45) as response:
-                raw = response.read(18 * 1024 * 1024 + 1)
-        except Exception as exc:
-            raise HTTPException(503, f"Could not download the official {book['code']} source from Government of India publication host: {type(exc).__name__} ({getattr(exc, 'code', 'network')}).")
-    if len(raw) > 18 * 1024 * 1024:
-        raise HTTPException(413, "Official Act PDF exceeded the 18 MB safety limit.")
-    if not raw.startswith(b"%PDF"):
-        raise HTTPException(502, "The official Government of India publication host did not return a valid PDF for " + book["code"] + ".")
+            errors.append("local read " + type(exc).__name__)
+    request = urllib.request.Request(
+        book["url"],
+        headers={"User-Agent":"Mozilla/5.0 (compatible; BharatLegalAI/1.0; +https://bharatlegal-ai-next-production.up.railway.app)",
+                 "Accept":"application/pdf,application/octet-stream;q=0.9,*/*;q=0.8",
+                 "Referer":"https://www.indiacode.nic.in/"})
     try:
-        text, page_count = _extract_pdf_text(raw)
+        with urllib.request.urlopen(request, timeout=45) as response:
+            candidates.append(("India Code download", response.read(18 * 1024 * 1024 + 1)))
     except Exception as exc:
-        raise HTTPException(502, f"Could not extract text from the official {book['code']} PDF: {str(exc)[:240]}.")
-    normalized = re.sub(r"\s+", " ", text).casefold()
-    if book["title"].casefold() not in normalized or len(text) < 12000:
-        raise HTTPException(502, "The downloaded PDF did not pass title/content verification. No source was saved.")
-    return raw, text, page_count
+        errors.append("official download " + type(exc).__name__ + " (" + str(getattr(exc, "code", "network")) + ")")
+    for label, raw in candidates:
+        if len(raw) > 18 * 1024 * 1024:
+            errors.append(label + " exceeds 18 MB")
+            continue
+        if not raw.startswith(b"%PDF"):
+            errors.append(label + " did not return a PDF")
+            continue
+        try:
+            text, page_count = _extract_pdf_text(raw)
+            normalized = re.sub(r"\\s+", " ", text).casefold()
+            if book["title"].casefold() not in normalized or len(text) < 12000:
+                errors.append(label + " failed title/content verification")
+                continue
+            return raw, text, page_count
+        except Exception as exc:
+            errors.append(label + " extraction " + str(exc)[:180])
+    raise HTTPException(502, "No valid extractable " + book["code"] + " PDF. " + "; ".join(errors)[:500])
+
 
 def store_uploaded_pdf(code: str, raw: bytes):
     """Validate an operator-supplied official bare Act PDF and atomically stage it on persistent storage."""
