@@ -62,6 +62,38 @@ def _download_extract(book):
         raise HTTPException(502, "The downloaded PDF did not pass title/content verification. No source was saved.")
     return raw, text, len(reader.pages)
 
+def store_uploaded_pdf(code: str, raw: bytes):
+    """Validate an operator-supplied official bare Act PDF and atomically stage it on persistent storage."""
+    import io, os
+    from fastapi import HTTPException
+    if code not in BOOKS:
+        raise HTTPException(422, "Unsupported criminal-law book.")
+    if not raw or len(raw) > 18 * 1024 * 1024 or not raw.startswith(b"%PDF"):
+        raise HTTPException(415, f"{code}: upload must be a valid PDF no larger than 18 MB.")
+    try:
+        reader = PdfReader(io.BytesIO(raw), strict=False)
+        if reader.is_encrypted:
+            reader.decrypt("")
+        text = "\\n\\n".join(page.extract_text() or "" for page in reader.pages).strip()
+    except Exception as exc:
+        raise HTTPException(422, f"{code}: PDF text extraction failed ({type(exc).__name__}).")
+    if BOOKS[code]["title"].casefold() not in re.sub(r"\\s+", " ", text).casefold() or len(text) < 12000:
+        raise HTTPException(422, f"{code}: PDF does not match the expected Act title or contains too little extractable text.")
+    directory = Path("/app/data")
+    if not directory.is_dir() or not os.access(directory, os.W_OK):
+        raise HTTPException(503, "The Railway /app/data persistent volume is not mounted or is not writable.")
+    destination = directory / ("Final_BNS.pdf" if code == "BNS" else "Final_BNSS.pdf")
+    temporary = directory / (destination.name + ".uploading")
+    try:
+        temporary.write_bytes(raw)
+        os.replace(temporary, destination)
+    except Exception as exc:
+        try: temporary.unlink(missing_ok=True)
+        except Exception: pass
+        raise HTTPException(500, f"{code}: could not save PDF to persistent storage ({type(exc).__name__}).")
+    return {"code": code, "pages": len(reader.pages), "characters": len(text),
+            "sha256": hashlib.sha256(raw).hexdigest(), "stored": True}
+
 def ingest(db_path: str):
     from datetime import datetime, timezone
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
