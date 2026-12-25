@@ -3541,6 +3541,7 @@ def draft(body: DraftRequest, request: Request):
         "Memorandum of understanding": "DOCUMENT STRUCTURE: parties and purpose; background; objectives and contributions; governance/contact persons; milestones and dependencies; costs/resources; confidentiality and IP; duration, amendment and exit; dispute handling; signatures. Explicitly identify which clauses are intended to bind and which are non-binding; do not decide that status without the parties' instructions.",
         "Petition / pleading outline": "DOCUMENT STRUCTURE: forum and jurisdiction placeholders; parties and descriptions; material facts in numbered chronological paragraphs; cause of action/legal grounds; limitation chronology; jurisdiction facts; interim relief if requested; final prayer; list of documents/annexures; verification/affidavit placeholders. Do not assert maintainability, limitation or a prescribed format as settled without verified facts and current rules.",
         "Written submissions outline": "DOCUMENT STRUCTURE: court/tribunal and case number; appearances/party represented; brief procedural and factual background; issues for determination; submissions issue-by-issue tied to pleadings and record references; authorities only when supplied or verified; relief/prayer. Mark every missing record page, case citation or proposition for counsel verification."
+        "Written Statement": "DOCUMENT STRUCTURE: identify court, case number and parties; state preliminary objections separately and only when supported by instructions; respond to each numbered paragraph of the plaint with a clear admission, denial, lack of knowledge or non-admission; give the defendant's concise version of material facts; identify documents relied on; include specific pleas such as limitation, jurisdiction, payment or set-off only when instructed and factually supported; frame any counterclaim only if expressly requested; finish with precise prayers, verification and signature/filing placeholders. Do not invent paragraph contents or evasive denials."
     }
     # Match UI labels case-insensitively and map concise labels to the full drafting guidance.
     document_type_aliases = {
@@ -3568,10 +3569,18 @@ def draft(body: DraftRequest, request: Request):
         f"{key.replace('_', ' ').title()}: {value}"
         for key, value in clean_particulars.items()
     ) or "No additional particulars supplied."
+    issue_specific_guidance = ""
+    facts_lower = facts.casefold()
+    if any(term in facts_lower for term in ("cheque", "dishonour", "dishonor", "धनादेश", "चेक", "धनादेश अनादर")):
+        issue_specific_guidance = """
+CHEQUE-DISHONOUR SAFEGUARDS: Treat section 138 of the Negotiable Instruments Act, 1881 as a possible legal basis only if the supplied facts satisfy its statutory ingredients. Do not presume that the cheque was issued for a legally enforceable debt or liability. Ask for/flag the cheque date, presentation date, bank return memo date and exact reason, notice date and proof/mode of service, date of receipt/service, payment or non-payment details, drawer/payee identity and the underlying liability. Do not calculate or assert limitation or statutory deadlines unless all relevant dates are supplied and the calculation is checked; mark any missing date as a placeholder. Distinguish a civil recovery claim from a criminal complaint route. Do not threaten criminal action as automatic or guaranteed. Require advocate verification of current law, territorial jurisdiction, service and limitation before dispatch or filing.
+"""
     prompt = f"""Draft type: {body.document_type}
 Jurisdiction / State / Union Territory: {jurisdiction}
 Tone: {body.tone}
 Initial facts and drafting instructions: {facts}
+
+{issue_specific_guidance}
 
 ADDITIONAL STRUCTURED PARTICULARS (preserve exactly; do not infer missing values):
 {particulars_text}
