@@ -2218,7 +2218,7 @@ def ask_model(prompt: str, language: str = "English", fast: bool = False):
                     except Exception as exc:
                         msg = str(exc)[:180]
                         errors.append(f"Gemini {model}: {type(exc).__name__}: {msg}")
-                        temporary = "503" in msg or "UNAVAILABLE" in msg or "high demand" in msg.lower()
+                        temporary = any(token in msg.lower() for token in ("429", "500", "502", "503", "504", "unavailable", "resource_exhausted", "deadline_exceeded", "high demand", "rate limit", "temporarily"))
                         if attempt == 0 and temporary:
                             import time
                             time.sleep(1.2)
