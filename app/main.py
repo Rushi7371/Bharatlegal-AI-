@@ -3660,21 +3660,35 @@ Return ONLY valid JSON with this exact structure:
 {{"questions":[{{"q":"question text","o":["option A","option B","option C","option D"],"a":0,"e":"Concise explanation establishing why the keyed answer is correct."}}]}}
 Requirements: exactly 10 question objects; four plausible distinct options each; a is the zero-based index of exactly one correct option (0-3); e explains the correct legal principle and, where useful, its statutory basis. Questions must be self-contained, no duplicate questions within the batch, no "all of the above", no trick ambiguity. Write all question text, options and explanations in {language}; preserve official Act titles and section numbers accurately. These are original practice questions, not purported past-paper questions."""
     raw = ask_model(prompt, language, fast=True).strip()
+    # Providers sometimes wrap otherwise valid JSON in prose or Markdown fences.
+    # Extract the JSON object before validating; never accept partial batches.
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[-1]
         if raw.endswith("```"):
             raw = raw[:-3].strip()
     try:
-        data = json.loads(raw)
-        qs = data.get("questions", [])
-        if len(qs) != 10:
-            raise ValueError("Expected 10 questions")
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            match = re.search(r"\{[\s\S]*\}", raw)
+            if not match:
+                raise ValueError("No JSON object returned")
+            data = json.loads(match.group(0))
+        qs = data.get("questions", []) if isinstance(data, dict) else []
+        if not isinstance(qs, list) or len(qs) != 10:
+            raise ValueError("Expected exactly 10 questions")
         for q in qs:
-            if not isinstance(q.get("q"), str) or len(q.get("o", [])) != 4 or q.get("a") not in (0, 1, 2, 3) or not isinstance(q.get("e"), str):
+            if (not isinstance(q, dict) or not isinstance(q.get("q"), str) or not q["q"].strip()
+                    or not isinstance(q.get("o"), list) or len(q["o"]) != 4
+                    or not all(isinstance(option, str) and option.strip() for option in q["o"])
+                    or type(q.get("a")) is not int or q["a"] not in (0, 1, 2, 3)
+                    or not isinstance(q.get("e"), str) or not q["e"].strip()):
                 raise ValueError("Invalid question structure")
         # The generator prompt already requires the selected language; avoid a second model call.
         return {"exam": body.exam, "language": language, "batch": batch, "questions": qs}
-    except Exception:
+    except Exception as exc:
+        # Keep provider output private; log the failure category for diagnostics.
+        logger.warning("Exam MCQ response validation failed: %s", type(exc).__name__)
         raise HTTPException(502, "Could not prepare a valid 10-question batch. Please retry.")
 
 @app.post("/api/exams/translate")
