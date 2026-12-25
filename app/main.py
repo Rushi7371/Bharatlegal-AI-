@@ -2957,8 +2957,9 @@ def court_data_status():
 
 
 @app.get("/api/courts/acts/search")
-def court_acts_search(q: str, state: str = "", limit: int = 20):
+def court_acts_search(q: str, request: Request, state: str = "", limit: int = 20):
     """Search statutory provisions. The upstream provider charges per search request."""
+    _require_privacy_consent(request, "third_party_court_data")
     q = q.strip()
     if not q or len(q) > 200:
         raise HTTPException(422, "Enter a search term up to 200 characters.")
@@ -3169,8 +3170,12 @@ def court_judgment_search(
     advocate: str = "",
     page: int = 1,
     page_size: int = 20,
+    request: Request = None,
 ):
     """Search provider-indexed records that are marked as having judgments."""
+    if request is None:
+        raise HTTPException(400, "Request context is unavailable.")
+    _require_privacy_consent(request, "third_party_court_data")
     if not any((query.strip(), litigant.strip(), judge.strip(), advocate.strip())):
         raise HTTPException(422, "Enter a judgment keyword, party, judge or advocate.")
     if any(len(value) > limit for value, limit in (
