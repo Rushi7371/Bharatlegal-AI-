@@ -85,7 +85,7 @@ def _download_extract(book):
             continue
         try:
             text, page_count = _extract_pdf_text(raw)
-            normalized = re.sub(r"\\s+", " ", text).casefold()
+            normalized = re.sub(r"\s+", " ", text).casefold()
             if book["title"].casefold() not in normalized or len(text) < 12000:
                 errors.append(label + " failed title/content verification")
                 continue
