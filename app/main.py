@@ -3884,6 +3884,26 @@ _CRIMINAL_LAW_INGEST_LOCK = threading.Lock()
 def criminal_law_library_status():
     return _criminal_law_library.status(str(_ACCOUNT_DB))
 
+@app.post("/api/criminal-law/library/upload")
+async def criminal_law_library_upload(request: Request, bns: UploadFile | None = File(default=None), bnss: UploadFile | None = File(default=None)):
+    _require_staff(request, allowed_roles=("admin",))
+    if bns is None and bnss is None:
+        raise HTTPException(422, "Select the BNS PDF, BNSS PDF, or both.")
+    if not _PERSISTENT_DATA_DIR.is_dir() or not os.access(_PERSISTENT_DATA_DIR, os.W_OK):
+        raise HTTPException(503, "Railway /app/data persistent volume is not mounted or is not writable.")
+    saved = []
+    for code, upload in (("BNS", bns), ("BNSS", bnss)):
+        if upload is None:
+            continue
+        expected = "Final_BNS.pdf" if code == "BNS" else "Final_BNSS.pdf"
+        if Path(upload.filename or "").name != expected:
+            raise HTTPException(422, f"Select the exact file named {expected}.")
+        raw = await upload.read(18 * 1024 * 1024 + 1)
+        if len(raw) > 18 * 1024 * 1024:
+            raise HTTPException(413, f"{code} PDF exceeds the 18 MB limit.")
+        saved.append(_criminal_law_library.store_uploaded_pdf(code, raw))
+    return {"ok": True, "saved": saved, "message": "Validated PDF file(s) saved to Railway persistent storage. Run Import / Update to extract and index them."}
+
 @app.post("/api/criminal-law/library/ingest")
 def criminal_law_library_ingest():
     # The source is public statutory text from India Code; importing it does not expose
