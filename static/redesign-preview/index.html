@@ -279,4 +279,33 @@ document.getElementById('refreshCitizenMatters').onclick=refreshCitizenMatters;
 document.querySelector('[data-connect-tab="citizen"]').addEventListener('click',refreshCitizenMatters);
 document.getElementById('advBrief').onclick=()=>showOut('connectAdvOut','ADVOCATE INFORMATION SHEET\nName: '+val('advName')+'\nBar Council: '+val('advCouncil')+'\nEnrolment year: '+val('advYear')+'\nPractice areas: '+val('advPractice'));
 document.getElementById('language').onclick=()=>toast('Marathi and Hindi are available within supported research, drafting, scan and exam workflows. Full interface translation is being completed.');
-</script></body></html>
+</script>
+<script>
+(function(){
+ const acts=document.getElementById('searchPrimaryActs'),judgments=document.getElementById('searchPrimaryJudgments');
+ const output=document.getElementById('sourceResearchOutput');
+ if(!acts||!judgments||!output)return;
+ async function search(kind){
+  const q=document.getElementById('sourceResearchQuery').value.trim();
+  if(!q){output.textContent='Enter search terms first.';return;}
+  if(!document.getElementById('courtDataConsent').checked){output.textContent='Please tick the third-party court-data consent checkbox before searching.';return;}
+  acts.disabled=true;judgments.disabled=true;output.textContent='Saving consent…';
+  try{
+   const c=await fetch('/api/privacy/consents',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({purpose:'third_party_court_data',granted:true})});
+   const cd=await c.json().catch(()=>({}));
+   if(!c.ok)throw new Error(typeof cd.detail==='string'?cd.detail:'Could not save provider consent. Sign in and review privacy settings.');
+   output.textContent='Searching connected legal-data provider…';
+   const params=new URLSearchParams(kind==='acts'?{q:q}:{query:q});
+   if(kind==='acts'){const state=document.getElementById('sourceResearchState').value;if(state)params.set('state',state);}
+   const response=await fetch((kind==='acts'?'/api/courts/acts/search?':'/api/courts/judgments/search?')+params.toString(),{credentials:'same-origin',headers:{'Accept':'application/json'}});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'Provider search failed (HTTP '+response.status+').');
+   output.textContent=JSON.stringify(data,null,2);
+  }catch(e){output.textContent=e.message||'Search failed.';}
+  finally{acts.disabled=false;judgments.disabled=false;}
+ }
+ acts.addEventListener('click',()=>search('acts'));
+ judgments.addEventListener('click',()=>search('judgments'));
+})();
+</script>
+</body></html>
