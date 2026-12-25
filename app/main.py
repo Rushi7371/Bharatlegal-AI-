@@ -3542,8 +3542,26 @@ def draft(body: DraftRequest, request: Request):
         "Petition / pleading outline": "DOCUMENT STRUCTURE: forum and jurisdiction placeholders; parties and descriptions; material facts in numbered chronological paragraphs; cause of action/legal grounds; limitation chronology; jurisdiction facts; interim relief if requested; final prayer; list of documents/annexures; verification/affidavit placeholders. Do not assert maintainability, limitation or a prescribed format as settled without verified facts and current rules.",
         "Written submissions outline": "DOCUMENT STRUCTURE: court/tribunal and case number; appearances/party represented; brief procedural and factual background; issues for determination; submissions issue-by-issue tied to pleadings and record references; authorities only when supplied or verified; relief/prayer. Mark every missing record page, case citation or proposition for counsel verification."
     }
-    drafting_guidance = document_type_guidance.get(
-        body.document_type,
+    # Match UI labels case-insensitively and map concise labels to the full drafting guidance.
+    document_type_aliases = {
+        "legal notice": "legal notice",
+        "reply to legal notice": "reply to legal notice",
+        "affidavit": "affidavit",
+        "application": "application / representation",
+        "representation": "application / representation",
+        "written statement": "petition / pleading outline",
+        "petition": "petition / pleading outline",
+        "contract": "commercial agreement",
+        "commercial agreement": "commercial agreement",
+        "memorandum of understanding": "memorandum of understanding",
+        "written submissions": "written submissions outline",
+        "written submissions outline": "written submissions outline",
+    }
+    guidance_by_label = {key.casefold(): value for key, value in document_type_guidance.items()}
+    requested_type = (body.document_type or "").strip().casefold()
+    canonical_type = document_type_aliases.get(requested_type, requested_type)
+    drafting_guidance = guidance_by_label.get(
+        canonical_type,
         "DOCUMENT STRUCTURE: use a clear title, parties, purpose, material facts, requested outcome, supporting-document list, signature/date placeholders and a missing-information checklist. Tailor the structure to the requested document without inventing prescribed forms."
     )
     particulars_text = "\n".join(
