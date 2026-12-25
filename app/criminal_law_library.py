@@ -74,10 +74,10 @@ def store_uploaded_pdf(code: str, raw: bytes):
         reader = PdfReader(io.BytesIO(raw), strict=False)
         if reader.is_encrypted:
             reader.decrypt("")
-        text = "\\n\\n".join(page.extract_text() or "" for page in reader.pages).strip()
+        text = "\n\n".join(page.extract_text() or "" for page in reader.pages).strip()
     except Exception as exc:
         raise HTTPException(422, f"{code}: PDF text extraction failed ({type(exc).__name__}).")
-    if BOOKS[code]["title"].casefold() not in re.sub(r"\\s+", " ", text).casefold() or len(text) < 12000:
+    if BOOKS[code]["title"].casefold() not in re.sub(r"\s+", " ", text).casefold() or len(text) < 12000:
         raise HTTPException(422, f"{code}: PDF does not match the expected Act title or contains too little extractable text.")
     directory = Path("/app/data")
     if not directory.is_dir() or not os.access(directory, os.W_OK):
