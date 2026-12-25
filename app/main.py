@@ -3688,7 +3688,7 @@ Requirements: exactly 10 question objects; four plausible distinct options each;
         return {"exam": body.exam, "language": language, "batch": batch, "questions": qs}
     except Exception as exc:
         # Keep provider output private; log the failure category for diagnostics.
-        logger.warning("Exam MCQ response validation failed: %s", type(exc).__name__)
+        print("Exam MCQ response validation failed:", type(exc).__name__)
         raise HTTPException(502, "Could not prepare a valid 10-question batch. Please retry.")
 
 @app.post("/api/exams/translate")
