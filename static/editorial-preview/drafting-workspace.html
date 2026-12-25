@@ -15,7 +15,7 @@
 <div class="field"><label for="tone">TONE</label><select id="tone"><option>Formal</option><option>Concise</option><option>Firm but professional</option><option>Neutral</option></select></div>
 <div class="field"><label for="language">LANGUAGE</label><select id="language"><option>English</option><option>Marathi</option><option>Hindi</option></select></div>
 <div class="field"><label for="facts">FACTS & DRAFTING INSTRUCTIONS</label><textarea id="facts" maxlength="60000" required placeholder="Provide the facts, chronology, parties, relief sought and any source text. Mark uncertain facts clearly."></textarea></div>
-<button class="primary" id="generate" type="submit">Generate working draft</button><div class="status" id="status" role="status" aria-live="polite">Draft not generated.</div>
+<label class="field" style="display:flex;grid-template-columns:auto 1fr;align-items:start;gap:9px"><input id="ai-consent" type="checkbox" style="width:auto;margin-top:4px"><span>I consent to AI processing of the facts entered here to generate this draft. Do not enter confidential client information unless authorised.</span></label><button class="primary" id="generate" type="submit">Generate working draft</button><div class="status" id="status" role="status" aria-live="polite">Draft not generated.</div>
 </form></section>
 <section class="panel"><h2>Draft editor</h2><p class="hint">Review and edit the generated text before exporting. The app does not save this draft as a matter record.</p>
 <textarea id="draft" class="draft" placeholder="Your generated draft will appear here. You can edit it before exporting."></textarea>
@@ -26,10 +26,10 @@ const form=document.getElementById("draft-form"),generate=document.getElementByI
 function setActions(on){["docx","pdf","copy"].forEach(id=>document.getElementById(id).disabled=!on);}
 form.addEventListener("submit",async e=>{
  e.preventDefault();const facts=document.getElementById("facts").value.trim(),jurisdiction=document.getElementById("jurisdiction").value.trim();if(!facts||!jurisdiction){statusNode.textContent="Enter the facts and jurisdiction.";return;}
- generate.disabled=true;setActions(false);statusNode.textContent="Generating a working draft…";draft.value="";
+ if(!document.getElementById("ai-consent").checked){statusNode.textContent="Please tick the AI-processing consent checkbox before generating a draft.";return;}generate.disabled=true;setActions(false);statusNode.textContent="Saving consent and generating a working draft…";draft.value="";
  try{
   const payload={document_type:document.getElementById("type").value,facts,jurisdiction,tone:document.getElementById("tone").value,language:document.getElementById("language").value,particulars:{}};
-  const response=await fetch("/api/draft",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)});
+  const consentResponse=await fetch("/api/privacy/consents",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({purpose:"ai_processing",granted:true})});const consentData=await consentResponse.json().catch(()=>({}));if(!consentResponse.ok)throw new Error(consentData.detail?.message||consentData.detail||"Could not save AI-processing consent.");\n  const response=await fetch("/api/draft",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({}));
   if(response.status===401)throw new Error("Sign in to BharatLegal AI before drafting.");
   if(response.status===403)throw new Error(data.detail?.message||"AI-processing consent is required. Review Privacy & Data Rights and enable the purpose.");
