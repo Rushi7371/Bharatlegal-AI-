@@ -25,6 +25,74 @@ def _extract_pdf_text(raw: bytes):
     import io
     errors = []
     try:
+        reader = PdfReader(io.BytesIO(raw), strict=False)
+        if reader.is_encrypted:
+            reader.decrypt("")
+        pages = [page.extract_text() or "" for page in reader.pages]
+        text = "\\n\\n".join(pages).strip()
+        if len(text) >= 12000:
+            return text, len(reader.pages)
+        errors.append("pypdf extracted insufficient text")
+    except Exception as exc:
+        errors.append("pypdf " + type(exc).__name__)
+    try:
+        import fitz
+        document = fitz.open(stream=raw, filetype="pdf")
+        pages = [page.get_text("text") or "" for page in document]
+        text = "\\n\\n".join(pages).strip()
+        count = document.page_count
+        document.close()
+        if len(text) >= 12000:
+            return text, count
+        errors.append("PyMuPDF extracted insufficient text")
+    except Exception as exc:
+        errors.append("PyMuPDF " + type(exc).__name__)
+    raise ValueError("PDF text extraction failed: " + ", ".join(errors))
+
+def _schema(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS criminal_law_sources(
+        code TEXT PRIMARY KEY, title TEXT NOT NULL, act TEXT NOT NULL, source_url TEXT NOT NULL,
+        source_name TEXT NOT NULL, sha256 TEXT NOT NULL, page_count INTEGER NOT NULL,
+        extracted_chars INTEGER NOT NULL, full_text TEXT NOT NULL, imported_at TEXT NOT NULL)""")
+
+def _download_extract(book):
+    # Prefer the operator-uploaded official BPR&D PDF in the persistent Railway volume.
+    local_name = "Final_BNS.pdf" if book["code"] == "BNS" else "Final_BNSS.pdf"
+    local_path = Path("/app/data") / local_name
+    if local_path.is_file():
+        try:
+            raw = local_path.read_bytes()
+        except Exception as exc:
+            raise HTTPException(500, f"Could not read uploaded {book['code']} PDF: {type(exc).__name__}.")
+    else:
+        request = urllib.request.Request(book["url"], headers={"User-Agent":"Mozilla/5.0 (compatible; BharatLegalAI/1.0; +https://bharatlegal-ai-next-production.up.railway.app)","Accept":"application/pdf,application/octet-stream;q=0.9,*/*;q=0.8","Referer":"https://www.mha.gov.in/"})
+        try:
+            with urllib.request.urlopen(request, timeout=45) as response:
+                raw = response.read(18 * 1024 * 1024 + 1)
+        except Exception as exc:
+            raise HTTPException(503, f"Could not download the official {book['code']} source from Government of India publication host: {type(exc).__name__} ({getattr(exc, 'code', 'network')}).")
+    if len(raw) > 18 * 1024 * 1024:
+        raise HTTPException(413, "Official Act PDF exceeded the 18 MB safety limit.")
+    if not raw.startswith(b"%PDF"):
+        raise HTTPException(502, "The official Government of India publication host did not return a valid PDF for " + book["code"] + ".")
+    try:
+        text, page_count = _extract_pdf_text(raw)
+    except Exception as exc:
+        raise HTTPException(502, f"Could not extract text from the official {book['code']} PDF: {str(exc)[:240]}.")
+    normalized = re.sub(r"\s+", " ", text).casefold()
+    if book["title"].casefold() not in normalized or len(text) < 12000:
+        raise HTTPException(502, "The downloaded PDF did not pass title/content verification. No source was saved.")
+    return raw, text, page_count
+
+def store_uploaded_pdf(code: str, raw: bytes):
+    """Validate an operator-supplied official bare Act PDF and atomically stage it on persistent storage."""
+    import io, os
+    from fastapi import HTTPException
+    if code not in BOOKS:
+        raise HTTPException(422, "Unsupported criminal-law book.")
+    if not raw or len(raw) > 18 * 1024 * 1024 or not raw.startswith(b"%PDF"):
+        raise HTTPException(415, f"{code}: upload must be a valid PDF no larger than 18 MB.")
+    try:
         text, page_count = _extract_pdf_text(raw)
     except Exception as exc:
         raise HTTPException(422, f"{code}: {str(exc)[:240]}")
